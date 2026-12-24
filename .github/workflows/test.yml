@@ -57,6 +57,28 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+  windows:
+    # Windows expressions on Windows, and what of the rest runs there.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync --group test
+
+      - name: Run the tests of Windows paths
+        run: uv run pytest tests/windows_contract_test.py tests/windows_match_test.py tests/windows_glob_test.py tests/windows_host_test.py -rs
+
+      - name: Run the rest
+        if: always()
+        run: uv run pytest -q --tb=line --continue-on-collection-errors -p no:cacheprovider
+
   privileged:
     # The tests marked privileged (tests/conftest.py): mounts, loop devices,
     # CAP_LINUX_IMMUTABLE, acting as other users. The job above runs them

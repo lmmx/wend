@@ -732,6 +732,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Checks are point-in-time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-type-checker-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a type checker sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2000,6 +2017,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Checks are point-in-time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-type-checker-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a type checker sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2456,8 +2490,26 @@ Checks are not atomic with any later use of the path, and <code>Readable</code>,
 other capabilities report the permissions of the real user. Conditions state what a
 program expects and catch mistakes. They are not a sandbox, and neither is <code>glob</code>'s
 symlink policy.</p>
-<p>Conditions are checked when the program runs. A type checker sees a <code>PathExpr</code>, with no
-conditions in its type.</p>
+<h3 id="what-a-type-checker-sees">What a type checker sees<a class="headerlink" href="#what-a-type-checker-sees" title="Permanent link">&para;</a></h3>
+<p>Conditions are checked when the program runs, but the types say which ones are declared.
+<code>checked</code> and <code>confirmed</code> check as <code>check</code> and <code>confirm</code> do, and return evidence: the path,
+and the conditions that were found true. A function can ask for that evidence:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Checked</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">src</span><span class="p">:</span> <span class="n">Checked</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"file"</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</code></pre></div>
+<p>Pyright and ty then accept <code>load(e.checked(...))</code> only where <code>e</code> requires <code>File</code> and
+<code>Readable</code>. They reject a plain path, evidence of another condition, and the evidence of
+<code>confirmed</code>, which is of the conditions ensured. Ask for the conditions by name, as here.</p>
+<p>The types do not say when the check was made, or of which path. Evidence is still accepted
+after the file is deleted, and <code>load</code> still has to handle that. Whether a condition can still
+hold at a later step is a question about the whole pipeline: see
+<a class="autorefs autorefs-internal" title="            obligations" href="../../reference/api/effects/#wend.effects.EffectGraph.obligations"><code>EffectGraph.obligations</code></a>.</p>
 <h2 id="other-filesystems">Other filesystems<a class="headerlink" href="#other-filesystems" title="Permanent link">&para;</a></h2>
 <p><code>glob</code> and <a class="autorefs autorefs-internal" title="            infer" href="../../reference/api/infer/#wend.infer.infer"><code>infer</code></a> read a tree through a
 <a class="autorefs autorefs-internal" title="            FileSystem" href="../../reference/api/fs/#wend.fs.FileSystem"><code>wend.fs.FileSystem</code></a>: the local disk by default, or the filesystem

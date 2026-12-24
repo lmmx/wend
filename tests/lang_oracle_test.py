@@ -9,15 +9,23 @@ from overlap_test import PARTS, POOL, ab, expressions, s, sc
 from relate_test import HEAD_OPS, pairs, renamed, rendered, under_one_head
 
 from wend import P, Param, SubPath, T, relate
+from wend import _languages as L
+from wend._expr import Const, Field, Seg, _new
 from wend._languages import (
+    HOWS,
     NFA,
     POSSIBLE,
     Exhausted,
+    Meet,
     Side,
     Unsupported,
+    _cancelled,
+    _compile,
     _count_dims,
     _lang,
     _least_walk,
+    _left,
+    _merged,
     _relate,
     accepts,
     budget,
@@ -29,9 +37,6 @@ from wend._languages import (
 )
 from wend._relate import lexically
 from wend.errors import WendError
-
-
-HOWS = ("same", "inside", "contains")
 
 
 def renderings(e, limit=300):
@@ -381,6 +386,19 @@ def test_a_bool_used_twice_is_not_counted():
     assert o.same in POSSIBLE
 
 
+def seen(r):
+    """An answer, with each value made by the oracle read as its texts."""
+
+    def text(v):
+        return sorted(v.texts.items(), key=repr) if hasattr(v, "texts") else v
+
+    envs = {
+        h: {side: {k: text(v) for k, v in env.items()} for side, env in e.items()}
+        for h, e in r.examples.items()
+    }
+    return r.same, r.inside, r.contains, envs
+
+
 def test_an_exhausted_budget_is_never_an_answer():
     # Under every budget the oracle answers as without one, or raises
     # Exhausted: work cut short is never read as a value refused, or as a
@@ -392,16 +410,6 @@ def test_an_exhausted_budget_is_never_an_answer():
         (P("d") / T(t"{p}{q}"), P("d") / T(t"{q}-{p}")),
         ((P("d") / T(t"x{p}")).with_suffix(""), P("d") / "a"),
     ]
-
-    def seen(r):  # an answer, with each value made by the oracle read as its texts
-        def text(v):
-            return sorted(v.texts.items(), key=repr) if hasattr(v, "texts") else v
-
-        envs = {
-            h: {side: {k: text(v) for k, v in env.items()} for side, env in e.items()}
-            for h, e in r.examples.items()
-        }
-        return r.same, r.inside, r.contains, envs
 
     for a, b in cases:
         for decide in (relate_shared, relate_independent):
@@ -432,3 +440,198 @@ def test_an_exhausted_budget_is_never_an_answer():
             continue
         assert got == whole, (k, got)
         break
+
+
+# -- work saved, answers kept --------------------------------------------------------
+
+
+def walks(n, length):
+    """What ``n`` reads and records on each accepting walk of at most
+    ``length`` edges."""
+    out, todo = set(), [(n.start, ())]
+    for _ in range(length + 1):
+        out |= {w for s, w in todo if s in n.finals}
+        todo = list(
+            dict.fromkeys(
+                (t, (*w, (x, fx))) for s, w in todo for x, t, fx in n.edges[s]
+            )
+        )[:4000]
+    return out
+
+
+@settings(max_examples=120, deadline=None, suppress_health_check=list(HealthCheck))
+@given(pair=ANY_PAIR)
+def test_an_intersection_stops_early_at_the_same_word(pair):
+    a, b = pair
+    try:
+        la, lb = _lang(a, Side("a")), _lang(b, Side("b"))
+    except Unsupported:
+        assume(False)
+    early, late = Meet(la, lb), Meet(la, lb).whole()
+    w = early.path()
+    assert w == L.path(late)
+    assert len(early.nfa.edges) <= len(late.edges)
+    # Asked for the rest afterwards, it is the whole automaton all the same.
+    rest = early.whole()
+    assert (rest.edges, rest.finals) == (late.edges, late.finals)
+    assert early.path() == w
+
+
+def test_a_language_of_one_word_is_told_from_one_of_several():
+    def one(*labels):
+        n = L.word(labels)
+        return L._singleton(n)
+
+    assert one(chars("a"), chars("b")) == [chars("a"), chars("b")]
+    assert one(chars("a"), chars("bc")) is None
+    assert one(chars("a"), L.SEGCHAR) is None
+    assert L._singleton(L.empty()) is None
+    both = L.compact(L.union(L.text("ab"), L.text("a")))
+    assert L._singleton(both) is None
+
+
+def test_only_states_that_read_alike_are_merged():
+    k1, k2 = (("k1", None),), (("k2", None),)
+
+    def fork(fx1, fx2, last="c", finals=(5, 6)):
+        n = NFA()
+        for _ in range(7):
+            n.new()
+        for at, x, t, fx in [
+            (0, "a", 1, ()),
+            (0, "a", 2, ()),
+            (1, "b", 3, fx1),
+            (2, "b", 4, fx2),
+            (3, "c", 5, ()),
+            (4, last, 6, ()),
+        ]:
+            n.add(at, chars(x), t, fx)
+        n.finals = set(finals)
+        return n
+
+    assert len(_merged(fork(k1, k1)).edges) == 4
+    # Who emits a character, what it is, and whether a word ends tell states
+    # apart: the words and their effects are the same after.
+    for n in (
+        fork(k1, k1),
+        fork(k1, k2),
+        fork(k1, k1, last="d"),
+        fork(k1, k1, finals=(5, 6, 3)),
+    ):
+        m = _merged(n)
+        assert walks(m, 4) == walks(n, 4)
+        assert L.path(m) == L.path(n)
+    assert len(_merged(fork(k1, k2)).edges) == 5
+
+
+@settings(max_examples=120, deadline=None, suppress_health_check=list(HealthCheck))
+@given(e=derived())
+def test_merging_keeps_every_walk_and_who_emits_it(e):
+    try:
+        merged = _lang(e, Side("a"))
+        with_all, L._merged = L._merged, lambda n: n
+        try:
+            whole = _lang(e, Side("a"))
+        finally:
+            L._merged = with_all
+    except Unsupported:
+        assume(False)
+    assert len(merged.edges) <= len(whole.edges)
+    short = 6
+    a, b = walks(whole, short), walks(merged, short)
+    # `walks` follows at most so many at a time: compare where it follows all.
+    assume(len(a) < 500 and len(b) < 500)
+    assert a == b, e.pattern
+    assert L.path(merged) == L.path(whole)
+
+
+@settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
+@given(
+    one=st.lists(ANY_PAIR, min_size=2, max_size=3),
+    steps=st.sampled_from([200, 2_000, 20_000, 200_000]),
+)
+def test_a_language_kept_changes_neither_answer_nor_budget(one, steps):
+    # Each side against each other, in turn, with the languages kept from the
+    # pairs before: the answer, the steps left and where they run out are
+    # those of the pair alone.
+    kept = {}
+    paths = [e for pair in one for e in pair]
+
+    def run(a, b, decide, languages):
+        try:
+            with budget(steps, languages):
+                try:
+                    return seen(decide(a, b))
+                finally:
+                    left = _left.get()[0]
+        except Exhausted:
+            return "exhausted"
+        except Unsupported as err:
+            return str(err)
+        finally:
+            spent.append(max(left, -1))
+
+    for decide in (relate_shared, relate_independent):
+        for a, b in itertools.product(paths[:3], paths[1:]):
+            spent = []
+            alone = run(a, b, decide, None)
+            assert run(a, b, decide, kept) == alone, (a.pattern, b.pattern)
+            assert run(a, b, decide, kept) == alone, (a.pattern, b.pattern)
+            assert len(set(spent)) == 1, (a.pattern, b.pattern, spent)
+
+
+def test_a_language_is_kept_for_one_declaration_alone():
+    def compiled(kept, e, side="a"):
+        with budget(10**6, kept):
+            return _compile(e, Side(side))
+
+    kept = {}
+    x = P("d") / T(t"x{Param('x')}")
+    n = compiled(kept, x)
+    # One expression built again, whatever conditions it carries, is one.
+    assert compiled(kept, P("d") / T(t"x{Param('x')}")) is n
+    others = [
+        P("d") / T(t"x{Param('y')}"),
+        P("d") / T(t"x{Param('x', default='q')}"),
+        P("d") / T(t"x{Param('x', default='r')}"),
+        P("d") / T(t"x{Param('x', type=str)}"),
+        P("d") / T(t"x{Param('x', choices={1, 2})}"),
+        P("d") / T(t"x{Param('x', choices={True, 2})}"),
+        P("d") / Param("x"),
+        P("d") / SubPath("x"),
+    ]
+    found = [n, *(compiled(kept, e) for e in others), compiled(kept, x, "b")]
+    assert len({id(m) for m in found}) == len(found) == len(kept)
+    # 1 and True are equal, and print apart.
+    one, true = (
+        _new(P("d").head, (*P("d").parts, Seg((Field(Const(v)),)))) for v in (1, True)
+    )
+    assert one == true
+    assert accepts(compiled(kept, one), encode("d/1"))
+    assert not accepts(compiled(kept, true), encode("d/1"))
+    # A text held is no part of what is kept, and what is kept no part of it.
+    side = Side("a", {("x", ("format", None, "")): "zz"})
+    with budget(10**6, kept):
+        held = _compile(x, side)
+    assert accepts(held, encode("d/xzz")) and not accepts(held, encode("d/xz"))
+    assert compiled(kept, x) is n and accepts(n, encode("d/xz"))
+
+
+@settings(max_examples=120, deadline=None, suppress_health_check=list(HealthCheck))
+@given(pair=ANY_PAIR)
+def test_what_a_shared_prefix_rules_out_the_whole_never_shows(pair):
+    # `relate_shared` decides what follows a shared prefix first, and asks
+    # the whole only what that leaves. Asked everything, the whole agrees.
+    a, b = pair
+    rest = _cancelled(a, b)
+    assume(rest is not None)
+    common = frozenset(a.param_names & b.param_names)
+    assume(not any(a.params[n].has_default for n in common))
+    try:
+        with budget(200_000):
+            after = _relate(*rest, 2, {}, common)
+            whole = _relate(a, b, 2, {}, common)
+    except Unsupported:
+        assume(False)
+    for how in HOWS:
+        assert not (after[how] == "never" and whole[how] in POSSIBLE), how

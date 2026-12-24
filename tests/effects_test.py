@@ -40,6 +40,7 @@ from wend import (
     SubPath,
     T,
     Writable,
+    relate,
 )
 from wend._experimental.families import analyse_families
 from wend._experimental.knowledge import Fact, holds
@@ -625,6 +626,52 @@ def test_thorough_drops_a_conflict_the_rules_leave_unknown():
     plain = EffectGraph(steps, existing=[R])
     assert [str(c) for c in plain.conflicts] == ["<stem.o x a.o: unknown>"]
     assert EffectGraph(steps, existing=[R], thorough=True).conflicts == []
+
+
+def test_the_ports_of_one_path_are_related_once():
+    # Conditions make each port's expression an object of its own; what a
+    # relation reads is its structure and its declarations.
+    steps = {
+        "make": Step(o=raw.requires(Creatable).ensures(File)),
+        "read": Step(i=raw.requires(Readable), o=clean.ensures(File)),
+        "again": Step(i=raw.requires(File, Readable), o=feats.ensures(File)),
+        "purge": Step(
+            o=(R / "raw" / T(t"{Param('day', type=str)}.csv")).ensures(Absent)
+        ),
+    }
+    g = EffectGraph(steps, existing=[R], thorough=True)
+    of_raw = {id(g._one(p.expr)) for p in g.ports if p.expr == raw}
+    assert len([p for p in g.ports if p.expr == raw]) == 4 and len(of_raw) == 1
+    assert len({(a.pairs[0]) for a in g._analyses.values()}) == len(g._analyses)
+
+
+@pytest.mark.parametrize("thorough", [False, True])
+def test_paths_declared_apart_are_related_apart(thorough):
+    # One structure under different declarations: each pair is answered as
+    # `relate` answers it alone, whichever the graph related before.
+    def paths(**declared):
+        x = Param("x", **declared)
+        return [R / "d" / T(t"{x}.a"), (R / "d" / T(t"{x}.b")).with_suffix(".a")]
+
+    every = [
+        *paths(),
+        *paths(default="p"),
+        *paths(default="q", type=str),
+        *paths(choices={1, 2}),
+        *paths(choices={True, 2}),
+    ]
+    for shared in (True, False):
+        for order in (every, every[::-1]):
+            steps = {f"s{i}": Step(o=e.ensures(File)) for i, e in enumerate(order)}
+            g = EffectGraph(steps, shared=shared, thorough=thorough)
+            assert len({id(g._one(p.expr)) for p in g.ports}) == len(every)
+            assert g.conflicts
+            for a, b in itertools.combinations(g.ports, 2):
+                got = g._analysis(a.expr, b.expr).relation()
+                alone = relate(a.expr, b.expr, shared=shared, thorough=thorough)
+                assert repr(got) == repr(alone)
+                for x, y in zip(got.examples, alone.examples, strict=True):
+                    assert (x.a_path, x.b_path) == (y.a_path, y.b_path)
 
 
 def test_a_step_that_needs_a_directory_makes_nothing_there():

@@ -104,7 +104,7 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   nothing renders it; otherwise unresolved. On #119's samples the oracle now
   confirms 9,565 of `relate(shared=True)`'s 9,703 `"never"` answers, where it confirmed
   8,670 of the same pairs before, and contradicts none.
-- **Runs of one step** (#139). `wend._experimental.runs` prototypes two gaps the taxi
+- **Runs of one step** (#140). `wend._experimental.runs` prototypes two gaps the taxi
   demonstration found. `Runs(step, key=..., open=...)` says which parameters tell one run
   from another and which only the data decides. `crossings()` then says whether two
   different runs may touch each other's paths, without listing the runs; `enter()` runs

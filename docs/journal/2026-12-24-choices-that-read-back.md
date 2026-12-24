@@ -60,8 +60,8 @@ that no integer has, since `+` implies `int`. #94's forms had no such spec.
 
 ## 4. What it touches
 
-**[Measured]** On the 2026-10-21 audit's corpus (678 cases, 510 accepted), exactly the 229
-bindings that audit counted now warn. Of the other 281, 280 read back. The last is `nan`
+**[Measured]** On the 2026-10-21 audit's corpus (678 cases, 510 accepted), 229
+bindings now warn, the number that audit counted. Of the other 281, 280 read back. The last is `nan`
 under `!r`, a limit of §7.
 
 **[Measured]** On 56,551 New York green taxi trips (January 2024), five coded columns

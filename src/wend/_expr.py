@@ -1400,10 +1400,9 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         if not (self.param_names & env.keys()):
             return self
         for v in env.values():
-            if isinstance(v, PathExpr):
-                if v.flavour != self.flavour:
+            if isinstance(v, (PathExpr, Text)) and v.flavour != self.flavour:
+                if isinstance(v, PathExpr):
                     raise _mixed(v, self.flavour)
-            elif isinstance(v, Text):
                 _fitting(v, self.flavour)
         out = _derived(_bind_expr(self, env), "bind", (self, env))
         if self.conditions is not None:
@@ -2384,13 +2383,14 @@ def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
         raise  # a binding inside the operation is invalid, not the operation
     except ValueError as e:
         raise PathOperationError(str(e)) from None
-    if r.name == "..":  # only a name the program wrote may be (§5)
-        if d.op == "with_stem":
-            raise PathOperationError(_NO_DOTDOT.format(str(p)))
-        if d.op == "with_name" and d.arg.literal != "..":
-            raise _bound_dotdot("with_name", d.arg)
     if d.op in _NAME_OPS:
-        _made_seg((r.name,), d.base.flavour)
+        name = r.name
+        if name == "..":  # only a name the program wrote may be (§5)
+            if d.op == "with_stem":
+                raise PathOperationError(_NO_DOTDOT.format(str(p)))
+            if d.op == "with_name" and d.arg.literal != "..":
+                raise _bound_dotdot("with_name", d.arg)
+        _made_seg((name,), d.base.flavour)
     return str(r)
 
 

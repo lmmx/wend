@@ -204,6 +204,13 @@ class Field(_Cached):
 Piece = str | Field
 
 
+def _elsewhere(fs: Any) -> Any:
+    """The filesystem evidence is recorded as of: None for the local disk."""
+    from .fs import LocalFS
+
+    return None if isinstance(fs, LocalFS) else fs
+
+
 def _norm(pieces: list[Piece] | tuple[Piece, ...]) -> tuple[Piece, ...]:
     """Merge adjacent literal pieces and drop empty ones."""
     out: list[Piece] = []
@@ -557,7 +564,16 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         left = _coerce(other, at_head=True)
         return _derived(_join(left, self), "join", (left, self))
 
-    def joinpath(self, *others: Any) -> PathExpr:
+    # As `/`: at least one part below a declared File is not a path.
+    @overload
+    def joinpath(self: PathExpr[Any, NotFile, Any], *others: Any) -> PathExpr: ...
+    @overload
+    def joinpath(
+        self: PathExpr[Any, IsFile, Any], other: Any, /, *others: Any
+    ) -> JoinBelowFile: ...
+    @overload
+    def joinpath(self, *others: Any) -> PathExpr: ...
+    def joinpath(self, *others: Any) -> Any:
         out = self
         for o in others:
             out = out / o
@@ -877,9 +893,24 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         _check_fs_option("confirm", self, env, fs)
         return realise(self, env, after=True, fs=fs)
 
+    # The kind of evidence is of its own phase: K says File was declared in
+    # either, so it would certify at entry what is only ensured.
+    @overload
+    def checked(
+        self: PathExpr[Literal["file"], Any, Any],
+        mapping: Any = None,
+        /,
+        *,
+        fs: Any = None,
+        **kw: Any,
+    ) -> Checked[C, IsFile]: ...
+    @overload
     def checked(
         self, mapping: Any = None, /, *, fs: Any = None, **kw: Any
-    ) -> Checked[C, K]:
+    ) -> Checked[C, Unspecified]: ...
+    def checked(
+        self, mapping: Any = None, /, *, fs: Any = None, **kw: Any
+    ) -> Checked[Any, Any]:
         """`check`, returning the evidence instead of the path (SEMANTICS.md
         §10.2): a `Checked` recording the path, the atoms this expression
         requires and the bases it was found under, each found true by a
@@ -888,17 +919,40 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         expression requires and nothing it ensures. It records the past: a
         later change does not update it."""
         path = self.check(mapping, fs=fs, **kw)
-        return Checked(path, self.declares.requires, bases=self._bases(mapping, kw, 0))
+        return Checked(
+            path,
+            self.declares.requires,
+            bases=self._bases(mapping, kw, 0),
+            fs=_elsewhere(fs),
+        )
 
+    @overload
+    def confirmed(
+        self: PathExpr[Any, Any, Literal["file"]],
+        mapping: Any = None,
+        /,
+        *,
+        fs: Any = None,
+        **kw: Any,
+    ) -> Confirmed[Q, IsFile]: ...
+    @overload
     def confirmed(
         self, mapping: Any = None, /, *, fs: Any = None, **kw: Any
-    ) -> Confirmed[Q, K]:
+    ) -> Confirmed[Q, Unspecified]: ...
+    def confirmed(
+        self, mapping: Any = None, /, *, fs: Any = None, **kw: Any
+    ) -> Confirmed[Any, Any]:
         """`confirm`, returning the evidence (SEMANTICS.md §10.2): a
         `Confirmed` recording the path and the atoms this expression ensures,
         found true during this call. Its type carries what it ensures and
         nothing it requires."""
         path = self.confirm(mapping, fs=fs, **kw)
-        return Confirmed(path, self.declares.ensures, bases=self._bases(mapping, kw, 1))
+        return Confirmed(
+            path,
+            self.declares.ensures,
+            bases=self._bases(mapping, kw, 1),
+            fs=_elsewhere(fs),
+        )
 
     def _bases(self, mapping: Any, kw: dict[str, Any], phase: int) -> tuple[Path, ...]:
         """The rendered bases of the Under conditions of one phase."""

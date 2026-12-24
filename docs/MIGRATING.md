@@ -3,10 +3,13 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
-## Unreleased
+## From 0.5 to the next release
 
 | change | 0.5 | now | why |
 |---|---|---|---|
+| `os.fspath` (and `open`) of evidence checked with `fs=` on another filesystem | the path's text, which `open` looked up on the local disk | `TypeError`; use `str(evidence.path)` with that filesystem | the check was not of the local path |
+| The type of `e.checked()` where `File` is only ensured, and of `e.confirmed()` where it is only required | `Checked[..., IsFile]`, `Confirmed[..., IsFile]` | `Checked[..., Unspecified]`, `Confirmed[..., Unspecified]` | that phase found no file |
+| `Checked(path)` and `Confirmed(path)` where a parameterised type is expected | accepted by type checkers | rejected | no check was made |
 | `bind` of a parameter inside a format spec, as `wid` in `t"{n:0{wid}d}"`, to a value its declaration refuses | accepted, and formatted into the path | `InvalidBindingError`, as `render` raises | `bind` and `render` accept the same values (#138) |
 
 ## From 0.2 to 0.3

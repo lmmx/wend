@@ -33,8 +33,10 @@ def needs_two(e: Expr[Literal["exists", "read"]]) -> None: ...
 # valid
 wants_read(raw.checked())
 wants_exists_checked(two.checked())
-needs_two(P("a").requires(Exists, Readable))  # E-ty: context
-two_atoms: Expr[Literal["exists", "read"]] = P("a").requires(Exists, Readable)  # E-ty:
+needs_two(P("a").requires(Exists, Readable))  # ty 0.0.90 rejected this
+two_atoms: Expr[Literal["exists", "read"]] = P("a").requires(
+    Exists, Readable
+)  # and this
 path = raw.checked().path  # explicit: an ordinary path, no evidence
 parent = path.parent
 wants_made(out.confirmed())

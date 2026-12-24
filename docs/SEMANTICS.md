@@ -622,7 +622,8 @@ nothing about it. `checked` and `confirmed` perform the same checks and return
    containment its own resolution;
 3. returns a `Checked` recording the rendered path, the atoms of `e.requires`
    and the rendered `Under` bases it was found under (lexically, and after
-   resolving symlinks).
+   resolving symlinks), and the filesystem it was checked on (`fs`, `None` for
+   the local disk).
 
 `e.confirmed(env)` is the same for `e.ensures`, returning a `Confirmed`. There
 is no evidence of a check that failed: either call raises instead.
@@ -636,6 +637,9 @@ What the evidence states, and what it does not:
   each permission and containment are separate lookups of the name, so they
   may have been found true of different objects if another process changed
   the name between them.
+- **Which filesystem.** The path is a name on the filesystem checked. On another
+  one the same text names something else, so `os.fspath` of evidence about a
+  path that is not on the local disk raises TypeError.
 - **Which moment.** Each condition held at some instant during the call, not
   necessarily all at the same instant. Outside a step the evidence has no
   epoch; a step (`Run`, research) stamps its own.
@@ -653,20 +657,53 @@ What the evidence states, and what it does not:
   operations. `.path` gives the path it is about, as an ordinary path;
   anything derived from that path carries no evidence. `os.fspath` gives the
   same path, unchanged, and nothing else does. Evidence cannot be altered
-  once made. It can be constructed directly, as any value can be cast; such a
-  value certifies nothing.
+  once made. It can be constructed directly; such a value certifies nothing,
+  and its type says so (`Checked[Never, Unspecified]`, whatever is expected).
 
 The rule these state: *evidence does not survive an operation that changes its
 subject*, whether a different path, a later moment or the other phase.
 
 For a type checker, `PathExpr` has three parameters, a Hoare triple's
 {C} e {Q}: `C` what it requires, `K` whether it is declared a File, `Q` what
-it ensures. `checked` returns `Checked[C, K]` and `confirmed` returns
-`Confirmed[Q, K]`. The operations carry them as §10 and §10.1 carry the
+it ensures. `checked` returns `Checked[C, ...]` and `confirmed` returns
+`Confirmed[Q, ...]`, whose second parameter is `IsFile` exactly where `File`
+is among the conditions of *that* phase. It is not `K`: an expression that only
+ensures `File` is one nothing can be joined below, but a check of its entry has
+found no file. The operations carry them as §10 and §10.1 carry the
 declarations themselves: `requires` adds to `C` and `ensures` to `Q`; `bind`,
 `tag` and `P` keep all three; `rebase` keeps each phase's `Under` only as
 `Under[str]`, since it moves the bases; every other operation's result, a
 union included, declares nothing.
+
+### 10.3 What carries each guarantee
+
+A guarantee is carried by a static type, by a value made when the program
+runs, or by neither, and then it is conditional on how the program is run.
+
+**By a static type**, where it is true of every value of the type for as long as
+the value exists, and stays true when part of it is forgotten:
+- what an expression declares, per phase (`PathExpr[C, K, Q]`);
+- which conditions a check found true, and in which phase (`Checked`,
+  `Confirmed`).
+
+A type can be widened to one that names fewer atoms. So it can say "at least
+these are declared" and never "nothing else is": no type of a path says that a
+step does not also write or delete it.
+
+**By a value**, where it depends on what the program met when it ran:
+- which path, on which filesystem, under which rendered base (`path`, `fs`,
+  `bases`): the types of two paths' evidence are the same type;
+- that a check was made at all. A type can be cast, and `isinstance` from
+  `object` gives a type checker nothing to go on;
+- the effects a step declares (`Step.effects`), and how they relate (§15).
+  `create` and `delete` depend on an atom *not* being declared (§10.1), which
+  widening can hide.
+
+**By neither.** That a condition *still* holds is in no type and no evidence. It
+follows only under an execution model: for `EffectGraph.obligations`, the
+closed world, declared effects and lexical identity (§15.6); for the
+experimental runs, the assumptions §14 names. Evidence made once is accepted by
+a type checker after the path is deleted.
 
 ## 11. Unions and queries
 
@@ -899,8 +936,11 @@ process may change a held object's contents, and names change between steps.
 
 ### 14.2 What the run knows
 
-`Run.known(event)` says whether no step of this run has invalidated `event`'s atoms
-since it was checked. It is knowledge *under the closed world*: true if no process
+`Run.known(event)` says whether this run made `event` and no step of it has invalidated
+the event's atoms since. It is about the event, not the atoms: a path deleted and made
+again has its atoms known again, from a later event, and the earlier event stays
+invalidated (`events_test::test_evidence_invalidated_stays_so_when_its_path_is_made_again`).
+Evidence the run did not make is not known to it. `known` is knowledge *under the closed world*: true if no process
 outside the run writes below the root. It is not a statement about the filesystem now
 (`events_test::test_known_is_blind_to_another_writer`).
 

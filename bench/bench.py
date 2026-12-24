@@ -2,8 +2,10 @@
 
 Run with: uv run python bench/bench.py [--quick] [workload ...]
 
-Workloads: single, batch, matching, shapes, discovery, inference, symbolic
-(all by default).
+Workloads: single, batch, shared, matching, match_columns, shapes, discovery,
+walk_columns, inference, symbolic (all by default). match_columns and
+walk_columns are the boundaries a native backend is judged on (#37): paths in,
+typed columns out.
 
 Every timing is the median of R repeats (min and max shown), each repeat timing
 a loop of N calls; values are nanoseconds per item. Absolute numbers are
@@ -247,6 +249,162 @@ def matching() -> None:
     table("Matching one path to typed bindings", rows)
 
 
+# The shard expression's segments after its head. Searching for them from the end
+# of the path, and taking the head as what is left, is about four times as fast in
+# Polars as one regex over the whole path with a group for the head.
+SHARD_TAIL = r"(/data/([^/]+)/chunk_(-?[0-9]+)-of-(-?[0-9]+)\.parquet)$"
+SHARD_COLUMNS = ["root", "split", "idx", "total"]
+
+
+def polars_match(paths, verified: bool = True):
+    """The shard expression's bindings of each path as a frame, null where it
+    does not match: a regex and casts on Polars' streaming engine (all cores),
+    then (``verified``) each row rendered by `resolve_frame` and compared with
+    its path, as `match` verifies a reading.
+
+    The fastest way found in Polars, written by hand for this one layout. It
+    assumes canonical paths and a root longer than "/", and leaves null any path
+    it cannot read, for whatever reason.
+    """
+    import polars as pl
+
+    from wend.frame import resolve_frame
+
+    df = (
+        pl.LazyFrame({"path": paths}, schema={"path": pl.String})
+        .select("path", g=pl.col("path").str.extract_groups(SHARD_TAIL))
+        .select(
+            "path",
+            pl.col("g").struct.rename_fields(["tail", *SHARD_COLUMNS[1:]]),
+        )
+        .unnest("g")
+        .select(
+            "path",
+            pl.when(pl.col("tail").is_not_null())
+            .then(pl.col("path").str.strip_suffix(pl.col("tail")))
+            .alias("root"),
+            "split",
+            pl.col("idx", "total").cast(pl.Int64, strict=False),
+        )
+        .collect(engine="streaming")
+    )
+    if verified:
+        hit = df if df["idx"].null_count() == 0 else df.drop_nulls()
+        # resolve_frame raises if render would refuse a row; the paths here have none.
+        ok = resolve_frame(shard, hit.select(SHARD_COLUMNS)) == hit["path"]
+        assert ok.all()
+    return df
+
+
+def match_columns() -> None:
+    """Many paths to typed columns: every way there is without native code."""
+    n = 20_000 if QUICK else 200_000
+    paths = [
+        f"/mnt/storage/data/split{i % 20}/chunk_{i % 10_000:04d}-of-10000.parquet"
+        for i in range(n)
+    ]
+    rx = re.compile(
+        r"(.*)/data/([^/]+)/chunk_(-?[0-9]+)-of-(-?[0-9]+)\.parquet", re.DOTALL
+    )
+
+    def loop():
+        return [shard.match(p) for p in paths]
+
+    def regex():
+        out = []
+        for p in paths:
+            m = rx.fullmatch(p)
+            out.append((m[1], m[2], int(m[3]), int(m[4])))
+        return out
+
+    want = [(m["root"], m["split"], m["idx"], m["total"]) for m in loop()]
+    assert regex() == want
+    rows = [
+        ("wend match, one call per path (verified)", bench(loop, 1)),
+        ("baseline: hand-written re + int() (unverified)", bench(regex, 1)),
+    ]
+    try:
+        import polars as pl
+
+        series = pl.Series("path", paths)
+        assert polars_match(series).select(SHARD_COLUMNS).rows() == want
+        rows += [
+            (
+                "Polars, from a list (verified)",
+                bench(lambda: polars_match(paths), 1),
+            ),
+            (
+                "Polars, from a Series (verified)",
+                bench(lambda: polars_match(series), 1),
+            ),
+            (
+                "Polars, from a Series (unverified)",
+                bench(lambda: polars_match(series, verified=False), 1),
+            ),
+        ]
+    except ImportError:
+        pass
+    rows = [(name, tuple(x / n for x in t)) for name, t in rows]  # type: ignore[misc]
+    table(f"Paths to typed columns ({n:,} paths; per path)", rows)
+
+
+def walk_columns() -> None:
+    """Files on disk to typed columns: every way there is without native code."""
+    dirs, files = (20, 250) if QUICK else (20, 2_000)
+    n = dirs * files
+    with tempfile.TemporaryDirectory() as tmp:
+        for d in range(dirs):
+            p = Path(tmp, "data", f"split{d}")
+            p.mkdir(parents=True)
+            for i in range(files):
+                (p / f"chunk_{i:04d}-of-{files:04d}.parquet").touch()
+            (p / "README.md").touch()
+        data = f"{tmp}/data"
+
+        def names():
+            return sum(len(os.listdir(f"{data}/{d}")) for d in os.listdir(data))
+
+        def wend_glob():
+            return list(shard.glob(root=tmp))
+
+        def listed():
+            """Every path at the depth the expression has, in path order."""
+            with os.scandir(data) as it:
+                ds = sorted(e.name for e in it if e.is_dir(follow_symlinks=False))
+            return [
+                f"{data}/{d}/{f}" for d in ds for f in sorted(os.listdir(f"{data}/{d}"))
+            ]
+
+        want = [(m["root"], m["split"], m["idx"], m["total"]) for m in wend_glob()]
+        assert len(want) == n
+        rows = [
+            ("floor: os.listdir, names only", bench(names, 1)),
+            ("floor: every path as a str, in order", bench(listed, 1)),
+            ("wend glob (verified)", bench(wend_glob, 1)),
+        ]
+        try:
+            import polars  # noqa: F401
+
+            def columnar(verified=True):
+                return polars_match(listed(), verified).drop_nulls()
+
+            assert columnar().select(SHARD_COLUMNS).rows() == want
+            rows += [
+                (
+                    "os.listdir + Polars (verified)",
+                    bench(columnar, 1),
+                ),
+                (
+                    "os.listdir + Polars (unverified)",
+                    bench(lambda: columnar(False), 1),
+                ),
+            ]
+        except ImportError:
+            pass
+        rows = [(name, tuple(x / n for x in t)) for name, t in rows]  # type: ignore[misc]
+        table(f"Files on disk to typed columns ({n:,} matching files; per file)", rows)
+
+
 def shapes() -> None:
     """Matching layouts beyond the README shard: SubPath, other int bases,
     choices, and a string field before other fields."""
@@ -401,8 +559,10 @@ WORKLOADS = {
     "batch": batch,
     "shared": shared,
     "matching": matching,
+    "match_columns": match_columns,
     "shapes": shapes,
     "discovery": discovery,
+    "walk_columns": walk_columns,
     "inference": inference,
     "symbolic": symbolic,
 }

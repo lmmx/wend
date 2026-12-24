@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterator
+from operator import eq
 from typing import Any, Literal
 
 from ._expr import (
@@ -25,6 +26,7 @@ from ._expr import (
     _Rel,
     _render_deferred,
 )
+from ._flavour import POSIX, WINDOWS
 from ._match import (
     Match,
     _match_seg,
@@ -132,6 +134,12 @@ def glob(
     `wend.fs.url_to_fs` gives (``bucket/data`` for ``s3://bucket/data``). A
     URL bound as a path is refused. Stores have no symlinks, so the symlink
     options change nothing there.
+
+    **Windows expressions** (docs/SEMANTICS.md §16.10) need a filesystem whose
+    names follow Windows rules: the local disk of a Windows host, or an ``fs``
+    with ``flavour = "windows"``. Names are matched in any case, and a path is
+    found when the filesystem opens it as its bindings render it. Directory
+    junctions count as symlinks.
     """
     given = _make_env(mapping, kw)
     options = _options(kind, follow_symlinks, recurse_symlinks, ambiguous, fs)
@@ -199,6 +207,12 @@ def _glob(
                 f"The start of {e.pattern!r} depends on unbound parameters"
             )
         base = _render_deferred(h, {})
+    fs = LOCAL if fs is None else fs
+    child = _child
+    if e.flavour == WINDOWS or getattr(fs, "flavour", POSIX) != POSIX:
+        from . import _fs_windows
+
+        fs, child = _fs_windows.filesystem_for(e, fs), _fs_windows.child
     # The walk starts below the fixed prefix: the head and the literal
     # segments after it, which are resolved like any other path.
     parts = e.parts
@@ -207,9 +221,8 @@ def _glob(
         part = parts[start]
         if not isinstance(part, Seg) or part.literal is None:
             break
-        base = _child(base, part.literal)
+        base = child(base, part.literal)
         start += 1
-    fs = LOCAL if fs is None else fs
     _check_root(fs, base)
     # Given bindings belong to every result, which is a full binding of expr.
     keep = {k: v for k, v in given.items() if k in expr.param_names}
@@ -230,17 +243,19 @@ def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return a == b and all(type(v) is type(b[k]) for k, v in a.items())
 
 
-def _through_link(path: str, base: str, cache: dict[str, bool], fs: FileSystem) -> bool:
+def _through_link(
+    path: str, base: str, cache: dict[str, bool], fs: FileSystem, dirname: Any
+) -> bool:
     """Whether a directory of ``path`` below ``base`` is a symlink."""
     stop = "" if base == "." else base
-    d = os.path.dirname(path)
+    d = dirname(path)
     while len(d) > len(stop):
         hit = cache.get(d)
         if hit is None:
             hit = cache[d] = fs.kind(d, follow_symlinks=False) == "link"
         if hit:
             return True
-        d = os.path.dirname(d)
+        d = dirname(d)
     return False
 
 
@@ -255,6 +270,17 @@ def _discover(
     on_ambiguous: Callable[[AmbiguousMatchError], object] | None,
     fs: FileSystem,
 ) -> Iterator[Match]:
+    # What depends on the flavour (§16.10).
+    windows = e.flavour == WINDOWS
+    if windows:
+        from . import _fs_windows, _match_windows
+
+        sep, child_of, dirname = "\\", _fs_windows.child, _fs_windows.dirname
+        match_seg, unify = _match_windows.match_seg, _match_windows.unify
+        path_readings = _match_windows.path_readings
+    else:
+        sep, child_of, dirname = "/", _child, os.path.dirname
+        match_seg, unify, path_readings = _match_seg, _unify, _path_readings
     parts = e.parts
     n = len(parts)
     # A SubPath can be empty ("."), so a path can end at position i when every
@@ -272,12 +298,12 @@ def _discover(
         for part in parts[j:]:
             if not isinstance(part, Splice):
                 return
-            values = _path_readings(part.param, ".", splice=True)
+            values = path_readings(part.param, ".", splice=True)
             envs = [
                 bound
                 for e2 in envs
                 for v in values
-                if (bound := _unify(e2, part.param.name, v)) is not None
+                if (bound := unify(e2, part.param.name, v)) is not None
             ]
         for e2 in envs:
             yield path, e2
@@ -308,7 +334,7 @@ def _discover(
         if isinstance(part, Seg):
             lit = part.literal
             if lit is not None:
-                child = _child(d, lit)
+                child = child_of(d, lit)
                 if last:
                     if kind_of(child, follow_symlinks=False) is not None:
                         yield from walk(child, i + 1, env)
@@ -317,7 +343,7 @@ def _discover(
                 elif empty_after and kind_of(child, follow_symlinks=False) is not None:
                     yield from ends(child, i + 1, env)
                 return
-            plan = seg_plan(part)
+            plan = None if windows else seg_plan(part)
             for entry in scandir(d):
                 descend = last or _is_dir(entry, follow_symlinks)
                 if not descend and not empty_after:
@@ -326,10 +352,10 @@ def _discover(
                 if plan is not None:
                     env2 = _seg_fast(plan, entry.name, env)
                     if env2 is not None:
-                        yield from go(_child(d, entry.name), i + 1, env2)
+                        yield from go(child_of(d, entry.name), i + 1, env2)
                     continue
-                for env2 in _match_seg(part, entry.name, env):
-                    yield from go(_child(d, entry.name), i + 1, env2)
+                for env2 in match_seg(part, entry.name, env):
+                    yield from go(child_of(d, entry.name), i + 1, env2)
             return
         param = part.param
 
@@ -342,18 +368,18 @@ def _discover(
             d: str, acc: list[str], entry: DirEntry
         ) -> Iterator[tuple[str, dict[str, Any]]]:
             """``entry``, not descended into, as the SubPath's last segment."""
-            text = "/".join([*acc, entry.name])
-            for value in _path_readings(param, text, splice=True):
-                env2 = _unify(env, param.name, value)
+            text = sep.join([*acc, entry.name])
+            for value in path_readings(param, text, splice=True):
+                env2 = unify(env, param.name, value)
                 if env2 is not None:
-                    yield from ends(_child(d, entry.name), i + 1, env2)
+                    yield from ends(child_of(d, entry.name), i + 1, env2)
 
         def splice(
             d: str, acc: list[str], seen: frozenset[Any]
         ) -> Iterator[tuple[str, dict[str, Any]]]:
-            text = "/".join(acc) or "."
-            for value in _path_readings(param, text, splice=True):
-                env2 = _unify(env, param.name, value)
+            text = sep.join(acc) or "."
+            for value in path_readings(param, text, splice=True):
+                env2 = unify(env, param.name, value)
                 if env2 is not None:
                     yield from walk(d, i + 1, env2)
             for entry in scandir(d):
@@ -361,7 +387,7 @@ def _discover(
                     if empty_after and (not links_only or entry.is_symlink()):
                         yield from end_on(d, acc, entry)
                     continue
-                child = _child(d, entry.name)
+                child = child_of(d, entry.name)
                 if recurse_symlinks:
                     try:
                         key = dir_key(child)
@@ -392,6 +418,8 @@ def _discover(
                 pass
         yield from splice(d, [], frozenset() if top is None else frozenset({top}))
 
+    # Whether a path the walk found is there under the name its bindings render.
+    same = _fs_windows.Finder(fs).same if windows else eq
     render = e._compiled.render
     found: dict[str, dict[str, Any]] = {}
     clashes: dict[str, list[dict[str, Any]]] = {}
@@ -401,7 +429,7 @@ def _discover(
         if kind is not None and kind_of(path, follow_symlinks=follow_symlinks) != kind:
             continue
         try:
-            if render(env) != path:
+            if not same(render(env), path):
                 continue
         except WendError, ValueError:
             continue
@@ -419,10 +447,15 @@ def _discover(
         # from one of its readings. Count those paths' readings by matching.
         links: dict[str, bool] = {}
         for path in found:
-            if not _through_link(path, base, links, fs):
+            if not _through_link(path, base, links, fs, dirname):
                 continue
             try:
-                if len(match_all(e, path, limit=2)) > 1:
+                if windows:  # only the readings that the filesystem finds
+                    readings = match_all(e, path)
+                    readings = [r for r in readings if same(render(r), path)]
+                    if len(readings) > 1:
+                        clashes[path] = readings
+                elif len(match_all(e, path, limit=2)) > 1:
                     clashes[path] = match_all(e, path)
             except NotInvertibleError:
                 pass
@@ -432,5 +465,7 @@ def _discover(
         if on_ambiguous is None:
             raise error
         on_ambiguous(error)
+    if windows:  # a path is given as its bindings render it
+        found = {render(env): env for env in found.values()}
     for path in sorted(found):
         yield Match(path, {**keep, **found[path]})

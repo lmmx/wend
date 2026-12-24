@@ -63,6 +63,11 @@ class FileSystem(Protocol):
 
     Paths are strings in the filesystem's namespace, joined with ``/``; ``.``
     is the directory a relative path starts from.
+
+    A filesystem of Windows paths has a class attribute ``flavour = "windows"``.
+    Its paths are joined with a backslash, and it looks names up by its own rule
+    for case. Only `glob` supports one, for Windows expressions
+    (docs/SEMANTICS.md §16.10).
     """
 
     def scandir(self, path: str) -> Sequence[DirEntry]:

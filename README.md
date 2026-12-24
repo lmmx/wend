@@ -664,7 +664,10 @@ A path given without a kind (no trailing `/`, not a pair) matches layouts of eit
 
 ### Limitations
 
-- POSIX path semantics only (`/` separators, `PurePosixPath` rules).
+- Expressions follow POSIX rules (`/` separators, `PurePosixPath`) on every host, unless
+  made with `flavour="windows"`. Windows expressions build, render, bind, match and glob;
+  conditions, unions, schemas, lenses, `relate` and Polars refuse them. A POSIX expression
+  resolved on Windows does not check its values by Windows rules.
 - `match` and `glob` take a single-regex fast path when every segment parses
   unambiguously by construction. Otherwise they fall back to a general backtracking
   matcher, which is correct but slower.

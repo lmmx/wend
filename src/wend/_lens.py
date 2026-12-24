@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from ._expr import P, PathExpr, _make_env
+from ._flavour import refuse_windows
 from .errors import (
     AmbiguousMatchError,
     NotInvertibleError,
@@ -43,6 +44,8 @@ class Lens:
     def __init__(self, source: Any, target: Any) -> None:
         self.source: PathExpr = P(source)
         self.target: PathExpr = P(target)
+        refuse_windows(self.source, "Lens")
+        refuse_windows(self.target, "Lens")
 
     def __repr__(self) -> str:
         return f"Lens({self.source.pattern!r} -> {self.target.pattern!r})"

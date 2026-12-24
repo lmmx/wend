@@ -60,6 +60,7 @@ except ImportError as e:  # pragma: no cover - exercised without polars installe
     raise ImportError("wend.frame needs Polars: pip install 'wend[polars]'") from e
 
 from . import _expr as X
+from ._flavour import refuse_windows
 from ._params import Kind, Param
 from .errors import InvalidBindingError, PathOperationError
 
@@ -699,6 +700,7 @@ def to_polars(expr: X.PathExpr, schema: pl.Schema | None = None) -> pl.Expr:
     unspecified values. Pass the frame's schema so integer and Boolean columns
     are formatted by their type rather than guessed from the expression.
     """
+    refuse_windows(expr, "wend.frame")
     if expr.is_static:
         return pl.lit(expr.render()).alias("path")
     low = _Lowering(schema)
@@ -757,6 +759,7 @@ def _with_defaults(
 
 
 def _resolve_frame(expr: X.PathExpr, df: pl.DataFrame | pl.LazyFrame) -> pl.Series:
+    refuse_windows(expr, "wend.frame")
     lazy = df.lazy()
     schema = lazy.collect_schema()
     missing = expr.param_names - set(schema.names())

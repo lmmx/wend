@@ -9,6 +9,16 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ### New
 
+- **Windows paths, with `flavour="windows"`** (#33). `P(x, flavour="windows")` and
+  `T(t"...", flavour="windows")` make expressions with the rules of `PureWindowsPath`:
+  drives, UNC shares, `\` and `/` as separators, and names compared without regard to
+  case. The flavour is a property of the expression and gives one answer on every host. It
+  is never guessed: every expression made without it is POSIX, as before. Values that
+  Windows would read as something else (`..\x`, `C:x`, `f:stream`, `nul`, `a.`) are
+  refused, so no segment or `SubPath` value leads outside a literal base. `match`
+  compares as pathlib does, and `glob` asks the disk about case. What knows only POSIX
+  rules (conditions, unions, schemas, `Lens`, `relate`, Polars) refuses Windows
+  expressions with the new `FlavourError`. SEMANTICS §16 gives the rules.
 - **`builtin_values=True` relates a field in either role** (#125). A parameter alone in
   a segment (`P(root) / split`, or `T(t"{split}")`) and the same parameter plainly in
   text (`T(t"{split}.json")`) render one text for a value of a builtin type. With

@@ -43,6 +43,7 @@ from ._expr import (
     head_value,
     splice_value,
 )
+from ._flavour import WINDOWS
 from ._params import Kind, Param
 from .errors import (
     AmbiguousMatchError,
@@ -246,7 +247,9 @@ def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     return _with_members(values, members)
 
 
-def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
+def _type_values(
+    f: Field, text: str, env: dict[str, Any], invert: Any = _spec.invert
+) -> list[Any]:
     src = f.source
     if isinstance(src, Const):
         raise NotInvertibleError(
@@ -262,7 +265,7 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
         if src.type is None or src.type is str:
             return [text] if _accept(src, text) else []
         # A typed segment was formatted like an f-string's {v}; invert that.
-        return [v for v in _spec.invert(text, "", None, src.type) if _accept(src, v)]
+        return [v for v in invert(text, "", None, src.type) if _accept(src, v)]
     spec = f.static_spec
     if spec is None:
         try:
@@ -273,9 +276,7 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
             ) from None
         except InvalidBindingError:
             return []  # a nested spec value is rejected, or cannot be formatted
-    return [
-        v for v in _spec.invert(text, spec, f.conversion, src.type) if _accept(src, v)
-    ]
+    return [v for v in invert(text, spec, f.conversion, src.type) if _accept(src, v)]
 
 
 def _match_seg(seg: Seg, text: str, env: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -806,6 +807,10 @@ def match_all(
     expr: PathExpr, path: Any, *, limit: int = 1000, fast: bool = True
 ) -> list[dict[str, Any]]:
     """All distinct verified bindings under which ``expr`` resolves to ``path``."""
+    if expr.flavour == WINDOWS:
+        from . import _match_windows as windows
+
+        return windows.match_all(expr, windows.normal(path), limit)
     return _match_all(expr, _canonical(path), limit, fast)
 
 
@@ -832,6 +837,14 @@ def _match_all(expr: PathExpr, s: str, limit: int, fast: bool) -> list[dict[str,
 
 
 def match(expr: PathExpr, path: Any) -> Match | None:
+    if expr.flavour == WINDOWS:
+        from . import _match_windows as windows
+
+        s = str(windows.normal(path))
+        found = match_all(expr, s)
+        if len(found) > 1:
+            raise AmbiguousMatchError(s, found)
+        return Match(s, found[0]) if found else None
     s = _canonical(path)
     found = _match_all(expr, s, 2, True)
     if not found:

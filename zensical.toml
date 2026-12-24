@@ -28,6 +28,7 @@ nav = [
     {"Pipeline steps" = "guides/pipelines.md"},
     {"Mapping between trees" = "guides/lenses.md"},
     {"Untrusted input" = "guides/untrusted-input.md"},
+    {"Windows paths" = "guides/windows.md"},
     {"Lineage and caching" = "guides/lineage.md"},
     {"Settings and anchors" = "guides/settings.md"}
   ]},

@@ -21,8 +21,10 @@ from wend import (
     Exists,
     File,
     InvalidBindingError,
+    Kind,
     P,
     Param,
+    PathExpr,
     Readable,
     Step,
     SubPath,
@@ -338,3 +340,124 @@ def test_a_pydantic_field_is_the_instance(tmp_path: Path):
 
         class Wrong(BaseModel):
             shard: Annotated[str, plain]
+
+
+# -- layouts: the expression from a function of an instance --------------------
+
+
+@dataclass(frozen=True)
+class Day:
+    root: Path
+    split: Literal["train", "val"]
+    idx: int
+    run: str | None = None
+
+    @property
+    def base(self) -> PathExpr:
+        return P(self.root) / self.split
+
+    def path(self) -> PathExpr:
+        return self.base / T(t"{self.idx:05d}-{self.run}.csv")
+
+
+def test_a_layout_names_each_parameter_once():
+    r = Records(
+        Shard,
+        lambda s: (P(s.root) / s.split / T(t"{s.idx:05d}.parquet")).requires(
+            File, Exists, Readable
+        ),
+    )
+    assert r.expr == shards.expr
+    assert r.expr.declares == raw.declares
+    assert r.match("/d/train/00007.parquet") == Shard(Path("/d"), "train", 7)
+    # It is built by its layout, so it can be moved as it could be there.
+    assert r.expr.rebase("/new").pattern == "/new/{idx:05d}.parquet"
+
+
+def test_a_layout_may_be_a_method():
+    r = Records(Day, Day.path)
+    d = Day(Path("/d"), "val", 3, "r1")
+    assert r.text(d) == d.path().render() == "/d/val/00003-r1.csv"
+    assert r.match("/d/val/00003-r1.csv") == d
+
+
+def test_a_field_may_declare_its_kind():
+    @dataclass
+    class File_:
+        root: Path
+        rel: Annotated[Path, Kind.SUBPATH]
+        idx: int
+
+    r = Records(File_, lambda s: P("/srv") / s.rel / T(t"{s.root}") / T(t"{s.idx}"))
+    assert r.match("/srv/a/b/x/7") == File_(Path("x"), Path("a/b"), 7)
+    assert r.match("/srv/x/7") == File_(Path("x"), Path("."), 7)
+
+
+def as_text(split: Any) -> str:
+    return {"train": "t"}.get(split, "v")
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        lambda s: P(s.root) / ("a" if s.split == "train" else "b") / T(t"{s.idx}"),
+        lambda s: P(s.root) / s.split / ("a" if s.idx > 3 else "b"),
+        lambda s: P(s.root) / s.split / ("a" if s.idx else "b"),
+        lambda s: P(s.root) / s.split / str(s.idx),
+        lambda s: P(s.root) / s.split / f"{s.idx}.csv",
+        lambda s: P(s.root) / s.split / f"{s.idx!r}.csv",
+        lambda s: P(s.root) / s.split.upper() / T(t"{s.idx}"),
+        lambda s: P(s.root) / as_text(s.split) / T(t"{s.split}{s.idx}"),
+        lambda s: P(s.root) / s.split / T(t"{s.idx + 1}"),
+        lambda s: P(s.root) / s.split / T(t"{s.indx}"),
+        lambda s: P(s.root) / s.split,
+        lambda s: t"{s.root}/{s.split}/{s.idx}",
+        "a/b",
+    ],
+)
+def test_a_layout_only_places_its_fields(layout: Any):
+    with pytest.raises(RecordError):
+        Records(Shard, layout)
+
+
+def test_a_layout_that_asks_what_a_value_is_is_refused():
+    # A parameter is not None and is no str, so these trace, on one side only.
+    def by_none(d: Day) -> PathExpr:
+        day = P(d.root) / d.split / T(t"{d.idx}")
+        return day if d.run is None else day / T(t"{d.run}")
+
+    def by_type(s: Shard) -> PathExpr:
+        n = 0 if isinstance(s.idx, int) else s.idx
+        return P(s.root) / s.split / T(t"{n}")
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Day, by_none)
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Shard, by_type)
+
+
+# -- the short way through match gives what the long way does ------------------
+
+
+def test_a_changed_value_is_still_looked_at():
+    @dataclass
+    class Clamp:
+        root: Path
+        idx: int
+
+        def __post_init__(self) -> None:
+            self.idx = min(self.idx, 9)
+
+    r = Records(Clamp, lambda s: P(s.root) / T(t"{s.idx:02d}"))
+    assert r.match("/d/07") == Clamp(Path("/d"), 7)
+    assert r.match("/d/12") is None  # Clamp(12) stands for /d/09
+
+
+def test_a_name_used_twice_reads_both_texts():
+    @dataclass
+    class Run:
+        lvl: Level
+
+    r = Records(Run, lambda s: P("a") / T(t"{s.lvl:03d}") / T(t"{s.lvl}"))
+    assert r.match("a/001/1") == Run(Level.LOW)
+    assert r.match("a/001/2") is None

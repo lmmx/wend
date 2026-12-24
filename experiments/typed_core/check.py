@@ -39,6 +39,7 @@ SUITES = {
         "rows.py",
         "fields.py",
         "keywords.py",
+        "functions.py",
         "uses.py",
     ],
 }

@@ -358,8 +358,11 @@ wend's obligations, for every expression `e` and environment `env`:
   `False` for `bool`.
   An `Enum` class names its values, so a parameter declared with one also reads
   each member whose rendering there is the text, as it does a choice (`1` reads
-  as `One.ONE`, `Colour.RED` as `Colour.RED`), unless a type beside it reads an
-  equal value: `type=int | One` reads `1` as the int.
+  as `One.ONE`, `Colour.RED` as `Colour.RED`), unless a type beside it that is
+  not an `Enum` reads the text in that field: `type=int | One` reads `1` as the
+  int, and `type=str | One` as the str. Declaring `choices` as well reads the
+  members there too. (A member that `T(text)` gives, as for a `StrEnum`, is read
+  beside the str, as any two declared types that take the text are.)
   A head or `SubPath` whose type takes a `str` reads its text; under another
   type `T` it reads `T(text)`, so `type=Path` reads a `Path`.
 - **Padding:** a field padded to its width is read with every number of fill

@@ -20,6 +20,7 @@ verified by rendering. `glob` and inference use the same per-segment plans.
 
 from __future__ import annotations
 
+import enum
 import os
 import re
 from collections.abc import Iterator, Mapping
@@ -44,7 +45,7 @@ from ._expr import (
     head_value,
     splice_value,
 )
-from ._params import Kind, Param
+from ._params import Kind, Param, _types
 from .errors import (
     AmbiguousMatchError,
     InvalidBindingError,
@@ -219,10 +220,13 @@ def _with_members(p: Param, values: list[Any], members: tuple[Any, ...]) -> list
     choice it equals if that choice renders the same text, then the members
     that render the text and are not read already.
 
-    An `Enum` class declared as a type only adds members: ``type=int | One``
-    reads ``1`` as the int, which is a value of the declared types as it is."""
+    An `Enum` class declared as a type adds its members only where no other
+    declared type reads the text: ``type=int | One`` reads ``1`` as the int
+    alone, and ``type=str | One`` as the str."""
     if p.choices is None:
-        return values + [m for m in members if not any(_equal(m, v) for v in values)]
+        if any(not isinstance(v, enum.Enum) for v in values):
+            return values
+        return values + [m for m in members if not any(m is v for v in values)]
     out: list[Any] = []
 
     def add(v: Any) -> None:
@@ -254,11 +258,13 @@ def _reads_text(p: Param) -> bool:
 def _path_values(p: Param, text: str, splice: bool) -> list[Any]:
     """``text`` as a head or SubPath of the declared type: itself, or where
     the type takes no plain str, ``T(text)`` for each type ``T`` it admits
-    (``type=Path`` reads a `Path`) whose path is the text."""
+    (``type=Path`` reads a `Path`) whose path is the text. An `Enum` class is
+    left to `_with_members`."""
     if p.type is None or isinstance(text, p.type):
         return [text] if _accept(p, text) else []
     out: list[Any] = []
-    for v in _spec.construct(p.type, text):
+    plain = tuple(t for t in _types(p) if not isinstance(t, enum.EnumType))
+    for v in _spec.construct(plain, text):
         try:
             if _path_text(p, v, splice) == text:
                 out.append(v)

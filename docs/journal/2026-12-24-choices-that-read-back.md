@@ -127,9 +127,16 @@ work: an `Enum` class whose `T(text)` fails (`Colour("Colour.RED")`, `One("1")`)
 are read by their texts in the same way. A head or `SubPath` whose type takes no plain
 `str` is read as `T(text)`, as a field is.
 
-**[Fact]** Both only add readings. Where a type beside the `Enum` already reads an equal
-value (`type=int | One` reads `1`), that reading stands alone, or paths that match today
-would become ambiguous. `match` can newly raise only where a spec renders two members alike.
+**[Definition]** Where a type beside the `Enum` reads the text, that reading stands alone:
+`type=int | One` reads `1` as the int and `type=str | One` as the str, or paths that match
+today would become ambiguous. The cost is that `One.ONE` does not read back under those
+unions, unless `choices` name it.
+
+**[Fact]** So both only add readings, and `match` can newly raise only where two `Enum`
+members render alike: under a spec, or as equal members of two classes (`type=I | J`).
+Members are kept in a tuple. A set lost one of two equal members, which is the collapse
+of §1 again, and raised `TypeError` for an `Enum` whose members are unhashable. The review
+found all three.
 
 **[Limit]** A type whose constructor refuses its own text, such as `datetime.date`, is still
 not read. `choices` read its values.

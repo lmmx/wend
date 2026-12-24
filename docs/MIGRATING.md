@@ -14,7 +14,7 @@ the behaviour it changed, and why. Newest first.
 | a value that renders unlike the choice it equals (`1.0` or `True` for `choices={1}`) or unlike the declared `int`, `float` or `str` it is an instance of (`True` for `type=int` in `{n}`) | accepted silently; most such paths never matched again | the same path, with a `WendWarning` | the declaration names no value that renders that path; a later release will refuse it (#95) |
 | `choices=[1, True]`: listed choices that are equal but differ in type or `repr` | the first kept, silently | the same, with a `WendWarning` | the other was declared and lost; a later release will refuse it (#95) |
 | `match` and `glob` for `type=SomeEnum` whose members are not read by `SomeEnum(text)` (`Colour.RED`, an `IntEnum`'s `1`), and `type=Path` at a head or in a `SubPath` | no match | the member, or a `Path` | `render` wrote those paths (#95) |
-| `match` where a spec renders two members of a declared `Enum` alike (`{split:.1}` for `train` and `t`) | the one read by its value | `AmbiguousMatchError` | both render the path (#95) |
+| `match` where two members of declared `Enum`s render alike: under a spec (`{split:.1}` for `train` and `t`), or as equal members of two classes (`type=I \| J`) | the one read by its value, or no match | `AmbiguousMatchError` | both render the path (#95) |
 
 ### Finding and fixing `WendWarning`s
 

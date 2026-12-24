@@ -13,6 +13,8 @@ from .errors import InvalidBindingError, show
 
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from ._expr import PathExpr
 
 
@@ -130,14 +132,15 @@ class Param:
         return only if only in (str, int, bool) else None
 
     @cached_property
-    def _named(self) -> frozenset[Any] | None:
+    def _named(self) -> Collection[Any] | None:
         """The values the declaration names one by one, which `match` reads by
         their texts (§7): the choices, or the members of each declared `Enum`
-        class. None if it names none."""
+        class (a tuple, not a set: members may be unhashable, and those of two
+        classes may be equal). None if it names none."""
         if self.choices is not None:
             return self.choices
         enums = [t for t in _types(self) if isinstance(t, enum.EnumType)]
-        return frozenset(m for t in enums for m in t) if enums else None
+        return tuple(m for t in enums for m in t) if enums else None
 
     @cached_property
     def _members(self) -> dict[Any, Any]:

@@ -144,6 +144,29 @@ def test_a_vocabulary_that_is_a_product_becomes_two_slots():
     assert not any("d.pyx" in v for v in vocabularies)
 
 
+def test_text_that_a_product_shares_stays_in_the_pattern():
+    # merged at once, the six names are {mapped.x.y_z.bam, ...}
+    paths = [
+        f"s{s}/{sub}/s{s}.{reads}.x.y_{sub}.{ext}"
+        for s in (1, 2, 3)
+        for sub in ("low", "exome")
+        for reads in ("mapped", "unmapped", "chrom1", "chrom2")
+        for ext in ("bam", "bam.bai", "bam.bas")
+    ]
+    lays = {lay.expr.pattern: lay for lay in infer(paths, factor=True).layouts}
+    assert lays.keys() == {
+        "s{s:d}/{dir}/s{s:d}.chrom{chrom:d}.x.y_{dir}.{ext}",
+        "s{s:d}/{dir}/s{s:d}.{part}.x.y_{dir}.{ext}",
+    }
+    lay = lays["s{s:d}/{dir}/s{s:d}.{part}.x.y_{dir}.{ext}"]
+    assert {n: lay.expr.params[n].choices for n in lay.each} == {
+        "dir": {"exome", "low"},
+        "part": {"mapped", "unmapped"},
+        "ext": {"bam", "bam.bai", "bam.bas"},
+    }
+    assert lay.cardinality is Cardinality.ONE and len(lay.members) == 12
+
+
 def test_a_vocabulary_has_one_name_wherever_it_is_used():
     paths = [
         f"{d}/{p}_{i:03d}.{e}"

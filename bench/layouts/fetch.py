@@ -3,12 +3,15 @@
     uv run python bench/layouts/fetch.py [NAME ...]
 
 Each corpus is the list of file paths of one public dataset, bucket, model
-repository or package: names only, no contents are kept. ``DEV`` was read
-while the inference was designed. ``HELD_OUT`` was chosen and fetched before
-the design and only measured once it was fixed. Listings change upstream, so
-the fetched ones are kept beside this script (``dev/``, ``held_out/``) with
-their hashes in ``SHA256SUMS``, and this script documents where they come from.
-A listing longer than its limit keeps whole top-level groups where it can.
+repository or package: names only, no contents are kept. ``DEV`` was read while
+the inference was designed. ``HELD_OUT`` was chosen and fetched before the
+design, and only measured once it was fixed. ``CONFIRM`` was chosen and fetched
+after that, to measure a later refinement on listings not seen before.
+
+Listings change upstream, so the fetched ones are kept beside this script
+(``dev/``, ``held_out/``, ``confirm/``) with their hashes in ``SHA256SUMS``; the
+script documents where they come from. A listing longer than its limit is cut
+there, so its last group may be partial.
 """
 
 import gzip
@@ -148,8 +151,24 @@ HELD_OUT = {
 }
 
 
+CONFIRM = {
+    "bids-parkinson-eeg": lambda: openneuro("ds002778"),
+    "bids-mne-sample": lambda: openneuro("ds000248"),
+    "bids-dwi": lambda: openneuro("ds001226", 5000),
+    "hrrr-weather": lambda: s3("noaa-hrrr-bdp-pds", "hrrr.20230101/conus/", 5000),
+    "gnomad-release": lambda: s3("gnomad-public-us-east-1", "release/", 5000),
+    "hf-opus-100": lambda: hf("datasets", "Helsinki-NLP/opus-100", 5000),
+    "hf-bge-m3": lambda: hf("models", "BAAI/bge-m3"),
+    "wheel-ansible-core": lambda: pypi("ansible-core", "2.18.1", "bdist_wheel"),
+    "sdist-matplotlib": lambda: pypi("matplotlib", "3.10.0", "sdist"),
+    "npm-babel-runtime": lambda: npm("@babel/runtime", "7.26.0"),
+    "npm-highlight": lambda: npm("highlight.js", "11.11.0"),
+}
+
+
 def main(argv):
-    for split, corpora in (("dev", DEV), ("held_out", HELD_OUT)):
+    splits = {"dev": DEV, "held_out": HELD_OUT, "confirm": CONFIRM}
+    for split, corpora in splits.items():
         for name, make in corpora.items():
             to = HERE / split / f"{name}.txt.gz"
             if (argv and name not in argv) or (not argv and to.exists()):

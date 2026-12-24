@@ -433,9 +433,9 @@ class _Factoring:
         for i, (symbols, label) in list(self.families.items()):
             best: tuple[int, _Symbols] | None = None
             for slot in _slots(symbols):
-                for left, mark, right in _products(slot.texts):
+                for left, middle, right in _products(slot.texts):
                     new = len(symbols)  # numbers no slot has
-                    pair = (_Slot(new, left), mark, _Slot(new + 1, right))
+                    pair = (_Slot(new, left), *middle, _Slot(new + 1, right))
                     split = tuple(
                         w for s in symbols for w in (pair if s == slot else (s,))
                     )
@@ -484,25 +484,42 @@ class _Factoring:
 
 def _products(
     texts: tuple[str, ...],
-) -> Iterator[tuple[tuple[str, ...], str, tuple[str, ...]]]:
-    """The ways ``texts`` are every ``a + mark + b`` for two vocabularies, where
-    ``mark`` is one punctuation mark, the first or the last of its kind."""
+) -> Iterator[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]]:
+    """The ways ``texts`` are every ``a + middle + b`` for two vocabularies.
+
+    They are found at the first or the last punctuation mark of a kind; the
+    middle is that mark with the text around it that all of them share.
+    """
     split = [words(t) for t in texts]
     for mark in sorted({w for w in split[0] if not _is_word(w)}):
         if not all(mark in ws for ws in split):
             continue
         for cut in (str.partition, str.rpartition):
             pairs = [cut(t, mark) for t in texts]
-            left = tuple(sorted({a for a, _, _ in pairs}))
-            right = tuple(sorted({b for _, _, b in pairs}))
-            if min(len(left), len(right)) > 1 and len(left) * len(right) == len(texts):
-                if all(_closed(t) for t in (*left, *right)):
-                    yield left, mark, right
+            left = sorted({a for a, _, _ in pairs})
+            right = sorted({b for _, _, b in pairs})
+            if min(len(left), len(right)) < 2 or len(left) * len(right) != len(texts):
+                continue
+            ends = [words(a)[::-1] for a in left]
+            k, n = _shared(ends), _shared([words(b) for b in right])
+            before = ends[0][:k][::-1]
+            left = tuple(sorted("".join(ws[k:][::-1]) for ws in ends))
+            after = words(right[0])[:n]
+            right = tuple(sorted("".join(words(b)[n:]) for b in right))
+            if all(t[:1].isalnum() and t[-1:].isalnum() for t in (*left, *right)):
+                yield left, (*before, mark, *after), right
 
 
-def _closed(text: str) -> bool:
-    """Begins and ends with a word, as a stretch within a segment does."""
-    return text[:1].isalnum() and text[-1:].isalnum()
+def _shared(texts: list[list[str]]) -> int:
+    """How many words and marks all the texts begin with, leaving each a rest
+    that begins with a word."""
+    out = 0
+    for k in range(1, min(map(len, texts))):
+        if len({t[k - 1] for t in texts}) > 1:
+            break
+        if all(_is_word(t[k]) for t in texts):
+            out = k
+    return out
 
 
 def _slot_name(symbols: _Symbols, slot: _Slot, kind: str) -> str:

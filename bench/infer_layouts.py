@@ -1,6 +1,6 @@
 """How much shorter factored layouts are, on real listings, and that nothing is lost.
 
-    uv run python bench/infer_layouts.py [--held-out] [--check] [--show] [NAME ...]
+    uv run python bench/infer_layouts.py [--held-out | --confirm] [--check] [--show] [NAME ...]
 
 Infers each listing of ``bench/layouts`` (see ``fetch.py`` there) with and
 without ``factor=True``, and prints the number of layouts, their description
@@ -113,7 +113,9 @@ def check(paths, plain, factored, rnd):
             if k % 4 == 0:
                 at.unlink(missing_ok=True)
             elif k % 4 == 1 and at.exists():
-                at.rename(at.with_name(rnd.choice(paths).rpartition("/")[2]))
+                to = at.with_name(rnd.choice(paths).rpartition("/")[2])
+                if not to.is_dir():
+                    at.rename(to)
             elif k % 4 == 2:
                 at.with_name("x" + at.name).touch()
             elif at.exists():
@@ -137,7 +139,13 @@ def check(paths, plain, factored, rnd):
 
 def main(argv):
     names = [a for a in argv if not a.startswith("--")]
-    split = "held_out" if "--held-out" in argv else "dev"
+    split = (
+        "held_out"
+        if "--held-out" in argv
+        else "confirm"
+        if "--confirm" in argv
+        else "dev"
+    )
     print(
         f"{'corpus':<22}{'paths':>6} {'layouts':>11} {'symbols':>13} "
         f"{'source chars':>15} {'gzipped':>13} {'infer ms':>11}"

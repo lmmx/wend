@@ -10,6 +10,14 @@ Bases: `Exception`
 
 Base class for all wend errors.
 
+## WendWarning
+
+Bases: `FutureWarning`
+
+Something wend accepts today and a later release will refuse.
+
+Turn it into an error to find such code: `warnings.filterwarnings("error", category=wend.WendWarning)`.
+
 ## MissingBindingError
 
 ```python
@@ -55,7 +63,11 @@ The expression contains a construct that `match` cannot invert.
 ## AmbiguousMatchError
 
 ```python
-AmbiguousMatchError(path: str, candidates: Sequence[Mapping[str, Any]])
+AmbiguousMatchError(
+    path: str,
+    candidates: Sequence[Mapping[str, Any]],
+    advice: str = "Bind a parameter, or constrain one with choices= or type=, to pick one reading",
+)
 ```
 
 Bases: `WendError`, `ValueError`

@@ -2017,7 +2017,15 @@ or pre-commit:</p>
 just<span class="w"> </span>pc-fix<span class="w">        </span><span class="c1"># run every hook on every file</span>
 </code></pre></div>
 <p>CI runs the tests on every CPython version from 3.14 that uv provides, including
-pre-releases.</p>
+pre-releases. Its <code>types</code> job holds the static types against what programs do, in
+Pyright and ty at the versions pinned in <code>experiments/typed_core/checkers.py</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>experiments/typed_core/check.py<span class="w">            </span><span class="c1"># accepted uses, marked misuses</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>experiments/typed_core/soundness.py<span class="w"> </span><span class="m">400</span><span class="w"> </span><span class="m">1</span><span class="w">  </span><span class="c1"># generated expressions</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>experiments/typed_core/pipelines.py<span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">0</span><span class="w">   </span><span class="c1"># generated pipelines, on disk</span>
+uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>experiments/typed_core/mutants.py<span class="w">          </span><span class="c1"># each broken rule is caught</span>
+</code></pre></div>
+<p>Set <code>WEND_CHECKERS=latest</code>, or run the Test workflow by hand with <code>checkers</code> set to
+<code>latest</code>, to see what newer checkers say before moving the pins.</p>
 <h2 id="the-contract-and-its-tests">The contract and its tests<a class="headerlink" href="#the-contract-and-its-tests" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md"><code>docs/SEMANTICS.md</code></a> states
 what wend computes, independently of how. Two kinds of test check the code against it:</p>

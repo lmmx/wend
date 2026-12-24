@@ -661,6 +661,8 @@ class _Lowering:
             bad = (new == "") | (new == ".") | new.str.contains("/", literal=True)
             self.check(f"{pattern}: invalid name", bad, PathOperationError)
             self.check(f"{pattern}: empty name", name == "", PathOperationError)
+            if h.arg.literal != "..":
+                self.check(f"{pattern}: the name '..'", new == "..")
             return pl.concat_str([_dirname(b), new])
         if h.op == "with_stem":
             suffix = self.let(_suffix(name))
@@ -671,7 +673,9 @@ class _Lowering:
                 | new.str.contains("/", literal=True)
             )
             self.check(f"{pattern}: invalid stem", bad, PathOperationError)
-            return pl.concat_str([_dirname(b), new, suffix])
+            name = self.let(pl.concat_str([new, suffix]))
+            self.check(f"{pattern}: the name '..'", name == "..", PathOperationError)
+            return pl.concat_str([_dirname(b), name])
         raise _refuse(pattern)  # pragma: no cover
 
     def expr(self, e: X.PathExpr) -> pl.Expr:

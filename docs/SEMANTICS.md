@@ -280,7 +280,15 @@ exactly what Python's formatting produces. The template then differs from
 - `a / b` is `R(a) / R(b)` (pathlib: an absolute right side replaces the left).
 - `parent`, `with_suffix`, `with_name`, `with_stem`, `relative_to`, `name`,
   `stem` and `suffix` are the pathlib operations on the values of their
-  operands. A `ValueError` from pathlib is an **operation error**.
+  operands. A `ValueError` from pathlib is an **operation error**. One result
+  of pathlib's is refused, so that no binding of a segment or a sub-path names a
+  path `..` (§8):
+  - `with_stem` never names a path `..`. pathlib does so for the stem `..` of a
+    name without a suffix, and for the stem `.` of a name whose suffix is `.`.
+    That is an operation error, whether the stem is literal or bound;
+  - `with_name(a, n)` where `n` has parameters does not either: a binding that
+    makes it `..` is invalid, as it is for a segment (§4). A literal
+    `with_name(a, "..")` is kept, as a literal `..` segment is.
 
 ## 6. The reference value and wend's obligations
 
@@ -419,7 +427,8 @@ wend's obligations, for every expression `e` and environment `env`:
 | a value covered by its declaration reads back as what it stands for; every route renders the same text and warns of the same values (§3.3) | **tested** (an oracle written from §3.3 over declarations of mixed types, every conversion and 10 specs, and Hypothesis) |
 | obligations 1–3 above (agreement, no spurious rejection, strictness) | **tested** (Hypothesis, independent reference evaluator). Random terms cover every term of §1, every parameter kind, nested format specs, text fields, parameters with defaults, and values whose `__format__` breaks their format type |
 | rendering with a default equals rendering with it bound explicitly, interpreted and compiled; `bind` leaves defaulted parameters free; every reading binds every parameter (§3.1) | **tested** (Hypothesis, random terms with defaulted parameters, and environments that leave them unbound) |
-| below a literal base, no binding of an `AUTO`, `Segment` or `SubPath` parameter leads outside it, whatever operations the term applies | **tested** (Hypothesis, random terms) |
+| for a literal base `b` and a term `t` whose parameters are `AUTO`, `Segment` or `SubPath` and whose literal text, the names it gives included, is relative and has no `..`, `b / t` renders `b` or a path inside it, whatever operations are applied within `t` | **tested** (Hypothesis, random terms) |
+| for such a `b` and `t`, one `with_name`, `with_stem`, `with_suffix`, `sibling` or `parent` applied to `b / t` itself, its own literal text likewise without `..`, also renders `b` or a path inside it, except for a binding with which `b / t` renders `b` alone, as an empty `SubPath` does: the operation then changes `b`'s own name, or drops it. `Under(b)` (§10) refuses those | **tested** (Hypothesis, random terms) |
 | `rebase(old, new)` equals building the expression afresh with `new` in place of `old` (§9) | **tested** (Hypothesis, random terms and substitutions) |
 | a join equals its `base` joined with its `base_rel` | **tested** |
 | a path rendered with `Under(b)` declared is contained in `b`, and every contained rendering is returned unchanged (§10) | **by construction** (each render checks the rendered strings) and **tested** (Hypothesis, random terms and bases, interpreted and compiled) |
@@ -1233,9 +1242,8 @@ parameter of either expression.
    renders its base's parent, then one segment:
    - `with_name(n)` renders `n` exactly;
    - `with_suffix(s)` renders some text, then `s`;
-   - `with_stem(t)` renders `t`, then some text; there is no view where `t` is `.` or
-     `..`, since the stem `..`, or `.` before the suffix `.`, renders the name `..`,
-     which no segment does (§3). Such a stem is written out by cases instead (below).
+   - `with_stem(t)` renders `t`, then some text. Where `t` is `.` or `..`, a dot comes
+     between them: the names `.` and `..` are refused (§5), so there is a suffix.
 
    The relation reasons on this *view* of the expression. The view renders what the
    expression renders, and more, since its text stands for any text. So the view
@@ -1277,16 +1285,9 @@ parameter of either expression.
      `({root}/raw/{rel...}).with_suffix(".csv")` is never `{root}/out/x`, and
      `(data/{sc...}).with_suffix(".b")` is never strictly inside or above
      `data/{sc...}`.
-   - A stem of `.` or `..` given to a name of unknown suffix is written out by cases:
-     the stem, a dot and some text, where the name has a suffix; and the name `..`,
-     which the stem `..` gives a name without a suffix, and the stem `.` a name whose
-     suffix is `.`. pathlib refuses the stem `.` of a name without a suffix. So
-     `({root}/{x}).with_stem("..")` renders `{root}/..` or `{root}/...` then text, and
-     is never `{root}/a`. Where the base ends in a `SubPath`, each of its cases is
-     written out in turn.
    - A name of `..` has no suffix, so `with_suffix("")` keeps it: `{root}` with the
      suffix `""` renders `a/..` from `root="a/.."`. The overlap analysis (§15.5) allows
-     `..` wherever a changed name may render it.
+     `..` there, and where `with_name("..")` writes it.
 4. **Prefix cancellation.** Under shared bindings, a head and leading parts that are
    equal by (1) render one string `s` wherever both expressions render. That includes a
    deferred head: its operation is pathlib's, applied to what its base renders, so two

@@ -9,7 +9,7 @@ from hypothesis import HealthCheck, assume, given, settings
 
 from wend import P, Param, Segment, SubPath, T
 from wend._experimental.patterns import PatternError, parse
-from wend._expr import REL, Field, Seg
+from wend._expr import REL, Field, Seg, Text
 from wend.errors import InvalidBindingError, WendError
 
 
@@ -45,11 +45,12 @@ def _nodes(x):
 
 
 def ambiguous(e) -> bool:
-    """Whether ``e`` has one of the two shapes the printing cannot tell from
+    """Whether ``e`` has one of the three shapes the printing cannot tell from
     another: (a) a relative expression whose first segment is a whole-segment
     field of a parameter of undeclared kind, which prints as a head
     parameter; (b) a segment-role field inside a mixed segment, which prints
-    as a formatted value."""
+    as a formatted value; (c) a parameter given as a name or a stem, formatted
+    but alone there, which prints as a segment's."""
     for n in _nodes(e):
         if (
             getattr(n, "head", None) is REL
@@ -60,6 +61,14 @@ def ambiguous(e) -> bool:
             and n.parts[0].pieces[0].role == "segment"
         ):
             return True
+        if isinstance(n, (Seg, Text)) and len(n.pieces) == 1:
+            p = n.pieces[0]
+            if (
+                isinstance(p, Field)
+                and isinstance(p.source, Param)
+                and p == Field(p.source)
+            ):
+                return True
         if isinstance(n, Seg) and len(n.pieces) > 1:
             if any(isinstance(p, Field) and p.role == "segment" for p in n.pieces):
                 return True
@@ -69,7 +78,7 @@ def ambiguous(e) -> bool:
 @SETTINGS
 @given(terms)
 def test_a_pattern_with_its_declarations_is_the_expression(term):
-    # Exact, except where the expression has one of the two ambiguous shapes.
+    # Exact, except where the expression has one of the ambiguous shapes.
     e = built(term)
     assert parse(e.pattern, e.params) == e or ambiguous(e)
 

@@ -136,6 +136,21 @@ skipped: member='/etc/cron.d/job' must be a relative path
 A sub-path containing `..` is rejected even where the result would stay inside, as
 `a/../b` would.
 
+A sub-path may be empty, and then the path is the base itself, so an operation such as
+`member.with_suffix(".bak")` or `member.parent` changes the base's own name or drops it.
+Declare [`Under`][wend.Under] on the result to refuse that:
+
+```pycon
+>>> from wend import Under
+>>> backup = member.with_suffix(".bak")
+>>> backup.render(member="")
+'extracted.bak'
+>>> backup.requires(Under("extracted")).render(member="")
+Traceback (most recent call last):
+  ...
+wend.errors.ContainmentError: 'extracted.bak' is not under 'extracted' (required: Under('extracted'))
+```
+
 ## A fixed set of values: choices
 
 Where the valid values are known in advance, list them with `choices=`:

@@ -174,6 +174,47 @@ Properties, methods and Pydantic computed fields bind nothing. `wend.bindings`
 gives the mapping an object stands for. How an environment is given does not
 change its meaning.
 
+### 3.3 Values that stand for others
+
+`type` and `choices` accept values that are not themselves what the
+declaration names: `1.0`, `True` and `Decimal("1")` all equal the choice `1`,
+and `True` is an `int`. An accepted value `v` **stands for**:
+- the choice it equals, if the parameter declares `choices`;
+- else, if exactly one declared type accepts `v`, that type is `int`, `float`
+  or `str`, and `v`'s own class is a subclass of it: the value of exactly that
+  type that `v` holds (`1` for `True` under `type=int`);
+- else itself.
+
+A parameter's text depends on the field it fills, so this is a rule for each
+field, operand position and nested spec: `v` is **covered** there if it renders
+the text that what it stands for renders there. `True` under `type=int` is
+covered in `{n:d}` (`1`) and not in `{n}` (`True`). `Split.TRAIN`, a `StrEnum`
+member, is covered by `choices={"train"}` in `{s}` and not in `{s!r}`. A class
+with its own `__format__` is covered wherever it renders alike.
+
+A covered value's path reads back as what the value stands for, up to the
+limits of §7. A value that is not covered renders a path that nothing the
+declaration names renders.
+
+**Transition.** Such a value is accepted, and renders as it always has, with
+a `WendWarning`. A later release will make it an invalid binding. Every route
+that renders or binds warns alike: `render`, `resolve`, `bind`, compiled
+renderers, `Under` bases, defaults (where they are used) and `resolve_frame`.
+`to_polars`, which sees no rows, warns if the column could hold such a value.
+`match` and `glob` warn of a reading that holds one, since a later release will
+not return it. Analyses (`relate`, `EffectGraph`) do not warn of the values
+they make up. With the warning turned into an error, each route that renders
+or binds refuses what the later rule refuses. Reading is stricter then than it
+will be: `match` and `glob` raise at a reading that the later rule leaves out,
+so one stray path stops a `glob`.
+
+**Declaration.** Two listed choices that are equal but differ in type or
+`repr` (`[1, True]`, `["train", Split.TRAIN]`) cannot both be kept in a set:
+the first is declared, and the other is accepted only as standing for it. That
+too warns, and a later release will refuse it. A `set` display such as
+`{1, True}` has merged them before wend sees it. Choices that differ and only
+*render* alike, such as `["1", 1]`, are legal (§7).
+
 ## 4. Templates
 
 A t-string's literal text is split at every `/`. The pieces between separators
@@ -300,9 +341,10 @@ wend's obligations, for every expression `e` and environment `env`:
   So every declared member reads back as itself (`choices={1}` reads
   `x/1.txt` as `1`, and `choices=set(Split)` reads `train` as
   `Split.TRAIN`). Distinct members that render alike (`{"1", 1}`) make the
-  path ambiguous. A value accepted because it equals a member but rendering
-  differently from it (`1.0` for `choices={1}`) is read back only as the
-  rules above read its text.
+  path ambiguous, and the error names them. A value that equals a member but
+  renders differently from it (`1.0` for `choices={1}`) is not covered (§3.3):
+  it is read back only as the rules above read its text (`{c!r}` reads `1.0`),
+  with a `WendWarning`.
 - **Declared types:** a field reads values of exactly its declared type: an
   `int` field does not read `True`, although `{n:d}` renders it as `1`.
   (Under `!r` and `!a` it reads the literal the text spells, if the declared
@@ -314,6 +356,15 @@ wend's obligations, for every expression `e` and environment `env`:
   Under `!s`, a declared type reads each value whose `str` is the text:
   `int(text)`, `float(text)` or `T(text)` for another type `T`, and `True` or
   `False` for `bool`.
+  An `Enum` class names its values, so a parameter declared with one also reads
+  each member whose rendering there is the text, as it does a choice (`1` reads
+  as `One.ONE`, `Colour.RED` as `Colour.RED`), unless a type beside it that is
+  not an `Enum` reads the text in that field: `type=int | One` reads `1` as the
+  int, and `type=str | One` as the str. Declaring `choices` as well reads the
+  members there too. (A member that `T(text)` gives, as for a `StrEnum`, is read
+  beside the str, as any two declared types that take the text are.)
+  A head or `SubPath` whose type takes a `str` reads its text; under another
+  type `T` it reads `T(text)`, so `type=Path` reads a `Path`.
 - **Padding:** a field padded to its width is read with every number of fill
   characters that `format` could have added, from none to the whole run on
   the padded side (both sides for `^`, after the sign for `=`). A value may
@@ -335,6 +386,10 @@ wend's obligations, for every expression `e` and environment `env`:
     float that renders under an untyped spec that implies `str` or `int` is
     not read: `{u:05}` renders `5.0` as `005.0`, read as `"005.0"` and
     `"005."` only, and `{u:+}` renders it as `+5.0`, read as nothing.
+  - A declared type `T` other than `int`, `float`, `bool` and `str` is read as
+    `T(text)`, so a type that does not take its own text (`datetime.date`) is
+    not read, nor a combination of `Flag` members. Declaring `choices` reads
+    those.
   - `n` writes the current locale's separators. Its text is read as if
     they were `,` or `_`, or there were none, as in the default C locale.
   - `!r` and `!a` are read with `ast.literal_eval`, so a value whose repr is
@@ -361,6 +416,7 @@ wend's obligations, for every expression `e` and environment `env`:
 | a compiled function raises the same errors as the interpreter | **by construction**: any exception in the fast path re-runs the interpreter |
 | the matching fast path returns at most one binding | **argued** (below) and tested |
 | every declared member of `choices` reads back as itself, and the fast path agrees with the full search | **tested** (Hypothesis, members of mixed types in every position) |
+| a value covered by its declaration reads back as what it stands for; every route renders the same text and warns of the same values (§3.3) | **tested** (an oracle written from §3.3 over declarations of mixed types, every conversion and 10 specs, and Hypothesis) |
 | obligations 1–3 above (agreement, no spurious rejection, strictness) | **tested** (Hypothesis, independent reference evaluator). Random terms cover every term of §1, every parameter kind, nested format specs, text fields, parameters with defaults, and values whose `__format__` breaks their format type |
 | rendering with a default equals rendering with it bound explicitly, interpreted and compiled; `bind` leaves defaulted parameters free; every reading binds every parameter (§3.1) | **tested** (Hypothesis, random terms with defaulted parameters, and environments that leave them unbound) |
 | below a literal base, no binding of an `AUTO`, `Segment` or `SubPath` parameter leads outside it, whatever operations the term applies | **tested** (Hypothesis, random terms) |

@@ -20,6 +20,7 @@ verified by rendering. `glob` and inference use the same per-segment plans.
 
 from __future__ import annotations
 
+import enum
 import os
 import re
 from collections.abc import Iterator, Mapping
@@ -27,6 +28,7 @@ from functools import lru_cache
 from typing import Any
 
 from . import _spec
+from ._alike import collecting, report
 from ._expr import (
     Const,
     Deferred,
@@ -43,12 +45,13 @@ from ._expr import (
     head_value,
     splice_value,
 )
-from ._params import Kind, Param
+from ._params import Kind, Param, _types
 from .errors import (
     AmbiguousMatchError,
     InvalidBindingError,
     NotInvertibleError,
     WendError,
+    show,
 )
 
 
@@ -139,18 +142,20 @@ def _field_members(f: Field) -> dict[str, tuple[Any, ...]]:
     cached = f.__dict__.get("_members")
     if cached is None:
         p = f.source
-        assert isinstance(p, Param) and p.choices is not None
-        cached = _texts_of(p.choices, lambda m: _render_field(f, {p.name: m}))
+        assert isinstance(p, Param) and p._named is not None
+        cached = _texts_of(p._named, lambda m: _render_field(f, {p.name: m}))
         f.__dict__["_members"] = cached
     return cached
 
 
 @lru_cache(maxsize=1024)
 def _path_members(p: Param, splice: bool) -> dict[str, tuple[Any, ...]]:
-    assert p.choices is not None
-    if splice:
-        return _texts_of(p.choices, lambda m: "/".join(splice_value(p, m)) or ".")
-    return _texts_of(p.choices, lambda m: head_value(p, m))
+    assert p._named is not None
+    return _texts_of(p._named, lambda m: _path_text(p, m, splice))
+
+
+def _path_text(p: Param, value: Any, splice: bool) -> str:
+    return "/".join(splice_value(p, value)) or "." if splice else head_value(p, value)
 
 
 def _same(a: Any, b: Any) -> bool:
@@ -164,13 +169,17 @@ def _equal(a: Any, b: Any) -> bool:
         return False
 
 
-def _verdict(texts: dict[str, tuple[Any, ...]], read: Any) -> Any:
+def _verdict(p: Param, texts: dict[str, tuple[Any, ...]], read: Any) -> Any:
     """How the members' readings relate to today's (``read(text)``): True if
     every member already reads back as itself, so reading members changes
     nothing; else, if each member's text is its alone and today reads it as
     a value equal to the member, the map from text to member (a one-parse
     plan can then return the member); else None (only the full search reads
     the members)."""
+    if p._exact is None and sum(map(len, texts.values())) < len(p._named or ()):
+        # A value read here may equal a member that does not render here
+        # (1 for {1.0} under :d): only the full search reports it (§3.3).
+        return None
     canon: dict[str, Any] = {}
     trivial = True
     for text, members in texts.items():
@@ -193,7 +202,9 @@ def _field_verdict(f: Field) -> Any:
     """`_verdict` for a field with choices and a static spec (cached on it)."""
     cached = f.__dict__.get("_verdict", _UNSET)
     if cached is _UNSET:
-        cached = _verdict(_field_members(f), lambda t: _type_values(f, t, {}))
+        p = f.source
+        assert isinstance(p, Param)
+        cached = _verdict(p, _field_members(f), lambda t: _type_values(f, t, {}))
         f.__dict__["_verdict"] = cached
     return cached
 
@@ -201,13 +212,21 @@ def _field_verdict(f: Field) -> Any:
 @lru_cache(maxsize=1024)
 def _path_verdict(p: Param, splice: bool) -> Any:
     """`_verdict` for a head (``splice=False``) or SubPath with choices."""
-    return _verdict(_path_members(p, splice), lambda t: [t] if _accept(p, t) else [])
+    return _verdict(p, _path_members(p, splice), lambda t: _path_values(p, t, splice))
 
 
-def _with_members(values: list[Any], members: tuple[Any, ...]) -> list[Any]:
+def _with_members(p: Param, values: list[Any], members: tuple[Any, ...]) -> list[Any]:
     """``values`` (read as the type or spec reads them), each replaced by the
-    member it equals if that member renders the same text, then the members
-    that render the text and are not read already."""
+    choice it equals if that choice renders the same text, then the members
+    that render the text and are not read already.
+
+    An `Enum` class declared as a type adds its members only where no other
+    declared type reads the text: ``type=int | One`` reads ``1`` as the int
+    alone, and ``type=str | One`` as the str."""
+    if p.choices is None:
+        if any(not isinstance(v, enum.Enum) for v in values):
+            return values
+        return values + [m for m in members if not any(m is v for v in values)]
     out: list[Any] = []
 
     def add(v: Any) -> None:
@@ -224,16 +243,40 @@ def _with_members(values: list[Any], members: tuple[Any, ...]) -> list[Any]:
 def _path_readings(p: Param, text: str, splice: bool) -> list[Any]:
     """The values a head (``splice=False``) or SubPath parameter reads from
     the path text ``text``."""
-    values = [text] if _accept(p, text) else []
-    if p.choices is None or _path_verdict(p, splice) is True:
+    values = _path_values(p, text, splice)
+    if p._named is None or _path_verdict(p, splice) is True:
         return values
-    return _with_members(values, _path_members(p, splice).get(text, ()))
+    return _with_members(p, values, _path_members(p, splice).get(text, ()))
+
+
+def _reads_text(p: Param) -> bool:
+    """Whether a head or SubPath parameter reads a path's text as it is, as
+    the one-parse plans do: not where its type takes no plain str."""
+    return p.type is None or isinstance("", p.type)
+
+
+def _path_values(p: Param, text: str, splice: bool) -> list[Any]:
+    """``text`` as a head or SubPath of the declared type: itself, or where
+    the type takes no plain str, ``T(text)`` for each type ``T`` it admits
+    (``type=Path`` reads a `Path`) whose path is the text. An `Enum` class is
+    left to `_with_members`."""
+    if p.type is None or isinstance(text, p.type):
+        return [text] if _accept(p, text) else []
+    out: list[Any] = []
+    plain = tuple(t for t in _types(p) if not isinstance(t, enum.EnumType))
+    for v in _spec.construct(plain, text):
+        try:
+            if _path_text(p, v, splice) == text:
+                out.append(v)
+        except WendError, ValueError, TypeError:
+            pass
+    return out
 
 
 def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     values = _type_values(f, text, env)
     src = f.source
-    if not isinstance(src, Param) or src.choices is None:
+    if not isinstance(src, Param) or src._named is None:
         return values
     if f.static_spec is not None:
         if _field_verdict(f) is True:
@@ -241,9 +284,10 @@ def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
         members = _field_members(f).get(text, ())
     else:  # the spec depends on bindings: render each member with them
         name = src.name
-        texts = _texts_of(src.choices, lambda m: _render_field(f, {**env, name: m}))
+        with collecting():  # the search's own renderings: no binding to warn of
+            texts = _texts_of(src._named, lambda m: _render_field(f, {**env, name: m}))
         members = texts.get(text, ())
-    return _with_members(values, members)
+    return _with_members(src, values, members)
 
 
 def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
@@ -266,7 +310,8 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     spec = f.static_spec
     if spec is None:
         try:
-            spec = _render_spec(f.spec, env)
+            with collecting():
+                spec = _render_spec(f.spec, env)
         except KeyError:
             raise NotInvertibleError(
                 f"{f.pattern} has a format spec that depends on unbound parameters"
@@ -302,6 +347,8 @@ def _match_seg(seg: Seg, text: str, env: dict[str, Any]) -> Iterator[dict[str, A
             piece.role == "value"
             and isinstance(piece.source, Param)
             and piece.static_spec is not None
+            # Another choice (Decimal("1.5") under "+") may hold any character.
+            and (piece.source._named is None or piece.source._exact is int)
         ):
             allowed = _spec.allowed_chars(
                 piece.static_spec, piece.conversion, piece.source.type
@@ -325,7 +372,7 @@ def _match_seg(seg: Seg, text: str, env: dict[str, Any]) -> Iterator[dict[str, A
         src = piece.source
         read = (
             _field_values
-            if isinstance(src, Param) and src.choices is not None
+            if isinstance(src, Param) and src._named is not None
             else _type_values
         )
         for end in ends:
@@ -621,6 +668,8 @@ def _build_expr_plan(expr: PathExpr) -> Any:
                 return None  # two variable extents: the split is not forced
             pre, items = items, []
             p = part.param
+            if not _reads_text(p):
+                return None
             verdict = _path_verdict(p, True) if p.choices is not None else False
             if verdict is None:
                 return None  # only the full search reads these members back
@@ -644,6 +693,8 @@ def _build_expr_plan(expr: PathExpr) -> Any:
         # split at separators unique even for a segment regex that allows "".
         items.append("(?=[^/])" + sp.src if sp.may_be_empty else sp.src)
         conv.extend(sp.conv)
+    if isinstance(h, HeadParam) and not _reads_text(h.param):
+        return None
     head_verdict: Any = False
     if isinstance(h, HeadParam) and h.param.choices is not None:
         head_verdict = _path_verdict(h.param, False)
@@ -740,9 +791,7 @@ def _match_parts(
             break
         text = "/".join(chunk) or "."
         p = part.param
-        if p.choices is None:  # the common case, inline
-            if not _accept(p, text):
-                continue
+        if p.type is None and p.choices is None:  # the common case, inline
             values: Any = (text,)
         else:
             values = _path_readings(p, text, splice=True)
@@ -802,6 +851,46 @@ def split_canonical(s: str) -> tuple[str, list[str]]:
     return anchor, (rest.split("/") if rest and rest != "." else [])
 
 
+def _verified(expr: PathExpr, env: dict[str, Any], s: str) -> bool:
+    """Whether ``expr`` renders ``env`` as ``s``. A reading may hold a value
+    that renders unlike the choice or type it stands for (§3.3), which a later
+    release will refuse to render and so to read: that is reported for a
+    reading that is returned, and not for a candidate that fails."""
+    with collecting() as found:
+        try:
+            ok = expr._compiled.render(env) == s
+        except WendError, ValueError:
+            return False
+    if ok:
+        for u in found:
+            report(u, s)
+    return ok
+
+
+def _ambiguous(
+    expr: PathExpr, path: str, readings: list[dict[str, Any]]
+) -> AmbiguousMatchError:
+    """The error for ``path``'s ``readings``. Where they differ in one
+    parameter alone, and in choices it declares, those choices render alike
+    there, so constraining it further would not help: the error says so."""
+    first = readings[0]
+    differ = [n for n in first if any(not _same(first[n], r[n]) for r in readings)]
+    if len(differ) == 1 and differ[0] in expr.params:
+        name = differ[0]
+        members = expr.params[name].choices or ()
+        values = [r[name] for r in readings]
+        if all(any(_same(v, m) for m in members) for v in values):
+            shown = " and ".join(map(show, values))
+            both = "both" if len(values) == 2 else "all"
+            return AmbiguousMatchError(
+                path,
+                readings,
+                f"{shown} are {both} choices of {name!r} and render alike here:"
+                f" declare one of them, or a spec that tells them apart ({{{name}!r}})",
+            )
+    return AmbiguousMatchError(path, readings)
+
+
 def match_all(
     expr: PathExpr, path: Any, *, limit: int = 1000, fast: bool = True
 ) -> list[dict[str, Any]]:
@@ -816,15 +905,10 @@ def _match_all(expr: PathExpr, s: str, limit: int, fast: bool) -> list[dict[str,
         return [] if env is None else [env]
     anchor, names = split_canonical(s)
     out: list[dict[str, Any]] = []
-    render = expr._compiled.render
     for env in _candidates(expr, anchor, names):
         if any(env == o and all(type(env[k]) is type(o[k]) for k in env) for o in out):
             continue
-        try:
-            ok = render(env) == s
-        except WendError, ValueError:
-            ok = False
-        if ok:
+        if _verified(expr, env, s):
             out.append(env)
             if len(out) >= limit:
                 break
@@ -837,5 +921,5 @@ def match(expr: PathExpr, path: Any) -> Match | None:
     if not found:
         return None
     if len(found) > 1:
-        raise AmbiguousMatchError(s, _match_all(expr, s, 1000, True))
+        raise _ambiguous(expr, s, _match_all(expr, s, 1000, True))
     return Match(s, found[0])

@@ -27,6 +27,7 @@ from functools import lru_cache
 from typing import Any
 
 from . import _spec
+from ._alike import collecting, report
 from ._expr import (
     Const,
     Deferred,
@@ -49,6 +50,7 @@ from .errors import (
     InvalidBindingError,
     NotInvertibleError,
     WendError,
+    show,
 )
 
 
@@ -164,13 +166,17 @@ def _equal(a: Any, b: Any) -> bool:
         return False
 
 
-def _verdict(texts: dict[str, tuple[Any, ...]], read: Any) -> Any:
+def _verdict(p: Param, texts: dict[str, tuple[Any, ...]], read: Any) -> Any:
     """How the members' readings relate to today's (``read(text)``): True if
     every member already reads back as itself, so reading members changes
     nothing; else, if each member's text is its alone and today reads it as
     a value equal to the member, the map from text to member (a one-parse
     plan can then return the member); else None (only the full search reads
     the members)."""
+    if p._exact is None and sum(map(len, texts.values())) < len(p.choices or ()):
+        # A value read here may equal a member that does not render here
+        # (1 for {1.0} under :d): only the full search reports it (§3.3).
+        return None
     canon: dict[str, Any] = {}
     trivial = True
     for text, members in texts.items():
@@ -193,7 +199,9 @@ def _field_verdict(f: Field) -> Any:
     """`_verdict` for a field with choices and a static spec (cached on it)."""
     cached = f.__dict__.get("_verdict", _UNSET)
     if cached is _UNSET:
-        cached = _verdict(_field_members(f), lambda t: _type_values(f, t, {}))
+        p = f.source
+        assert isinstance(p, Param)
+        cached = _verdict(p, _field_members(f), lambda t: _type_values(f, t, {}))
         f.__dict__["_verdict"] = cached
     return cached
 
@@ -201,7 +209,7 @@ def _field_verdict(f: Field) -> Any:
 @lru_cache(maxsize=1024)
 def _path_verdict(p: Param, splice: bool) -> Any:
     """`_verdict` for a head (``splice=False``) or SubPath with choices."""
-    return _verdict(_path_members(p, splice), lambda t: [t] if _accept(p, t) else [])
+    return _verdict(p, _path_members(p, splice), lambda t: [t] if _accept(p, t) else [])
 
 
 def _with_members(values: list[Any], members: tuple[Any, ...]) -> list[Any]:
@@ -241,7 +249,8 @@ def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
         members = _field_members(f).get(text, ())
     else:  # the spec depends on bindings: render each member with them
         name = src.name
-        texts = _texts_of(src.choices, lambda m: _render_field(f, {**env, name: m}))
+        with collecting():  # the search's own renderings: no binding to warn of
+            texts = _texts_of(src.choices, lambda m: _render_field(f, {**env, name: m}))
         members = texts.get(text, ())
     return _with_members(values, members)
 
@@ -266,7 +275,8 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     spec = f.static_spec
     if spec is None:
         try:
-            spec = _render_spec(f.spec, env)
+            with collecting():
+                spec = _render_spec(f.spec, env)
         except KeyError:
             raise NotInvertibleError(
                 f"{f.pattern} has a format spec that depends on unbound parameters"
@@ -302,6 +312,8 @@ def _match_seg(seg: Seg, text: str, env: dict[str, Any]) -> Iterator[dict[str, A
             piece.role == "value"
             and isinstance(piece.source, Param)
             and piece.static_spec is not None
+            # Another choice (Decimal("1.5") under "+") may hold any character.
+            and (piece.source.choices is None or piece.source._exact is int)
         ):
             allowed = _spec.allowed_chars(
                 piece.static_spec, piece.conversion, piece.source.type
@@ -802,6 +814,46 @@ def split_canonical(s: str) -> tuple[str, list[str]]:
     return anchor, (rest.split("/") if rest and rest != "." else [])
 
 
+def _verified(expr: PathExpr, env: dict[str, Any], s: str) -> bool:
+    """Whether ``expr`` renders ``env`` as ``s``. A reading may hold a value
+    that renders unlike the choice or type it stands for (§3.3), which a later
+    release will refuse to render and so to read: that is reported for a
+    reading that is returned, and not for a candidate that fails."""
+    with collecting() as found:
+        try:
+            ok = expr._compiled.render(env) == s
+        except WendError, ValueError:
+            return False
+    if ok:
+        for u in found:
+            report(u, s)
+    return ok
+
+
+def _ambiguous(
+    expr: PathExpr, path: str, readings: list[dict[str, Any]]
+) -> AmbiguousMatchError:
+    """The error for ``path``'s ``readings``. Where they differ in one
+    parameter alone, and in choices it declares, those choices render alike
+    there, so constraining it further would not help: the error says so."""
+    first = readings[0]
+    differ = [n for n in first if any(not _same(first[n], r[n]) for r in readings)]
+    if len(differ) == 1 and differ[0] in expr.params:
+        name = differ[0]
+        members = expr.params[name].choices or ()
+        values = [r[name] for r in readings]
+        if all(any(_same(v, m) for m in members) for v in values):
+            shown = " and ".join(map(show, values))
+            both = "both" if len(values) == 2 else "all"
+            return AmbiguousMatchError(
+                path,
+                readings,
+                f"{shown} are {both} choices of {name!r} and render alike here:"
+                f" declare one of them, or a spec that tells them apart ({{{name}!r}})",
+            )
+    return AmbiguousMatchError(path, readings)
+
+
 def match_all(
     expr: PathExpr, path: Any, *, limit: int = 1000, fast: bool = True
 ) -> list[dict[str, Any]]:
@@ -816,15 +868,10 @@ def _match_all(expr: PathExpr, s: str, limit: int, fast: bool) -> list[dict[str,
         return [] if env is None else [env]
     anchor, names = split_canonical(s)
     out: list[dict[str, Any]] = []
-    render = expr._compiled.render
     for env in _candidates(expr, anchor, names):
         if any(env == o and all(type(env[k]) is type(o[k]) for k in env) for o in out):
             continue
-        try:
-            ok = render(env) == s
-        except WendError, ValueError:
-            ok = False
-        if ok:
+        if _verified(expr, env, s):
             out.append(env)
             if len(out) >= limit:
                 break
@@ -837,5 +884,5 @@ def match(expr: PathExpr, path: Any) -> Match | None:
     if not found:
         return None
     if len(found) > 1:
-        raise AmbiguousMatchError(s, _match_all(expr, s, 1000, True))
+        raise _ambiguous(expr, s, _match_all(expr, s, 1000, True))
     return Match(s, found[0])

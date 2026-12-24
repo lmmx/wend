@@ -5,7 +5,8 @@ from __future__ import annotations
 import enum
 import re
 import weakref
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Final
 
 from .errors import InvalidBindingError, show
@@ -77,7 +78,10 @@ class Param:
         if not isinstance(self.kind, Kind):
             raise TypeError(f"kind must be a wend.Kind, not {self.kind!r}")
         if self.choices is not None and not isinstance(self.choices, frozenset):
-            object.__setattr__(self, "choices", frozenset(self.choices))
+            given = tuple(self.choices)
+            object.__setattr__(self, "choices", frozenset(given))
+            if len(self.choices) < len(given):
+                _check_collisions(self, given)
         if self.default is not NO_DEFAULT:
             _check_default(self)
         _REGISTRY[id(self)] = self
@@ -102,6 +106,44 @@ class Param:
 
     def __hash__(self) -> int:
         return hash((self.name, self.kind, self.type, self.choices, self.default))
+
+    def __getstate__(self) -> dict[str, Any]:
+        # Not the cached properties, which are derived.
+        return {f.name: getattr(self, f.name) for f in fields(self)}
+
+    @cached_property
+    def _promises(self) -> bool:
+        """Whether the declaration names what a value stands for: it has
+        ``choices``, or its ``type`` admits a type of `_EXACTLY`."""
+        return self.choices is not None or any(t in _EXACTLY for t in _types(self))
+
+    @cached_property
+    def _exact(self) -> type | None:
+        """A type whose accepted values all stand for themselves, if there is
+        one: that of every choice (where equal values of the type are
+        identical, so not ``float``, whose ``0.0`` equals ``-0.0``), or the
+        declared type."""
+        if self.choices is None:
+            return self.type if self.type in _EXACTLY else None
+        kinds = {type(m) for m in self.choices}
+        only = kinds.pop() if len(kinds) == 1 else None
+        return only if only in (str, int, bool) else None
+
+    @cached_property
+    def _members(self) -> dict[Any, Any]:
+        return {m: m for m in self.choices or ()}
+
+    def _stands_for(self, value: Any) -> Any:
+        """What ``value``, which this declaration accepts, stands for (§3.3):
+        the choice it equals; or, for an instance of a declared ``str``,
+        ``int`` or ``float`` that no other declared type accepts, the value
+        of exactly that type; or else itself."""
+        if self.choices is not None:
+            return self._members.get(value, value)
+        found = [t for t in _types(self) if isinstance(value, t)]
+        if len(found) != 1 or found[0] not in _EXACTLY:
+            return value
+        return _EXACTLY[found[0]](value)
 
     @property
     def has_default(self) -> bool:
@@ -149,6 +191,40 @@ class Param:
         if self.choices is not None and not _is_choice(value, self.choices):
             raise InvalidBindingError(
                 f"{self.name}={show(value)}: not one of {_show_choices(self.choices)}"
+            )
+
+
+# The types a value of a subclass stands for a value of, and the conversion to
+# it. (bool has no subclasses.) The base type's own conversion, since the
+# subclass may override it.
+_EXACTLY: dict[Any, Any] = {
+    bool: bool,
+    int: int.__int__,
+    float: float.__float__,
+    str: str.__str__,
+}
+
+
+def _types(p: Param) -> tuple[Any, ...]:
+    """The types ``p.type`` admits (none if it declares none)."""
+    from ._spec import _members
+
+    return () if p.type is None else tuple(dict.fromkeys(_members(p.type)))
+
+
+def _check_collisions(p: Param, given: tuple[Any, ...]) -> None:
+    """Warn of listed choices that are equal but differ in type or repr, of
+    which a set keeps one (§3.3)."""
+    from ._alike import warn
+
+    for m in given:
+        kept = p._members[m]
+        if m is not kept and (type(m) is not type(kept) or show(m) != show(kept)):
+            warn(
+                f"The choices of {p.name!r} list {show(kept)} and {show(m)}, which"
+                f" are equal, so only {show(kept)} is declared. A later release will"
+                " refuse them: list the one whose text the path should hold",
+                above=1,  # the __init__ that dataclass generated
             )
 
 

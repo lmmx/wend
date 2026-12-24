@@ -114,6 +114,41 @@ Match('data/test/chunk_0003-of-0100.parquet', {'split': 'test', 'idx': 3, 'total
 ['idx', 'split']
 ```
 
+### Values that equal a choice
+
+A value is accepted if it equals a choice, and Python's `1 == 1.0 == True`. Such a value
+stands for the choice, and should render as it does. If it renders another text, wend
+renders that text and warns, since the path is not one the choices name:
+
+```python
+import warnings
+
+from wend import WendWarning
+
+vendor = Param("vendor", choices={1, 2})
+trips = P("trips") / T(t"{vendor}.parquet")
+```
+
+```pycon
+>>> with warnings.catch_warnings(record=True) as caught:
+...     warnings.simplefilter("always")
+...     print(trips.render(vendor=1.0))
+trips/1.0.parquet
+>>> print(caught[0].message)
+vendor=1.0 renders '1.0' in {vendor}, but the choice 1 renders '1'. A later release will refuse it: bind 1, or declare 1.0 as the choice to keep this path
+>>> trips.render(vendor=1)
+'trips/1.parquet'
+```
+
+This is common with pandas, which reads an integer column with missing values as
+floats. The same holds for `type=`: `True` is an `int`, and renders `True` in `{n}` where
+the integer renders `1`. In `{n:d}` both render `1`, which is fine. A later release will
+refuse what warns now ([SEMANTICS.md §3.3](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#33-values-that-stand-for-others)).
+To find such bindings in a program or its tests:
+`warnings.filterwarnings("error", category=WendWarning)`.
+
+### Defaults
+
 A default is part of the declaration, and is checked against the `type`, `choices` and
 kind when the parameter is declared. It is used when a path is rendered, and nowhere
 else:

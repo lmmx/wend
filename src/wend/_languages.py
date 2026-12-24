@@ -48,6 +48,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
+from wend._alike import quietly
 from wend._expr import (
     REL,
     Const,
@@ -846,6 +847,7 @@ def _with_stem(n: NFA, stem: NFA) -> NFA:
 # -- expressions -------------------------------------------------------------------
 
 
+@quietly
 def language(e: PathExpr, side: str = "a") -> NFA:
     """Every path ``e`` renders, over all bindings, as an automaton whose
     edges record which of ``e``'s parameters emit each character. Raises
@@ -1143,6 +1145,7 @@ def _shows(a: PathExpr, b: PathExpr, how: str, envs: dict[str, dict[str, Any]]) 
 Fixed = dict[str, dict[tuple[str, Any], Any]]
 
 
+@quietly
 def relate_independent(
     a: PathExpr, b: PathExpr, *, depth: int = 2, fixed: Fixed | None = None
 ) -> Answer:
@@ -1217,6 +1220,7 @@ def _relate(
     return Answer(out["same"], out["inside"], out["contains"], examples)
 
 
+@quietly
 def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
     """The relation of ``a`` and ``b`` under shared bindings (SEMANTICS
     §15.1): a name of both takes one value on both sides, so its uses on both

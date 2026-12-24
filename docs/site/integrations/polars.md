@@ -176,6 +176,11 @@ refused. In outline:
 a larger query. It does not validate: rows that `render` would reject get unspecified
 values.
 
+Both warn as `render` does of a value that
+[renders unlike its declaration](../concepts/parameters.md#values-that-equal-a-choice):
+here, a Boolean column for a parameter declared `type=int`. `resolve_frame` warns if a row
+holds such a value, and `to_polars`, which sees no rows, if the column's type can.
+
 ## See also
 
 - [Datasets and shards](../guides/datasets.md): `compile`, `many` and `compile_many`.

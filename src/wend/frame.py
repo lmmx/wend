@@ -60,6 +60,7 @@ except ImportError as e:  # pragma: no cover - exercised without polars installe
     raise ImportError("wend.frame needs Polars: pip install 'wend[polars]'") from e
 
 from . import _expr as X
+from ._alike import Unlike, report, unlike
 from ._params import Kind, Param
 from .errors import InvalidBindingError, PathOperationError
 
@@ -425,6 +426,7 @@ class _Lowering:
         self.staged = staged
         self.checks: list[tuple[str, pl.Expr, type[Exception]]] = []
         self.flags: dict[str, pl.Expr] = {}
+        self.unlike: list[tuple[pl.Expr, Unlike]] = []
         self.lets: list[tuple[str, pl.Expr]] = []
         names = set() if schema is None else set(schema.names())
         prefix = "_wend_"
@@ -463,6 +465,26 @@ class _Lowering:
         for name, e in self.lets:
             s = s.struct.with_fields(e.alias(name))
         return s.struct.with_fields(out.alias(self.prefix)).struct.field(self.prefix)
+
+    def compare(self, p: Param, kind: type, render: Any, where: str) -> None:
+        """Note the values that render unlike what they stand for (§3.3).
+
+        Only a Boolean column can hold one: a String or integer column's
+        values are exactly ``str`` or ``int``, choices are lowered only if all
+        are of the column's type, and equal values of one of these types are
+        one value. ``render`` gives a Python value's text in this field.
+        """
+        if kind is not bool or not p._promises or p.type is None:
+            return
+        for v in (True, False):
+            try:
+                p.check(v)
+                u = unlike(p, v, render(v), render, where)
+            except InvalidBindingError:
+                continue  # not a choice, or refused here: `check` raises
+            if u is not None:
+                c = pl.col(p.name)
+                self.unlike.append((c if v else ~c, u))
 
     # -- columns -------------------------------------------------------------
 
@@ -520,6 +542,7 @@ class _Lowering:
         if kind is int:
             return c.cast(pl.String)
         if kind is bool:
+            self.compare(p, kind, lambda v: X._segment_text(p.name, v), f"{{{p.name}}}")
             return _bool_text(c)
         self.check(f"{p.name} contains NUL", c.str.contains("\x00", literal=True))
         self.check(f"{p.name} contains a separator", c.str.contains("/", literal=True))
@@ -551,6 +574,8 @@ class _Lowering:
             out = _format(value, kind, dtype, f.conversion, spec)
         except _Unsupported as e:
             raise _refuse(f"{f.pattern} ({e})") from None
+        if isinstance(src, Param):
+            self.compare(src, kind, lambda v: X.format_field(f, v, spec), f.pattern)
         if kind is str or "/" in spec or "\x00" in spec:
             # Digits, signs, prefixes and separators never contain these; only
             # text and fill characters can (_expr.format_field).
@@ -707,6 +732,8 @@ def to_polars(expr: X.PathExpr, schema: pl.Schema | None = None) -> pl.Expr:
         return pl.lit(expr.render()).alias("path")
     low = _Lowering(schema)
     out = low.expr(expr)
+    for _, u in low.unlike:  # the rows are not known yet: warn of what they may hold
+        report(u)
     return low.evaluate(out, min(expr.param_names)).alias("path")
 
 
@@ -776,7 +803,7 @@ def _resolve_frame(expr: X.PathExpr, df: pl.DataFrame | pl.LazyFrame) -> pl.Seri
     low = _Lowering(schema, staged=True)
     low.expr(expr)
     canonical: frozenset[str] = frozenset()
-    if low.checks or low.flags:
+    if low.checks or low.flags or low.unlike:
         staged = low.stage(lazy)
         flags = list(low.flags.items())
         found = (
@@ -788,6 +815,10 @@ def _resolve_frame(expr: X.PathExpr, df: pl.DataFrame | pl.LazyFrame) -> pl.Seri
                 + [
                     flag.fill_null(False).any().alias(f"f{i}")
                     for i, (_, flag) in enumerate(flags)
+                ]
+                + [
+                    held.fill_null(False).any().alias(f"u{i}")
+                    for i, (held, _) in enumerate(low.unlike)
                 ]
             )
             .collect()
@@ -802,6 +833,9 @@ def _resolve_frame(expr: X.PathExpr, df: pl.DataFrame | pl.LazyFrame) -> pl.Seri
         # Columns whose values are all canonical skip normalisation.
         hits = found[len(low.checks) :]
         canonical = frozenset(name for (name, _), hit in zip(flags, hits) if not hit)
+        for (_, u), hit in zip(low.unlike, hits[len(flags) :], strict=True):
+            if hit:
+                report(u)
     low = _Lowering(schema, canonical, staged=True)
     out = low.expr(expr).alias("path")
     return low.stage(lazy).select(out).collect().to_series()

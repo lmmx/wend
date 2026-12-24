@@ -99,6 +99,26 @@ nor `ntpath.isreserved`. The POSIX terms, environments and assertions are as the
 | `windows_glob_test.py` | `glob` against brute force, on a model of a Windows volume with case-sensitive directories and coexisting names | all |
 | `windows_host_test.py` | §16's statements about Windows: what the host makes of a name, streams, junctions, real case-sensitive directories | Windows |
 
+**[Measured]** On a Windows host (Server 2025, 10.0.26100, CPython 3.14), the four files pass.
+`GetFullPathNameW` leaves every storable name tried as it is, and over 1,000 of them are
+created and listed as written. It reads the others so, below `C:\base\d`:
+
+| name | read as |
+|---|---|
+| `..\up` | `C:\base\up` |
+| `a.`, `a `, `a. .` | `C:\base\d\a` |
+| `.. `, `...` | `C:\base\d` |
+| `NUL` | `\\.\NUL` |
+
+A directory that `fsutil` made case-sensitive, a junction to its own parent, and a file's
+stream behave as §16.3 and §16.10 say.
+
+**[Measured]** The whole suite was run there once. The POSIX contract, matching (exhaustive,
+too), `relate` and Polars tests pass, so POSIX expressions are lexical on Windows as well. 66
+tests of other files fail and 10 files do not import. They use POSIX expressions with the
+host's own disk and `Path`, or import `fcntl`. `POSIX_HOST` in `tests/conftest.py` lists them;
+CI on Windows does not run them, and the report's header names them.
+
 **[Measured]** Twenty-four mutations of the Windows code, one at a time: 16 failed a test at
 once. Of the eight that survived:
 - five changed code that later checks made redundant. Four were deleted; the fifth, the test

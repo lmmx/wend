@@ -58,7 +58,9 @@ jobs:
         run: uv run pytest
 
   windows:
-    # Windows expressions on Windows, and what of the rest runs there.
+    # Windows expressions (SEMANTICS §16), on a Windows disk too, and the lexical
+    # rules of POSIX ones, which are the same on every host. tests/conftest.py lists
+    # the tests written for a POSIX host, which do not run here.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,12 +74,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --group test
 
-      - name: Run the tests of Windows paths
-        run: uv run pytest tests/windows_contract_test.py tests/windows_match_test.py tests/windows_glob_test.py tests/windows_host_test.py -rs
-
-      - name: Run the rest
-        if: always()
-        run: uv run pytest -q --tb=line --continue-on-collection-errors -p no:cacheprovider
+      - name: Run tests
+        run: uv run pytest -rs
 
   privileged:
     # The tests marked privileged (tests/conftest.py): mounts, loop devices,

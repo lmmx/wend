@@ -75,10 +75,12 @@ def test_storable_names_are_created_and_listed_as_they_are(tmp_path):
 
 
 def test_a_colon_names_a_stream(tmp_path):
-    with open(os.path.join(tmp_path, "f:s"), "w") as f:
+    with open(f"{tmp_path}\\f:s", "w") as f:
         f.write("hidden")
     assert os.listdir(tmp_path) == ["f"]
     assert os.path.getsize(tmp_path / "f") == 0
+    # With one letter before the colon, joining reads a drive instead.
+    assert os.path.join(tmp_path, "f:s") == "f:s"
 
 
 # -- the host (§16.7) ------------------------------------------------------------------------

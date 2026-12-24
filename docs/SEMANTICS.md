@@ -1575,8 +1575,8 @@ expression it is in.
 another host they raise a flavour error unless given `cls=` a class that reads Windows
 paths (or no path class at all, such as `str`).
 
-The converse is not checked. A POSIX expression resolved on Windows is read by Windows:
-its `SEGMENT` may hold `..\x`. A program that takes untrusted values on Windows needs
+The converse is not checked, nor supported. A POSIX expression resolved on Windows is read by
+Windows: its `SEGMENT` may hold `..\x`. Its `glob` there mixes `/` with the root's `\`. A program that takes untrusted values on Windows needs
 `flavour="windows"`.
 
 ### 16.8 What is defined for Windows expressions

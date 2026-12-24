@@ -3,6 +3,14 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
+## From 0.5 to the next release
+
+| change | 0.5 | now | why |
+|---|---|---|---|
+| `os.fspath` (and `open`) of evidence checked with `fs=` on another filesystem | the path's text, which `open` looked up on the local disk | `TypeError`; use `str(evidence.path)` with that filesystem | the check was not of the local path |
+| The type of `e.checked()` where `File` is only ensured, and of `e.confirmed()` where it is only required | `Checked[..., IsFile]`, `Confirmed[..., IsFile]` | `Checked[..., Unspecified]`, `Confirmed[..., Unspecified]` | that phase found no file |
+| `Checked(path)` and `Confirmed(path)` where a parameterised type is expected | accepted by type checkers | rejected | no check was made |
+
 ## From 0.2 to 0.3
 
 | change | 0.2 | now | why |

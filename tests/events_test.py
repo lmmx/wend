@@ -213,3 +213,61 @@ def test_a_held_files_path_is_only_the_name_it_was_opened_by(tree):
         assert s.src.read() == b"mine"
         Path(s.dst).parent.mkdir()
         Path(s.dst).write_bytes(b"done")
+
+
+class Look(Spec):  # only what Make confirms again
+    src = Uses((P(root) / "raw" / T(t"{name}.csv")).requires(File, Exists))
+
+
+class Make(Spec):
+    dst = Uses(
+        (P(root) / "raw" / T(t"{name}.csv"))
+        .requires(Absent, Creatable)
+        .ensures(File, Exists)
+    )
+
+
+def test_evidence_invalidated_stays_so_when_its_path_is_made_again(tree):
+    # The atoms are known again, from a later check, of another file. The
+    # first evidence is not: `known` says "since", and there was a change.
+    again = Path(tree) / "raw" / "a.csv"
+
+    env = {"root": str(tree), "name": "a"}
+    r = Run(str(tree))
+    with r.enter(Look, env) as s:
+        first = s.src
+    assert r.known(first)
+    with r.enter(Drop, env):
+        again.unlink()
+    assert not r.known(first)
+    with r.enter(Make, env):
+        again.write_bytes(b"another")
+    made = r.confirmation(Make.dst, env)
+    assert r.known(made) and "exists" in made.atoms
+    assert all(r.knowledge.knows(a, str(again)) for a in first.atoms)
+    assert not r.known(first)
+
+
+def test_a_run_knows_only_the_evidence_it_made(tree):
+    env = {"root": str(tree), "name": "a"}
+    r, other = Run(str(tree)), Run(str(tree))
+    with r.enter(Read, env) as s, other.enter(Read, env) as o:
+        mine, theirs = s.src, o.src
+    assert r.known(mine) and other.known(theirs)
+    assert not r.known(theirs) and not other.known(mine)
+    assert not r.known(raw.checked(env))  # a check outside any step
+    assert not r.known(Checked(mine.path, mine.atoms, mine.epoch))  # by hand
+    assert not r.known(Checked(Path("anything")))  # says nothing: not vacuously
+
+
+def test_a_confirmation_is_of_what_the_port_ensures(tree):
+    env = {"root": str(tree), "name": "a"}
+    r = Run(str(tree))
+    with pytest.raises(KeyError):
+        r.confirmation(Convert.dst, env)  # nothing confirmed yet
+    with r.enter(Convert, env) as s:
+        (tree / "out").mkdir(exist_ok=True)
+        Path(s.dst.path).write_bytes(s.src.read())
+    assert r.confirmation(Convert.dst, env).atoms == {"file", "exists"}
+    with pytest.raises(KeyError, match="read"):  # one path, more asked of it
+        r.confirmation(out.ensures(Readable), env)

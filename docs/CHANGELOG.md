@@ -48,6 +48,19 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ### Fixed
 
+- **Evidence at entry no longer says that a path is a file because its step will make
+  one.** `e.checked()` was typed `Checked[..., IsFile]` where `File` was only *ensured*, so
+  both Pyright and ty accepted it where evidence of a file was asked, though a directory
+  passes that check. The kind of `checked()` and `confirmed()` is now that of their own
+  phase. 0.3.0 to 0.5.0 were affected, in the types only.
+- **Evidence made by hand claims nothing to a type checker.** `Checked(path)` took whatever
+  type was expected of it. It is now `Checked[Never, Unspecified]`.
+- **Evidence of a path on another filesystem is not taken for a local path.** It records
+  the filesystem it was checked on (`.fs`), and `os.fspath` of it, and so `open`, raises
+  TypeError where it is not the local disk. `open(e.checked(fs=store))` opened the local
+  file of that name.
+- **`joinpath` below a declared `File` is an error to a type checker**, as `/` is.
+
 - **`relate` gives the same answers whatever `PYTHONHASHSEED` is** (#126). Whether a
   bounded search found an example, and so `"sometimes"` or `"unknown"`, could depend on
   string hashing. A parameter's `choices` were tried in set order, and the names `relate`

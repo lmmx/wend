@@ -89,6 +89,7 @@ its number, in the order #105, #107, #106, #108, #109, #110, #112, #113, #114, #
 | 28 | [Two load-sensitive failures, and an inode number reused](2026-10-26-inode-reuse.md): exchange-and-validate fooled by a reused `st_ino`; the inode generation; a draft that lost its name | #133 | 2aaadf4 | `tests/publish_test.py` (a reused inode number), `tests/synthesis_test.py` |
 | 29 | [Counting characters and segments in the oracle](2026-10-26-oracle-counts.md): what the answers mean where nothing renders; tied uses' counts as a Farkas certificate on the intersection automaton | #135 | 1f68b9a | `tests/lang_oracle_test.py` (counts), `bench/relate_oracle.py --shared` |
 | 30 | [The oracle behind `relate(..., thorough=True)`](2026-10-26-relate-thorough.md): the oracle moved into `wend._languages`, asked where the rules leave `"unknown"`, within a budget of steps; its projection made linear | #136 | on the PR's branch | `tests/relate_test.py` (thorough, against pooled bindings), `tests/lang_oracle_test.py` (an exhausted budget), `bench/relate_thorough.py` |
+| 31 | [Which guarantees are types, which are evidence, which are conditional](2026-12-24-guarantees.md), and SEMANTICS.md §10.3: five places where evidence claimed too much, step evidence by port, the typed harness over pipelines | on the PR's branch | on the PR's branch | `tests/{evidence,events,steps}_test.py`, `experiments/typed_core/{pipelines,lake,mutants}.py` |
 
 ## How the discoveries build on one another
 

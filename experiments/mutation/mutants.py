@@ -219,10 +219,21 @@ MUTANTS = [
     Mutant(
         "events: known is always true",
         EVENTS,
-        "        return all(self.knowledge.knows(a, str(event.path)) for a in event.atoms)\n",
+        "        return event in self._standing\n",
         "        return True\n",
         (EVENTS_TEST,),
         killed_by=("test_an_event_stays_known_until_this_run_invalidates_it",),
+    ),
+    Mutant(
+        "events: evidence is known again once its atoms are",
+        EVENTS,
+        "        return event in self._standing\n",
+        "        return all(self.knowledge.knows(a, str(event.path)) for a in event.atoms)\n",
+        (EVENTS_TEST,),
+        killed_by=(
+            "test_evidence_invalidated_stays_so_when_its_path_is_made_again",
+            "test_a_run_knows_only_the_evidence_it_made",
+        ),
     ),
     Mutant(
         "events: a sealed copy without the write seal",

@@ -6,10 +6,10 @@
 
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
-from typing import Any, Generic, Literal, Self, TypeVar, overload
+from typing import Any, Generic, Literal, Self, overload
 
 from .._expr import PathExpr
-from .._kinds import C, Checked, Confirmed, IsFile, K, Unspecified
+from .._kinds import C, Checked, Confirmed, IsFile, K, Q, Unspecified
 from ..conditions import Step
 from .confined import Confined
 from .knowledge import Knowledge
@@ -26,9 +26,6 @@ __all__ = [
     "Uses",
     "seal",
 ]
-
-CC = TypeVar("CC")
-KX = TypeVar("KX", bound=Unspecified)
 
 class Held(Generic[C, K]):  # noqa: UP046
     """An open regular file: its object, kind and access are durable while it
@@ -58,14 +55,25 @@ class Sealed:
 
 def seal(h: Held[Literal["read"], IsFile]) -> Sealed: ...
 
-class Uses(Generic[CC, KX]):  # noqa: UP046
-    def __init__(self, expr: PathExpr[CC, KX]) -> None: ...
+# C and Q contravariant, as in PathExpr, so that __get__ can ask whether File
+# is among what was required: K says it was declared in either phase, and entry
+# evidence certifies only one.
+class Uses(Generic[C, K, Q]):  # noqa: UP046
+    def __init__(self, expr: PathExpr[C, K, Q]) -> None: ...
     @overload
     def __get__(
         self, obj: None, owner: type[Any] | None = None
-    ) -> PathExpr[CC, KX]: ...
+    ) -> PathExpr[C, K, Q]: ...
     @overload
-    def __get__(self, obj: Spec, owner: type[Any] | None = None) -> Checked[CC, KX]: ...
+    def __get__(
+        self: Uses[Literal["file"], Any, Any],
+        obj: Spec,
+        owner: type[Any] | None = None,
+    ) -> Checked[C, IsFile]: ...
+    @overload
+    def __get__(
+        self, obj: Spec, owner: type[Any] | None = None
+    ) -> Checked[C, Unspecified]: ...
 
 class Holds:
     """Only an expression declaring an existing, readable File can be held."""
@@ -125,13 +133,20 @@ class Run:
     io: Confined
     knowledge: Knowledge
     epoch: int
-    confirmed: dict[str, Confirmed[Any, Any]]  # by path below the root
+    # By path below the root. A path does not say what was confirmed of it, so
+    # the type claims nothing (Any would be accepted anywhere): `confirmation`
+    # gives it typed, by port.
+    confirmed: dict[str, Confirmed]
     published: dict[str, Published | Version]  # by output (or store) path
     derivations: list[Derivation]
     lease: bool
     def __init__(self, root: str, *, lease: bool = False) -> None: ...
     def known(self, event: Checked[Any, Any] | Confirmed[Any, Any]) -> bool:
-        """Not invalidated by this run's steps: conditional on no other writer."""
+        """Made by this run and not invalidated by its steps since: conditional
+        on no other writer."""
+    def confirmation[A](
+        self, port: PathExpr[Any, Any, A], env: Mapping[str, Any]
+    ) -> Confirmed[A]: ...
     def enter[S: Spec](
         self, spec: type[S], env: Mapping[str, Any]
     ) -> AbstractContextManager[S]: ...

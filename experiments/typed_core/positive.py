@@ -78,9 +78,9 @@ type ReadableFile = PathExpr[Literal["file", "exists", "read"], IsFile]
 def file_then_more() -> None:
     plain = P("a").requires(File, Exists, Readable)
     e: PathExpr[Literal["file", "exists", "read"], IsFile] = plain
-    # ty 0.0.90 takes the File-first overload with two more conditions only
-    # without an expected type: here, it falls back to the general overload.
-    f: ReadableFile = P("a").requires(File, Exists, Readable)  # E-ty: a known gap
+    # ty 0.0.90 rejected this (docs/journal/2026-10-22-evidence.md §3); 1.5.0
+    # does not.
+    f: ReadableFile = P("a").requires(File, Exists, Readable)
     del e, f
 
 

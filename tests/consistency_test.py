@@ -81,21 +81,31 @@ def schedule(files: Files):
 def test_which_observer_accepts_a_snapshot_that_never_existed(
     tmp_path, observer, mapped
 ):
-    files = Files(tmp_path, mapped)
-    io = Confined(str(tmp_path))
-    try:
-        copies, coherent = collect(
-            io, ["a", "b"], observer=observer, between=schedule(files)
-        )
-    finally:
-        io.close()
-        files.close()
-    assert (copies["a"].read(), copies["b"].read()) == (A0, B1)  # never together
+    def attempt(n):
+        root = tmp_path / str(n)
+        root.mkdir()
+        files = Files(root, mapped)
+        io = Confined(str(root))
+        try:
+            copies, coherent = collect(
+                io, ["a", "b"], observer=observer, between=schedule(files)
+            )
+        finally:
+            io.close()
+            files.close()
+        # never together
+        assert (copies["a"].read(), copies["b"].read()) == (A0, B1)
+        return coherent
+
     # Through write(), any observer of metadata or events sees the change;
     # contents alone see nothing, the change having been undone. Through dirty
-    # mapped pages, nothing sees it.
-    fooled = mapped or observer == "digest"
-    assert coherent is fooled
+    # mapped pages, nothing sees it while the pages stay dirty. Writeback, which
+    # any process's sync() starts, cleans them, and the next write moves ctime: so
+    # an attempt it interrupts is made again, on other files.
+    if mapped:
+        assert any(attempt(n) for n in range(20))
+    else:
+        assert attempt(0) is (observer == "digest")
 
 
 def test_a_read_lease_excludes_the_writer_no_observer_sees(tmp_path):

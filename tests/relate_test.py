@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import PurePosixPath
 
 import pytest
@@ -16,7 +17,7 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from overlap_test import PARTS, POOL, ab, expressions, n, p, q, s, sc
 
-from wend import Absolute, P, Param, PathExpr, Relation, SubPath, T, relate
+from wend import Absolute, P, Param, PathExpr, Relation, SubPath, T, _relate, relate
 from wend._expr import REL, Deferred, Splice
 from wend._relate import Memo, _cases, _depth, _segments, lexically
 from wend.errors import WendError
@@ -1046,6 +1047,29 @@ def test_relate_is_symmetric_with_inside_and_contains_swapped(shared):
     for a, b in itertools.product([raw, clean, P(root) / "raw", P(root)], repeat=2):
         r, s = relate(a, b, shared=shared), relate(b, a, shared=shared)
         assert (r.same, r.inside, r.contains) == (s.same, s.contains, s.inside)
+
+
+def test_a_search_pairs_every_binding_of_each_side_and_renders_each_once(monkeypatch):
+    # Bound apart, each side's samples are rendered once, and every one of b's
+    # is compared with every one of a's: here the first of a's show nothing.
+    a, b = P("d") / T(t"{p}.x"), P("d") / T(t"{q}") / "k.x"
+    c = P("d") / "a.b" / "k.x"
+    rendered_as = []
+    real = _relate._render
+
+    def counted(e, env):
+        rendered_as.append((e.pattern, repr(sorted(env.items()))))
+        return real(e, env)
+
+    monkeypatch.setattr(_relate, "_render", counted)
+    ex = _relate._search(b, c, "same", False)
+    assert ex is not None and ex.a_path == ex.b_path == "d/a.b/k.x"
+    tried = [x for x in rendered_as if x[0] == b.pattern]
+    assert len(tried) > 1 and rendered_as.count((c.pattern, "[]")) == 1
+    rendered_as.clear()
+    assert _relate._search(a, b, "same", False) is None  # of two depths
+    per_side = Counter(pattern for pattern, _ in rendered_as)
+    assert 1 < per_side[a.pattern] < 100 and 1 < per_side[b.pattern] < 100
 
 
 # -- thorough: the languages settle what the rules leave (§15.3, 7) ----------------

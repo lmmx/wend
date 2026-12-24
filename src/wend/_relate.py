@@ -50,7 +50,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Literal, TypeGuard
@@ -196,11 +196,13 @@ def _conflicting_defaults(a: PathExpr, b: PathExpr) -> frozenset[str]:
 
 class Memo(dict[int, tuple[Any, Any]]):
     """Keys already computed, by the identity of their piece. ``builtin`` keys
-    plain fields by their parameter alone (`_plain_field`)."""
+    plain fields by their parameter alone (`_plain_field`). ``languages``
+    holds those `wend._languages` has compiled, for ``thorough``."""
 
     def __init__(self, builtin: bool = False) -> None:
         super().__init__()
         self.builtin = builtin
+        self.languages: dict[Any, Any] = {}
         self._names: dict[Any, str] = {}
         self._reserved: set[str] = set()
 
@@ -296,6 +298,17 @@ def _fresh_key(x: Any, memo: Memo) -> Any:
         )
     )
     return _key(x, memo), defaults
+
+
+def _family(x: Any, memo: Memo) -> Any:
+    """Equal for two expressions (or unions) only where they are one, built
+    alike and declared alike: the structure of each alternative, and each of
+    its parameters' declarations (type, choices, kind and default, which
+    `Param` compares by type and repr). ``memo`` keys a field by its role."""
+    assert not memo.builtin
+    return tuple(
+        (_key(e, memo), frozenset(e.params.values())) for e in _overlap._alternatives(x)
+    )
 
 
 def _names(x: Any) -> frozenset[str]:
@@ -692,7 +705,10 @@ def _common(a: PathExpr, b: PathExpr, shared: bool, memo: Memo) -> int | None:
 # -- examples ----------------------------------------------------------------------
 
 
-def _segments(path: str) -> tuple[str, tuple[str, ...]]:
+_Split = tuple[str, tuple[str, ...]]  # a path's anchor and segments
+
+
+def _segments(path: str) -> _Split:
     p = PurePosixPath(path)
     parts = p.parts
     if p.anchor:
@@ -703,7 +719,12 @@ def _segments(path: str) -> tuple[str, tuple[str, ...]]:
 def lexically(a_path: str, b_path: str) -> How | None:
     """How two rendered paths relate as strings: the same, ``a`` strictly
     below ``b``, strictly above, or None."""
-    (aa, sa), (ab, sb) = _segments(a_path), _segments(b_path)
+    return _nested(_segments(a_path), _segments(b_path))
+
+
+def _nested(a: _Split, b: _Split) -> How | None:
+    """`lexically`, of two paths already split."""
+    (aa, sa), (ab, sb) = a, b
     if aa != ab:
         return None
     if sa == sb:
@@ -764,14 +785,27 @@ def _search(
         else:
             ma = sorted((p for n, p in a.params.items() if n not in sa), key=_name)
             mb = sorted((p for n, p in b.params.items() if n not in sb), key=_name)
-            for xa in tries(ma):
-                ea = {**{n: v for n, v in sa.items() if n in a.params}, **xa}
-                for xb in tries(mb):
-                    eb = {**{n: v for n, v in sb.items() if n in b.params}, **xb}
-                    ex = _example(a, b, ea, eb, how)
-                    if ex is not None:
-                        return ex
+            oa = {n: v for n, v in sa.items() if n in a.params}
+            ob = {n: v for n, v in sb.items() if n in b.params}
+            # Each side's paths are rendered once, as far as they are needed:
+            # b's are compared with every one of a's.
+            rights = _paths(b, ({**ob, **xb} for xb in tries(mb)))
+            for ea, pa, qa in _paths(a, ({**oa, **xa} for xa in tries(ma))):
+                rights, again = itertools.tee(rights)
+                for eb, pb, qb in again:
+                    if _nested(qa, qb) == how:
+                        return Example(how, pa, pb, ea, eb)
     return None
+
+
+def _paths(
+    e: PathExpr, envs: Iterable[dict[str, Any]]
+) -> Iterator[tuple[dict[str, Any], str, _Split]]:
+    """Each of ``envs`` that ``e`` renders, with the path, whole and split."""
+    for env in envs:
+        path = _render(e, env)
+        if path is not None:
+            yield env, path, _segments(path)
 
 
 _FRIENDLY: dict[str, list[Any]] = {
@@ -969,7 +1003,7 @@ class Analysis:
         if key not in self._oracle:
             decide = L.relate_shared if self.shared else L.relate_independent
             try:
-                with L.budget(_BUDGET):
+                with L.budget(_BUDGET, self.memo.languages):
                     self._oracle[key] = decide(a, b)
             except L.Unsupported:
                 self._oracle[key] = None

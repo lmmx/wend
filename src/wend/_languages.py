@@ -73,22 +73,35 @@ class Exhausted(Unsupported):
     """The work exceeded the budget `budget` set."""
 
 
+# A language compiled before: the automaton, the uses and kinds of its keys
+# (`Side`), and the steps it took.
+Compiled = tuple["NFA", dict[tuple[str, Any], int], dict[Any, str], int]
+
 _left: ContextVar[list[int] | None] = ContextVar("_left", default=None)
+_kept: ContextVar[dict[Any, Compiled] | None] = ContextVar("_kept", default=None)
 
 
 @contextmanager
-def budget(steps: int | None) -> Generator[None]:
+def budget(
+    steps: int | None, languages: dict[Any, Compiled] | None = None
+) -> Generator[None]:
     """Bound the work of the oracle within: past ``steps`` steps (a state
     made, an edge built or followed), it raises `Exhausted`. A count, not a
     time, so what is decided within it is a function of the expressions.
+    ``languages``, kept from one pair to the next, holds the languages
+    compiled within (`_compile`): one taken from it costs the steps it took to
+    compile, so what is decided is no function of the pairs related before.
+    Without a bound on the steps none are kept.
 
     A handler that catches ``Exception`` must not enclose work that spends,
     or it would read an exhausted budget as its own failure."""
     token = _left.set(None if steps is None else [steps])
+    kept = _kept.set(None if steps is None else languages)
     try:
         yield
     finally:
         _left.reset(token)
+        _kept.reset(kept)
 
 
 def _spend(n: int) -> None:
@@ -214,8 +227,9 @@ class NFA:
 
 def compact(n: NFA) -> NFA:
     """``n`` without epsilon edges that record nothing, and without states
-    that are unreachable or reach no final state. The language and every
-    accepted word's effects are unchanged."""
+    that are unreachable or reach no final state, and with states that read
+    alike made one (`_merged`). The language and every accepted word's
+    effects are unchanged."""
 
     def quiet_closure(s: int) -> list[int]:
         seen, todo = {s}, [s]
@@ -268,37 +282,47 @@ def compact(n: NFA) -> NFA:
         out_n.edges.append(
             [(lab, index[t], fx) for lab, t, fx in edges[x] if t in index]
         )
-    return out_n
+    return _merged(out_n)
 
 
-def _trim(n: NFA) -> NFA:
-    """``n`` without states that are unreachable or reach no final state,
-    its epsilon edges kept: linear, where `compact` is not."""
-    _spend(len(n.edges))
-    reach, todo = {n.start}, [n.start]
-    back: dict[int, list[int]] = {}
-    while todo:
-        x = todo.pop()
-        for _, t, _ in n.edges[x]:
-            back.setdefault(t, []).append(x)
-            if t not in reach:
-                reach.add(t)
-                todo.append(t)
-    live = {f for f in n.finals if f in reach}
-    todo = list(live)
-    while todo:
-        t = todo.pop()
-        for x in back.get(t, []):
-            if x not in live:
-                live.add(x)
-                todo.append(x)
-    keep = sorted(live | {n.start})
-    index = {x: i for i, x in enumerate(keep)}
-    out = NFA(start=index[n.start], finals={index[f] for f in n.finals if f in index})
-    for x in keep:
-        out.edges.append(
-            [(lab, index[t], fx) for lab, t, fx in n.edges[x] if t in index]
-        )
+def _merged(n: NFA) -> NFA:
+    """``n`` with bisimilar states made one: those both final or both not,
+    whose edges, in order and each counted once, have equal labels and
+    effects and lead to bisimilar states (the coarsest such partition, by
+    refinement). Walks read the same labels and effects from either, in the
+    same order, so words, their effects, and the first of the shortest are
+    unchanged."""
+    size = len(n.edges)
+    # Labels and effects by number: compared once, not in every round.
+    names: dict[Any, int] = {}
+    rows = [
+        [(names.setdefault((lab, fx), len(names)), t) for lab, t, fx in es]
+        for es in n.edges
+    ]
+    cls = [int(s in n.finals) for s in range(size)]
+    count = len(set(cls))
+    work = size + sum(map(len, rows))  # each round follows every edge
+    while True:
+        _spend(work)
+        ids: dict[Any, int] = {}
+        # numbered in the order of each class's first state
+        new = [
+            ids.setdefault(
+                (cls[s], tuple(dict.fromkeys((k, cls[t]) for k, t in row))), len(ids)
+            )
+            for s, row in enumerate(rows)
+        ]
+        if len(ids) == count:
+            break
+        cls, count = new, len(ids)
+    if count == size:
+        return n
+    out = NFA(start=new[n.start], finals={new[f] for f in n.finals})
+    for s, es in enumerate(n.edges):
+        if new[s] == len(out.edges):  # its class's first state
+            out.edges.append(
+                list(dict.fromkeys((lab, new[t], fx) for lab, t, fx in es))
+            )
     return out
 
 
@@ -377,41 +401,95 @@ def hidden(fx: tuple[Effect, ...], lab: Label) -> tuple[Effect, ...]:
     return tuple((k, lab) if v is None else (k, v) for k, v in fx)
 
 
-def product(a: NFA, b: NFA) -> NFA:
-    """The intersection of two automata, built over reachable pairs."""
-    out = NFA()
-    index: dict[tuple[int, int], int] = {}
-    todo: deque[tuple[int, int]] = deque()
+class Meet:
+    """The intersection of two automata, built over reachable pairs, breadth
+    first, and only as far as asked: `path` stops at the first accepting
+    pair, and `whole` goes on from there to the end.
 
-    def state(p: int, q: int) -> int:
-        if (p, q) not in index:
-            index[(p, q)] = out.new()
-            todo.append((p, q))
-        return index[(p, q)]
+    States are made in the order `path` would first see them in the whole
+    automaton, and accepting ones are found in the order it would leave
+    them, so the word found early is the word found late."""
 
-    out.start = state(a.start, b.start)
-    while todo:
-        p, q = todo.popleft()
-        s = index[(p, q)]
-        if p in a.finals and q in b.finals:
-            out.finals.add(s)
-        for lab, t, fx in a.edges[p]:
-            if lab is None:
-                out.add(s, None, state(t, q), fx)
-        for lab, t, fx in b.edges[q]:
-            if lab is None:
-                out.add(s, None, state(p, t), fx)
-        _spend(len(a.edges[p]) * len(b.edges[q]))
-        for la, ta, fa in a.edges[p]:
-            if la is None:
-                continue
-            for lb, tb, fb in b.edges[q]:
-                if lb is None:
+    def __init__(self, a: NFA, b: NFA) -> None:
+        self.a, self.b = a, b
+        self.nfa = NFA()
+        self.index: dict[tuple[int, int], int] = {}
+        self.todo: deque[tuple[int, int]] = deque()
+        # the edge that first reached each state: (from, label, effects)
+        self.via: list[tuple[int, Label | None, tuple[Effect, ...]] | None] = []
+        self.first: int | None = None  # the first accepting state left
+        # the meets of two labels, by identity: ``a`` and ``b`` keep them
+        self.known: dict[tuple[int, int], Label | None] = {}
+        self.nfa.start = self._state((a.start, b.start), None)
+
+    def _state(
+        self,
+        pq: tuple[int, int],
+        via: tuple[int, Label | None, tuple[Effect, ...]] | None,
+    ) -> int:
+        i = self.index.get(pq)
+        if i is None:
+            i = self.index[pq] = self.nfa.new()
+            self.via.append(via)
+            self.todo.append(pq)
+        return i
+
+    def _run(self, whole: bool) -> None:
+        out, known, state = self.nfa, self.known, self._state
+        while self.todo and (whole or self.first is None):
+            p, q = pq = self.todo.popleft()
+            s = self.index[pq]
+            if p in self.a.finals and q in self.b.finals:
+                out.finals.add(s)
+                if self.first is None:
+                    self.first = s
+            es, fs = self.a.edges[p], self.b.edges[q]
+            row = out.edges[s]
+            for lab, t, fx in es:
+                if lab is None:
+                    row.append((None, state((t, q), (s, None, fx)), fx))
+            for lab, t, fx in fs:
+                if lab is None:
+                    row.append((None, state((p, t), (s, None, fx)), fx))
+            _spend(len(es) * len(fs))
+            for la, ta, fa in es:
+                if la is None:
                     continue
-                m = meet(la, lb)
-                if m is not None:
-                    out.add(s, m, state(ta, tb), fa + fb)
-    return out
+                for lb, tb, fb in fs:
+                    if lb is None:
+                        continue
+                    k = (id(la), id(lb))
+                    m = known[k] if k in known else known.setdefault(k, meet(la, lb))
+                    if m is not None:
+                        fx = fa + fb
+                        row.append((m, state((ta, tb), (s, m, fx)), fx))
+
+    def path(self) -> list[tuple[Label | None, tuple[Effect, ...]]] | None:
+        """The edges of a shortest word both accept, or None if there is none."""
+        self._run(whole=False)
+        if self.first is None:
+            return None
+        out = []
+        step = self.via[self.first]
+        while step is not None:
+            p, lab, fx = step
+            out.append((lab, fx))
+            step = self.via[p]
+        return out[::-1]
+
+    def whole(self) -> NFA:
+        self._run(whole=True)
+        return self.nfa
+
+
+def product(a: NFA, b: NFA) -> NFA:
+    """The intersection of two automata, whole (`Meet`)."""
+    return Meet(a, b).whole()
+
+
+def meets(a: NFA, b: NFA) -> bool:
+    """Whether two automata accept a common word."""
+    return Meet(a, b).path() is not None
 
 
 def path(n: NFA) -> list[tuple[Label | None, tuple[Effect, ...]]] | None:
@@ -740,7 +818,7 @@ def _seg(part: Seg, side: Side) -> NFA:
     lang = _pieces(part.pieces, side)
     if part.needs_check:
         lang = product(lang, NAME_OK)
-    elif nonempty(product(lang, union(text(""), text("."), text("..")))):
+    elif meets(lang, union(text(""), text("."), text(".."))):
         raise Unsupported("an unchecked segment may render '', '.' or '..'")
     return concat(lang, word([SEP]))
 
@@ -847,6 +925,33 @@ def language(e: PathExpr, side: str = "a") -> NFA:
     if sd.repeated:
         raise Unsupported("a name used twice")
     return lang
+
+
+def _compile(e: PathExpr, side: Side) -> NFA:
+    """`_lang`, taken from the languages `budget` keeps where ``e`` was
+    compiled before for this side (its keys name it) with no text held."""
+    left, kept = _left.get(), _kept.get()
+    held = any(name in e.param_names for name, _ in side.fixed)
+    if left is None or kept is None or held:
+        return _lang(e, side)
+    # Expressions are equal where declared alike: a parameter's type, choices
+    # and default, by type and repr. A constant is equal to one that prints
+    # apart (1 and True), which the pattern tells.
+    key = (side.name, e, e.pattern)
+    try:
+        hit = kept.get(key)
+    except TypeError:  # a constant that has no hash
+        return _lang(e, side)
+    if hit is None:
+        before = left[0]
+        n = _lang(e, side)
+        kept[key] = (n, dict(side.uses), dict(side.kinds), before - left[0])
+        return n
+    n, uses, kinds, steps = hit
+    _spend(steps)
+    side.uses.update(uses)
+    side.kinds.update(kinds)
+    return n
 
 
 def _lang(e: PathExpr, side: Side) -> NFA:
@@ -1066,14 +1171,18 @@ def encode(path_text: str) -> list[Label]:
 
 
 def _singleton(n: NFA) -> list[Label] | None:
-    """The one word ``n`` accepts, if it accepts exactly one."""
+    """The one word ``n`` (trimmed) accepts, if it accepts exactly one."""
+    # Every edge lies on an accepting walk: one of several characters gives
+    # several words.
+    for es in n.edges:
+        for lab, _, _ in es:
+            if isinstance(lab, Chars) and (lab.co or len(lab.chars) != 1):
+                return None
     w = path(n)
     if w is None:
         return None
     labels = [lab for lab, _ in w if lab is not None]
-    if any(isinstance(x, Chars) and (x.co or len(x.chars) != 1) for x in labels):
-        return None
-    return None if nonempty(product(n, _not_word(labels, below=False))) else labels
+    return None if meets(n, _not_word(labels, below=False)) else labels
 
 
 ANYLABEL: list[Label] = [*ANCHORS.values(), but("")]
@@ -1142,9 +1251,15 @@ def relate_independent(
 
 
 def _relate(
-    a: PathExpr, b: PathExpr, depth: int, fixed: Fixed, tied: frozenset[str]
+    a: PathExpr,
+    b: PathExpr,
+    depth: int,
+    fixed: Fixed,
+    tied: frozenset[str],
+    hows: tuple[str, ...] = HOWS,
 ) -> Answer:
-    """The relation of ``a`` and ``b`` under independent bindings.
+    """The relation of ``a`` and ``b`` under independent bindings, or as much
+    of it as ``hows`` asks: the others are left ``"undecided"``.
 
     Each use of a name is read on its own, so where a name is used twice in
     one shape the language is larger than what renders, and ``"never"``
@@ -1156,21 +1271,20 @@ def _relate(
     text, or a value for a type of two values. A ``tied`` name takes one
     value on both sides: its uses on both are grouped as one name's."""
     sa, sb = Side("a", dict(fixed.get("a", {}))), Side("b", dict(fixed.get("b", {})))
-    la, lb = _lang(a, sa), _lang(b, sb)
+    la, lb = _compile(a, sa), _compile(b, sb)
     exact = not (sa.repeated or sb.repeated or tied)
     if not nonempty(la) or not nonempty(lb):
         # No binding renders both: every relation is vacuously never (§15.1).
         return Answer("never", "never", "never", {})
     sides = {"a": (a, sa), "b": (b, sb)}
     examples: dict[str, dict[str, dict[str, Any]]] = {}
-    out: dict[str, str] = {}
-    for how, x, y in (
-        ("same", la, lb),
-        ("inside", la, concat(lb, BELOW)),
-        ("contains", concat(la, BELOW), lb),
-    ):
-        both = product(x, y)
-        w = path(both)
+    out: dict[str, str] = dict.fromkeys(HOWS, "undecided")
+    for how in hows:
+        met = Meet(
+            concat(la, BELOW) if how == "contains" else la,
+            concat(lb, BELOW) if how == "inside" else lb,
+        )
+        w = met.path()
         if w is None:
             out[how] = "never"
             continue
@@ -1180,6 +1294,7 @@ def _relate(
             examples[how] = reading.envs
             continue
         verdict, envs = "undecided", None
+        both = compact(met.whole())
         if _counted_never(both, sides, tied):
             verdict = "never"
         elif reading.conflicts and depth > 0:
@@ -1191,21 +1306,25 @@ def _relate(
             examples[how] = envs
     # always: every pair relates. Decided on the languages, which are exact
     # without repeats; with them, only where some pair was shown to relate.
-    sa_w, sb_w = _singleton(la), _singleton(lb)
-    always = {
-        "same": sa_w is not None and sb_w is not None and sa_w == sb_w,
-        "inside": sb_w is not None
-        and not nonempty(product(la, _not_word(sb_w, below=True))),
-        "contains": sa_w is not None
-        and not nonempty(product(lb, _not_word(sa_w, below=True))),
-    }
     for how in HOWS:
         if out[how] == "sometimes":
-            if always[how]:
+            if _always(la, lb, how):
                 out[how] = "always"
             elif not exact:
                 out[how] = "possible"
     return Answer(out["same"], out["inside"], out["contains"], examples)
+
+
+def _always(la: NFA, lb: NFA, how: str) -> bool:
+    """Whether every word of ``la`` relates to every word of ``lb`` so."""
+    if how == "contains":
+        return _always(lb, la, "inside")
+    w = _singleton(lb)
+    if w is None:
+        return False
+    if how == "same":
+        return _singleton(la) == w
+    return not meets(la, _not_word(w, below=True))
 
 
 def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
@@ -1233,11 +1352,17 @@ def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
             a_ = a.bind({n: pa[n].default for n in unbound}) if unbound else a
             b_ = b.bind({n: pb[n].default for n in unbound}) if unbound else b
             tied = frozenset(common) - set(unbound)
-            r = _relate(a_, b_, depth, {}, tied)
             rest = _cancelled(a_, b_)
-            if rest is not None:
-                r = _refined(r, _relate(*rest, depth, {}, tied))
-            cases.append(r)
+            if rest is None:
+                cases.append(_relate(a_, b_, depth, {}, tied))
+                continue
+            # What follows is smaller, and its "never" is the whole's. The
+            # whole is read even if nothing is left to ask of it: outside the
+            # fragment, neither says anything.
+            after = _relate(*rest, depth, {}, tied)
+            left = tuple(how for how in HOWS if after[how] != "never")
+            whole = _relate(a_, b_, depth, {}, tied, left)
+            cases.append(_refined(whole, after))
     out: dict[str, str] = {}
     examples: dict[str, dict[str, dict[str, Any]]] = {}
     for how in HOWS:
@@ -1270,24 +1395,24 @@ def _cancelled(a: PathExpr, b: PathExpr) -> tuple[PathExpr, PathExpr] | None:
     by more. So on every binding that renders both, ``a`` and ``b`` relate
     as what follows does. Every such binding renders what follows, since a
     part renders by itself, so a relation never (or always) holding there
-    never (or always) holds of ``a`` and ``b``."""
+    never (or always) holds of ``a`` and ``b``. None, too, where that is
+    ``a`` and ``b`` themselves."""
     if a.head != b.head:
         return None
     k = 0
     while k < min(len(a.parts), len(b.parts)) and a.parts[k] == b.parts[k]:
         k += 1
+    if not k and isinstance(a.head, _Rel):
+        return None
     return _new(REL, a.parts[k:]), _new(REL, b.parts[k:])
 
 
 def _refined(whole: Answer, rest: Answer) -> Answer:
-    """``whole``, with what the parts after a shared prefix decide (`_cancelled`)."""
+    """``whole``, with what the parts after a shared prefix decide
+    (`_cancelled`): ``whole`` was not asked what ``rest`` says is never."""
     out: dict[str, str] = {}
     for how in HOWS:
         mine, theirs = whole[how], rest[how]
-        if theirs == "never" and mine in POSSIBLE:
-            raise AssertionError(
-                f"{how}: a rendered witness, though never after a prefix"
-            )
         # "always" only where a binding was shown: one that renders both
         # may not exist, and every possible answer comes with one.
         if theirs == "never" or (theirs == "always" and mine in POSSIBLE):
@@ -1350,12 +1475,15 @@ def _count_dims(
     return dims
 
 
-def _least_walk(n: NFA, w: dict[tuple[int, int], int]) -> float:
+def _least_walk(
+    n: NFA, w: dict[tuple[int, int], int], enough: float = float("-inf")
+) -> float:
     """The least total weight of a walk from ``n``'s start to a final state,
     over ``n`` trimmed; -inf where a negative cycle lies on one. Bellman-Ford
     by a queue (SPFA): a state is relaxed only after its distance fell, and
     a state queued more often than there are states lies on a negative
-    cycle."""
+    cycle. A walk of weight ``enough`` or less is returned once found, though
+    another may weigh less."""
     dist: dict[int, float] = {n.start: 0}
     queued, times = deque([n.start]), {n.start: 1}
     waiting = {n.start}
@@ -1368,6 +1496,8 @@ def _least_walk(n: NFA, w: dict[tuple[int, int], int]) -> float:
         for i, (_, t, _) in enumerate(n.edges[s]):
             nd = d + w.get((s, i), 0)
             if nd < dist.get(t, float("inf")):
+                if nd <= enough and t in n.finals:
+                    return nd
                 dist[t] = nd
                 if t not in waiting:
                     times[t] = times.get(t, 0) + 1
@@ -1435,27 +1565,26 @@ def _cycles_below(comp: list[int], w: dict[tuple[int, int], int], n: NFA) -> boo
 
 
 def _counted_never(
-    both: NFA,
+    n: NFA,
     sides: dict[str, tuple[PathExpr, Side]],
     tied: frozenset[str],
     limit: int = 2_000_000,
 ) -> bool:
-    """Whether the counts of `_count_dims` rule out every word of ``both``."""
+    """Whether the counts of `_count_dims` rule out every word of ``n``
+    (trimmed)."""
     dims = _count_dims(sides, tied)
     if not dims:
         return False
-    n = compact(both)
     if not n.finals:
         return True
     size = len(n.edges) * max(1, sum(len(es) for es in n.edges))
     if size > limit:
         return False
-    index = {d: i for i, d in enumerate(dims)}
     by_use: dict[tuple[str, Any], list[tuple[int, int]]] = {}
     for i, (measure, u0, u) in enumerate(dims):
         by_use.setdefault((measure, u0), []).append((i, 1))
         by_use.setdefault((measure, u), []).append((i, -1))
-    vec: dict[tuple[int, int], list[int]] = {}
+    vec: dict[tuple[int, int], tuple[int, ...]] = {}
     for s, es in enumerate(n.edges):
         for j, (lab, _, fx) in enumerate(es):
             v = [0] * len(dims)
@@ -1463,10 +1592,11 @@ def _counted_never(
                 for i, sign in by_use.get((measure, k), ()):
                     v[i] += sign
             if any(v):
-                vec[(s, j)] = v
+                vec[(s, j)] = tuple(v)
     if not vec:
         return False
-    m = len(index)
+    m = len(dims)
+    distinct = set(vec.values())  # few, among many edges
     comp = _components(n)
     if m <= 4:
         ys = [
@@ -1479,18 +1609,20 @@ def _counted_never(
         for measure in ("chars", "seps"):
             ys.append(tuple(int(d[0] == measure) for d in dims))
     for y in ys:
-        w = {e: sum(a * b for a, b in zip(y, v, strict=True)) for e, v in vec.items()}
+        total = {v: sum(a * b for a, b in zip(y, v, strict=True)) for v in distinct}
+        w = {e: total[v] for e, v in vec.items()}
         if not any(w.values()):
             continue
         for v in (w, {e: -x for e, x in w.items()}):
-            if not _cycles_below(comp, v, n) and _least_walk(n, v) > 0:
+            if not _cycles_below(comp, v, n) and _least_walk(n, v, 0) > 0:
                 return True
     return False
 
 
 def _projection(n: NFA, key: Any, limit: int = 64) -> set[str] | None:
-    """The texts ``key`` emits on the words of ``n``, if there are at most
-    ``limit`` of them; None if there are more (or infinitely many)."""
+    """The texts ``key`` emits on the words of ``n`` (trimmed), if there are at
+    most ``limit`` of them; None if there are more (or infinitely many)."""
+    _spend(len(n.edges))
     m = NFA(start=n.start, finals=set(n.finals))
     for es in n.edges:
         row: list[Edge] = []
@@ -1502,11 +1634,10 @@ def _projection(n: NFA, key: Any, limit: int = 64) -> set[str] | None:
             else:
                 row.append((None, t, ()))
         m.edges.append(row)
-    # Trimmed, not compacted: most edges are epsilon, and closing every state
-    # is quadratic. Only the states a label leads to (and the start) are
+    # Not compacted: most edges are epsilon, and closing every state is
+    # quadratic. Only the states a label leads to (and the start) are
     # closed, as the enumeration reaches them. Finite exactly when no cycle
     # reads a label.
-    m = _trim(m)
     closed: dict[int, list[int]] = {}
 
     def closure(s: int) -> list[int]:
@@ -1605,7 +1736,7 @@ def _substitute(
         for (side, group, _, _), v in zip(cands, combo, strict=True):
             for s in ("a", "b") if side == TIED else (side,):
                 held[s][group] = v
-        r = _relate(a, b, depth - 1, held, tied)
+        r = _relate(a, b, depth - 1, held, tied, (how,))
         if r[how] in POSSIBLE:
             return "possible", r.examples[how]
         if r[how] != "never":

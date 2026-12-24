@@ -73,6 +73,7 @@ from ._relate import (
     _apart_segments,
     _common,
     _conflicting_defaults,
+    _family,
     _key,
     _value_key,
     _view,
@@ -336,6 +337,12 @@ class EffectGraph:
         self.unassigned: list[Port] = [p for p in self.ports if not p.verbs]
         self._analyses: dict[tuple[int, int], Analysis] = {}
         self._memo = Memo(builtin_values)
+        # One expression for each family (`_family`), by the identity of those
+        # alike: the ports of one path, with conditions of their own, are
+        # related once.
+        self._families: dict[Any, Any] = {}
+        self._first: dict[int, tuple[Any, Any]] = {}
+        self._structure = Memo()
         # A path given as existing, as a port of no step: what obligations
         # name as the fact that it exists.
         self._given = [Port("", "existing", e, frozenset()) for e in self.existing]
@@ -481,7 +488,16 @@ class EffectGraph:
         k = min(len(ka[1]), len(kb[1]))
         return ka[1][:k] != kb[1][:k]
 
+    def _one(self, e: Any) -> Any:
+        """The first expression related that is of ``e``'s family."""
+        hit = self._first.get(id(e))
+        if hit is None:
+            one = self._families.setdefault(_family(e, self._structure), e)
+            hit = self._first[id(e)] = (e, one)  # e kept, so its id is its own
+        return hit[1]
+
     def _analysis(self, a: Any, b: Any) -> Analysis:
+        a, b = self._one(a), self._one(b)
         key = (id(a), id(b))
         if key not in self._analyses:
             self._analyses[key] = Analysis(

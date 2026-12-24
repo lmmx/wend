@@ -249,6 +249,28 @@ The graph promises only what the declarations say. Two steps in one stage cannot
 
 Paths are compared as rendered strings, not as files: a symlink, a `..`, or a relative and an absolute spelling of one file are two paths to the graph ([SEMANTICS.md §15](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#15-relations-between-families>)).
 
+## Across runs of one step
+
+A step is often run many times, once for each day or file. `relate_runs` says whether two different runs may write one path, without listing them. `Same` names what every run shares, and `Differ` what tells two runs apart:
+
+```pycon
+>>> from wend import Differ, Same, relate_runs
+>>> month = P(root) / T(t"{Param('month', type=int):02d}-{Param('service')}.csv")
+>>> relate_runs(month, month, Same("root"), Differ("service", "month")).same
+'never'
+>>> pair = P(root) / T(t"{Param('src')}-{Param('dst')}.csv")
+>>> found = relate_runs(pair, pair, Same("root"), Differ("src", "dst"))
+>>> found.same
+'sometimes'
+>>> ex = found.examples[0]
+>>> ex.a_path == ex.b_path, ex.a_bindings == ex.b_bindings
+(True, False)
+```
+
+The second name cannot be split back: `x-y` to `z` and `x` to `y-z` are both `x-y-z.csv`. Declaring what the parts can be, with `choices` or a type, or giving each its own directory, tells the runs apart.
+
+`"never"` is a proof for values of builtin types. Only `"never"` says that two runs are apart: count `"unknown"` as a possible collision. wend takes your word for which names tell runs apart, and two runs alike in all of them do collide.
+
 ## Errors
 
 Each failed condition raises a `ConditionError`. Its `path` is the rendered path and its `condition` is the condition that failed. Each subclass also derives from the builtin exception for the same failure, so existing handlers keep working. `InvalidBindingError` is a `ValueError`.
@@ -274,7 +296,24 @@ MissingPathError data/raw/tue.csv
 
 A check describes the filesystem at the moment it runs. A path that exists when it is checked may be gone when it is opened, and a symlink may be replaced between the two. Checks are not atomic with any later use of the path, and `Readable`, `Writable` and the other capabilities report the permissions of the real user. Conditions state what a program expects and catch mistakes. They are not a sandbox, and neither is `glob`'s symlink policy.
 
-Conditions are checked when the program runs. A type checker sees a `PathExpr`, with no conditions in its type.
+### What a type checker sees
+
+Conditions are checked when the program runs, but the types say which ones are declared. `checked` and `confirmed` check as `check` and `confirm` do, and return evidence: the path, and the conditions that were found true. A function can ask for that evidence:
+
+```python
+from typing import Literal
+
+from wend import Checked
+
+
+def load(src: Checked[Literal["file", "read"]]) -> bytes:
+    with open(src, "rb") as f:
+        return f.read()
+```
+
+Pyright and ty then accept `load(e.checked(...))` only where `e` requires `File` and `Readable`. They reject a plain path, evidence of another condition, and the evidence of `confirmed`, which is of the conditions ensured. Ask for the conditions by name, as here.
+
+The types do not say when the check was made, or of which path. Evidence is still accepted after the file is deleted, and `load` still has to handle that. Whether a condition can still hold at a later step is a question about the whole pipeline: see `EffectGraph.obligations`.
 
 ## Other filesystems
 
@@ -282,5 +321,5 @@ Conditions are checked when the program runs. A type checker sees a `PathExpr`, 
 
 ## Reference
 
-- `wend.conditions`, `Step`, `PathExpr.check`, `PathExpr.confirm`, `wend.errors`, `relate`, `wend.effects`
+- `wend.conditions`, `Step`, `PathExpr.check`, `PathExpr.confirm`, `wend.errors`, `relate`, `relate_runs`, `wend.effects`
 - [SEMANTICS.md §10](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#10-conditions>) (conditions), [§11](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#11-unions-and-queries>) (unions and `first`) and [§12](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#12-schemas>) (schemas)

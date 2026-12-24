@@ -2206,6 +2206,23 @@ the target directory:</p>
 </code></pre></div>
 <p>A sub-path containing <code>..</code> is rejected even where the result would stay inside, as
 <code>a/../b</code> would.</p>
+<p>A sub-path may be empty, and then the path is the base itself, so an operation such as
+<code>member.with_suffix(".bak")</code> or <code>member.parent</code> changes the base's own name or drops it.
+Declare <a class="autorefs autorefs-internal" title="            Under
+
+
+  
+      dataclass
+  " href="../../reference/api/conditions/#wend.conditions.Under"><code>Under</code></a> on the result to refuse that:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Under</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">backup</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".bak"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">backup</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">member</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+<span class="go">'extracted.bak'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">backup</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">Under</span><span class="p">(</span><span class="s2">"extracted"</span><span class="p">))</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">member</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">wend.errors.ContainmentError</span>: <span class="n">'extracted.bak' is not under 'extracted' (required: Under('extracted'))</span>
+</code></pre></div>
 <h2 id="a-fixed-set-of-values-choices">A fixed set of values: choices<a class="headerlink" href="#a-fixed-set-of-values-choices" title="Permanent link">&para;</a></h2>
 <p>Where the valid values are known in advance, list them with <code>choices=</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Segment</span>

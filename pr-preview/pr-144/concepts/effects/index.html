@@ -713,6 +713,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#across-runs-of-one-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Across runs of one step
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#errors" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -731,6 +742,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Checks are point-in-time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-type-checker-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a type checker sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2010,6 +2038,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#across-runs-of-one-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Across runs of one step
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#errors" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2028,6 +2067,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Checks are point-in-time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-type-checker-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a type checker sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2426,6 +2482,29 @@ not declare is outside the graph.</p>
 <p>Paths are compared as rendered strings, not as files: a symlink, a <code>..</code>, or a relative and
 an absolute spelling of one file are two paths to the graph
 (<a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#15-relations-between-families">SEMANTICS.md §15</a>).</p>
+<h2 id="across-runs-of-one-step">Across runs of one step<a class="headerlink" href="#across-runs-of-one-step" title="Permanent link">&para;</a></h2>
+<p>A step is often run many times, once for each day or file. <a class="autorefs autorefs-internal" title="            wend.relate_runs" href="../../reference/api/wend/#wend.relate_runs"><code>relate_runs</code></a>
+says whether two different runs may write one path, without listing them.
+<a class="autorefs autorefs-internal" title="            wend.Same" href="../../reference/api/wend/#wend.Same"><code>Same</code></a> names what every run shares, and <a class="autorefs autorefs-internal" title="            wend.Differ" href="../../reference/api/wend/#wend.Differ"><code>Differ</code></a> what tells two
+runs apart:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Differ</span><span class="p">,</span> <span class="n">Same</span><span class="p">,</span> <span class="n">relate_runs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">month</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">Param</span><span class="p">(</span><span class="s1">'month'</span><span class="p">,</span><span class="w"> </span><span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">Param</span><span class="p">(</span><span class="s1">'service'</span><span class="p">)</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">month</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="n">Same</span><span class="p">(</span><span class="s2">"root"</span><span class="p">),</span> <span class="n">Differ</span><span class="p">(</span><span class="s2">"service"</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">))</span><span class="o">.</span><span class="n">same</span>
+<span class="go">'never'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pair</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">Param</span><span class="p">(</span><span class="s1">'src'</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">Param</span><span class="p">(</span><span class="s1">'dst'</span><span class="p">)</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">relate_runs</span><span class="p">(</span><span class="n">pair</span><span class="p">,</span> <span class="n">pair</span><span class="p">,</span> <span class="n">Same</span><span class="p">(</span><span class="s2">"root"</span><span class="p">),</span> <span class="n">Differ</span><span class="p">(</span><span class="s2">"src"</span><span class="p">,</span> <span class="s2">"dst"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">found</span><span class="o">.</span><span class="n">same</span>
+<span class="go">'sometimes'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ex</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">examples</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ex</span><span class="o">.</span><span class="n">a_path</span> <span class="o">==</span> <span class="n">ex</span><span class="o">.</span><span class="n">b_path</span><span class="p">,</span> <span class="n">ex</span><span class="o">.</span><span class="n">a_bindings</span> <span class="o">==</span> <span class="n">ex</span><span class="o">.</span><span class="n">b_bindings</span>
+<span class="go">(True, False)</span>
+</code></pre></div>
+<p>The second name cannot be split back: <code>x-y</code> to <code>z</code> and <code>x</code> to <code>y-z</code> are both <code>x-y-z.csv</code>.
+Declaring what the parts can be, with <code>choices</code> or a type, or giving each its own
+directory, tells the runs apart.</p>
+<p><code>"never"</code> is a proof for values of builtin types. Only <code>"never"</code> says that two runs are
+apart: count <code>"unknown"</code> as a possible collision. wend takes your word for which names tell
+runs apart, and two runs alike in all of them do collide.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
 <p>Each failed condition raises a <a class="autorefs autorefs-internal" title="            ConditionError" href="../../reference/api/errors/#wend.errors.ConditionError"><code>ConditionError</code></a>. Its <code>path</code> is the
 rendered path and its <code>condition</code> is the condition that failed. Each subclass also derives
@@ -2485,8 +2564,26 @@ Checks are not atomic with any later use of the path, and <code>Readable</code>,
 other capabilities report the permissions of the real user. Conditions state what a
 program expects and catch mistakes. They are not a sandbox, and neither is <code>glob</code>'s
 symlink policy.</p>
-<p>Conditions are checked when the program runs. A type checker sees a <code>PathExpr</code>, with no
-conditions in its type.</p>
+<h3 id="what-a-type-checker-sees">What a type checker sees<a class="headerlink" href="#what-a-type-checker-sees" title="Permanent link">&para;</a></h3>
+<p>Conditions are checked when the program runs, but the types say which ones are declared.
+<code>checked</code> and <code>confirmed</code> check as <code>check</code> and <code>confirm</code> do, and return evidence: the path,
+and the conditions that were found true. A function can ask for that evidence:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Checked</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">src</span><span class="p">:</span> <span class="n">Checked</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"file"</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+</code></pre></div>
+<p>Pyright and ty then accept <code>load(e.checked(...))</code> only where <code>e</code> requires <code>File</code> and
+<code>Readable</code>. They reject a plain path, evidence of another condition, and the evidence of
+<code>confirmed</code>, which is of the conditions ensured. Ask for the conditions by name, as here.</p>
+<p>The types do not say when the check was made, or of which path. Evidence is still accepted
+after the file is deleted, and <code>load</code> still has to handle that. Whether a condition can still
+hold at a later step is a question about the whole pipeline: see
+<a class="autorefs autorefs-internal" title="            obligations" href="../../reference/api/effects/#wend.effects.EffectGraph.obligations"><code>EffectGraph.obligations</code></a>.</p>
 <h2 id="other-filesystems">Other filesystems<a class="headerlink" href="#other-filesystems" title="Permanent link">&para;</a></h2>
 <p><code>glob</code> and <a class="autorefs autorefs-internal" title="            infer" href="../../reference/api/infer/#wend.infer.infer"><code>infer</code></a> read a tree through a
 <a class="autorefs autorefs-internal" title="            FileSystem" href="../../reference/api/fs/#wend.fs.FileSystem"><code>wend.fs.FileSystem</code></a>: the local disk by default, or the filesystem
@@ -2498,7 +2595,8 @@ filesystem.</p>
 <ul>
 <li><a class="autorefs autorefs-internal" href="../../reference/api/conditions/#wend.conditions"><code>wend.conditions</code></a>, <a class="autorefs autorefs-internal" title="            Step" href="../../reference/api/conditions/#wend.conditions.Step"><code>Step</code></a>,
   <a class="autorefs autorefs-internal" title="            check" href="../../reference/api/wend/#wend.PathExpr.check"><code>PathExpr.check</code></a>, <a class="autorefs autorefs-internal" title="            confirm" href="../../reference/api/wend/#wend.PathExpr.confirm"><code>PathExpr.confirm</code></a>,
-  <a class="autorefs autorefs-internal" href="../../reference/api/errors/#wend.errors"><code>wend.errors</code></a>, <a class="autorefs autorefs-internal" title="            wend.relate" href="../../reference/api/wend/#wend.relate"><code>relate</code></a>, <a class="autorefs autorefs-internal" href="../../reference/api/effects/#wend.effects"><code>wend.effects</code></a></li>
+  <a class="autorefs autorefs-internal" href="../../reference/api/errors/#wend.errors"><code>wend.errors</code></a>, <a class="autorefs autorefs-internal" title="            wend.relate" href="../../reference/api/wend/#wend.relate"><code>relate</code></a>,
+  <a class="autorefs autorefs-internal" title="            wend.relate_runs" href="../../reference/api/wend/#wend.relate_runs"><code>relate_runs</code></a>, <a class="autorefs autorefs-internal" href="../../reference/api/effects/#wend.effects"><code>wend.effects</code></a></li>
 <li><a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#10-conditions">SEMANTICS.md §10</a>
   (conditions), <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#11-unions-and-queries">§11</a>
   (unions and <code>first</code>) and <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#12-schemas">§12</a>

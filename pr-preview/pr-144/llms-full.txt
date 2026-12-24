@@ -583,7 +583,7 @@ total = Param("total", type=int, default=100)
 shard = P("data") / split / T(t"chunk_{idx:04d}-of-{total:04d}.parquet")
 ```
 
-- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
+- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`, an `Enum` class as its members, and `type=Path` at the head as a `Path`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
 - `choices=` lists the accepted values. `match` reads only those values, which can make a path that would otherwise be ambiguous readable in one way ([Rendering and matching](<https://lmmx.github.io/wend/pr-preview/pr-144/concepts/matching/#ambiguity-is-an-error>)).
 - `default=` is the value used when a path is rendered without a binding for the name.
 
@@ -599,6 +599,34 @@ Match('data/test/chunk_0003-of-0100.parquet', {'split': 'test', 'idx': 3, 'total
 >>> sorted(shard.required_params())
 ['idx', 'split']
 ```
+
+### Values that equal a choice
+
+A value is accepted if it equals a choice, and Python's `1 == 1.0 == True`. Such a value stands for the choice, and should render as it does. If it renders another text, wend renders that text and warns, since the path is not one the choices name:
+
+```python
+import warnings
+
+from wend import WendWarning
+
+vendor = Param("vendor", choices={1, 2})
+trips = P("trips") / T(t"{vendor}.parquet")
+```
+
+```pycon
+>>> with warnings.catch_warnings(record=True) as caught:
+...     warnings.simplefilter("always")
+...     print(trips.render(vendor=1.0))
+trips/1.0.parquet
+>>> print(caught[0].message)
+vendor=1.0 renders '1.0' in {vendor}, but the choice 1 renders '1'. A later release will refuse it: bind 1, or declare 1.0 as the choice to keep this path
+>>> trips.render(vendor=1)
+'trips/1.parquet'
+```
+
+This is common with pandas, which reads an integer column with missing values as floats. The same holds for `type=`: `True` is an `int`, and renders `True` in `{n}` where the integer renders `1`. In `{n:d}` both render `1`, which is fine. A later release will refuse what warns now ([SEMANTICS.md §3.3](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#33-values-that-stand-for-others>)). To find such bindings in a program or its tests: `warnings.filterwarnings("error", category=WendWarning)`.
+
+### Defaults
 
 A default is part of the declaration, and is checked against the `type`, `choices` and kind when the parameter is declared. It is used when a path is rendered, and nowhere else:
 
@@ -619,7 +647,19 @@ Two different declarations under one name in one expression raise `ParamConflict
 
 A segment parameter's value must be exactly one segment: it contains no `/`, and it is not `""`, `.` or `..`. Each of those would change the path's structure, so a value bound to a segment parameter always names one entry of the directory before it. A sub-path parameter has the same property: its value is relative and contains no `..`.
 
-So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value bound to it takes the rendered path outside a literal base before it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value joined below a literal base takes the rendered path outside it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+
+A sub-path may be empty, and then the path is the base itself. An operation on the whole path, such as `parent`, `with_name` or `with_suffix`, then changes the base's own name, as in pathlib:
+
+```pycon
+>>> page = P("/srv/static") / SubPath("page")
+>>> page.with_suffix(".html").render(page="docs/intro")
+'/srv/static/docs/intro.html'
+>>> page.with_suffix(".html").render(page="")
+'/srv/static.html'
+```
+
+Where that matters, declare `Under` on the result, as below, or use a segment, which is never empty.
 
 A `Param` at the head and an `AnyPath` accept any path, and an `Absolute` accepts any absolute path. A value bound to one of them can lead anywhere. To keep such a path below a base, declare `Under` on it ([Effects](<https://lmmx.github.io/wend/pr-preview/pr-144/concepts/effects/#conditions-that-need-no-filesystem>)).
 
@@ -1280,6 +1320,28 @@ The graph promises only what the declarations say. Two steps in one stage cannot
 
 Paths are compared as rendered strings, not as files: a symlink, a `..`, or a relative and an absolute spelling of one file are two paths to the graph ([SEMANTICS.md §15](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#15-relations-between-families>)).
 
+## Across runs of one step
+
+A step is often run many times, once for each day or file. `relate_runs` says whether two different runs may write one path, without listing them. `Same` names what every run shares, and `Differ` what tells two runs apart:
+
+```pycon
+>>> from wend import Differ, Same, relate_runs
+>>> month = P(root) / T(t"{Param('month', type=int):02d}-{Param('service')}.csv")
+>>> relate_runs(month, month, Same("root"), Differ("service", "month")).same
+'never'
+>>> pair = P(root) / T(t"{Param('src')}-{Param('dst')}.csv")
+>>> found = relate_runs(pair, pair, Same("root"), Differ("src", "dst"))
+>>> found.same
+'sometimes'
+>>> ex = found.examples[0]
+>>> ex.a_path == ex.b_path, ex.a_bindings == ex.b_bindings
+(True, False)
+```
+
+The second name cannot be split back: `x-y` to `z` and `x` to `y-z` are both `x-y-z.csv`. Declaring what the parts can be, with `choices` or a type, or giving each its own directory, tells the runs apart.
+
+`"never"` is a proof for values of builtin types. Only `"never"` says that two runs are apart: count `"unknown"` as a possible collision. wend takes your word for which names tell runs apart, and two runs alike in all of them do collide.
+
 ## Errors
 
 Each failed condition raises a `ConditionError`. Its `path` is the rendered path and its `condition` is the condition that failed. Each subclass also derives from the builtin exception for the same failure, so existing handlers keep working. `InvalidBindingError` is a `ValueError`.
@@ -1305,7 +1367,24 @@ MissingPathError data/raw/tue.csv
 
 A check describes the filesystem at the moment it runs. A path that exists when it is checked may be gone when it is opened, and a symlink may be replaced between the two. Checks are not atomic with any later use of the path, and `Readable`, `Writable` and the other capabilities report the permissions of the real user. Conditions state what a program expects and catch mistakes. They are not a sandbox, and neither is `glob`'s symlink policy.
 
-Conditions are checked when the program runs. A type checker sees a `PathExpr`, with no conditions in its type.
+### What a type checker sees
+
+Conditions are checked when the program runs, but the types say which ones are declared. `checked` and `confirmed` check as `check` and `confirm` do, and return evidence: the path, and the conditions that were found true. A function can ask for that evidence:
+
+```python
+from typing import Literal
+
+from wend import Checked
+
+
+def load(src: Checked[Literal["file", "read"]]) -> bytes:
+    with open(src, "rb") as f:
+        return f.read()
+```
+
+Pyright and ty then accept `load(e.checked(...))` only where `e` requires `File` and `Readable`. They reject a plain path, evidence of another condition, and the evidence of `confirmed`, which is of the conditions ensured. Ask for the conditions by name, as here.
+
+The types do not say when the check was made, or of which path. Evidence is still accepted after the file is deleted, and `load` still has to handle that. Whether a condition can still hold at a later step is a question about the whole pipeline: see `EffectGraph.obligations`.
 
 ## Other filesystems
 
@@ -1313,7 +1392,7 @@ Conditions are checked when the program runs. A type checker sees a `PathExpr`, 
 
 ## Reference
 
-- `wend.conditions`, `Step`, `PathExpr.check`, `PathExpr.confirm`, `wend.errors`, `relate`, `wend.effects`
+- `wend.conditions`, `Step`, `PathExpr.check`, `PathExpr.confirm`, `wend.errors`, `relate`, `relate_runs`, `wend.effects`
 - [SEMANTICS.md §10](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#10-conditions>) (conditions), [§11](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#11-unions-and-queries>) (unions and `first`) and [§12](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#12-schemas>) (schemas)
 
 # Guides
@@ -1978,6 +2057,19 @@ skipped: member='/etc/cron.d/job' must be a relative path
 ```
 
 A sub-path containing `..` is rejected even where the result would stay inside, as `a/../b` would.
+
+A sub-path may be empty, and then the path is the base itself, so an operation such as `member.with_suffix(".bak")` or `member.parent` changes the base's own name or drops it. Declare `Under` on the result to refuse that:
+
+```pycon
+>>> from wend import Under
+>>> backup = member.with_suffix(".bak")
+>>> backup.render(member="")
+'extracted.bak'
+>>> backup.requires(Under("extracted")).render(member="")
+Traceback (most recent call last):
+  ...
+wend.errors.ContainmentError: 'extracted.bak' is not under 'extracted' (required: Under('extracted'))
+```
 
 ## A fixed set of values: choices
 
@@ -2911,6 +3003,8 @@ The `wend.frame` docstring lists exactly what is lowered and what is refused. In
 
 `to_polars` returns the Polars expression itself, for use inside a larger query. It does not validate: rows that `render` would reject get unspecified values.
 
+Both warn as `render` does of a value that [renders unlike its declaration](<https://lmmx.github.io/wend/pr-preview/pr-144/concepts/parameters/#values-that-equal-a-choice>): here, a Boolean column for a parameter declared `type=int`. `resolve_frame` warns if a row holds such a value, and `to_polars`, which sees no rows, if the column's type can.
+
 ## See also
 
 - [Datasets and shards](<https://lmmx.github.io/wend/pr-preview/pr-144/guides/datasets/index.md>): `compile`, `many` and `compile_many`.
@@ -3039,6 +3133,14 @@ __rtruediv__(other: str | PathLike[str] | Param) -> PathExpr
 ```
 
 #### joinpath
+
+```python
+joinpath(*others: Any) -> PathExpr
+```
+
+```python
+joinpath(other: Any, /, *others: Any) -> JoinBelowFile
+```
 
 ```python
 joinpath(*others: Any) -> PathExpr
@@ -3381,7 +3483,13 @@ Render, check every postcondition against the filesystem now, and return the pat
 #### checked
 
 ```python
-checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
+checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, IsFile]
+```
+
+```python
+checked(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Checked[C, Unspecified]
 ```
 
 `check`, returning the evidence instead of the path (SEMANTICS.md §10.2): a `Checked` recording the path, the atoms this expression requires and the bases it was found under, each found true by a lookup of the path during this call. Raises as `check` does, so there is no evidence of a check that failed. Its type carries what this expression requires and nothing it ensures. It records the past: a later change does not update it.
@@ -3389,7 +3497,15 @@ checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
 #### confirmed
 
 ```python
-confirmed(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Confirmed[Q, K]
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, IsFile]
+```
+
+```python
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, Unspecified]
 ```
 
 `confirm`, returning the evidence (SEMANTICS.md §10.2): a `Confirmed` recording the path and the atoms this expression ensures, found true during this call. Its type carries what it ensures and nothing it requires.
@@ -3783,6 +3899,42 @@ disjoint: bool
 ```
 
 Whether the two rendered paths never meet nor nest, as strings: no path is both, nor one inside the other. Two spellings of one file (a symlink, `..`, a relative and an absolute path) are not seen.
+
+### wend.relate\_runs
+
+```python
+relate_runs(
+    a: Any, b: Any, *constraints: Constraint, thorough: bool = False
+) -> Relation
+```
+
+How `a`'s path in one run relates to `b`'s in another, over every pair of runs that meets all the `constraints`.
+
+`Same` ties names, and `Differ` rules out runs alike in all of its names. A name no constraint mentions is free: each run binds it for itself. (In `relate` a name both sides use is tied, as within one run.)
+
+`a` and `b` are expressions, unions or path strings. Values are assumed to be of builtin types. `"never"` is then a proof that no two such runs meet, and every `"sometimes"` comes with an example of two that do. What is neither is `"unknown"`, so only `"never"` says that runs are apart. `thorough=True` is `relate`'s. The rules are in docs/SEMANTICS.md §15.7.
+
+> > > from wend import Differ, P, Param, Same, T, relate\_runs root, day, part = Param("root"), Param("day"), Param("part") out = P(root) / T(t"{day}.csv") relate\_runs(out, out, Same("root"), Differ("day")).same 'never' out = P(root) / T(t"{day}-{part}.csv") relate\_runs(out, out, Same("root"), Differ("day", "part")).same 'sometimes'
+
+### wend.Same
+
+```python
+Same(*names: str)
+```
+
+Bases: `_Names`
+
+Each of these names has one value in both runs (`relate_runs`).
+
+### wend.Differ
+
+```python
+Differ(*names: str)
+```
+
+Bases: `_Names`
+
+At least one of these names has two values in the two runs, unequal and of unequal text: `1` and `"1"` name one run (`relate_runs`). Several `Differ` constraints must each hold.
 
 ## Parameters
 
@@ -4433,30 +4585,32 @@ What joining below a declared File gives, for a type checker: not a path (the ru
 ```python
 Checked(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[C, K]`
 
-Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked.
+Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked. `K` is `IsFile` only where `File` was required; that the expression ensures it says nothing at entry.
 
 ### wend.Confirmed
 
 ```python
 Confirmed(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[Q, K]`
 
-Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`.
+Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`. `K` is `IsFile` only where `File` was ensured.
 
 ## Also exported from `wend`
 
@@ -4857,6 +5011,14 @@ Bases: `Exception`
 
 Base class for all wend errors.
 
+## WendWarning
+
+Bases: `FutureWarning`
+
+Something wend accepts today and a later release will refuse.
+
+Turn it into an error to find such code: `warnings.filterwarnings("error", category=wend.WendWarning)`.
+
 ## MissingBindingError
 
 ```python
@@ -4908,7 +5070,11 @@ The expression contains a construct that `match` cannot invert.
 ## AmbiguousMatchError
 
 ```python
-AmbiguousMatchError(path: str, candidates: Sequence[Mapping[str, Any]])
+AmbiguousMatchError(
+    path: str,
+    candidates: Sequence[Mapping[str, Any]],
+    advice: str = "Bind a parameter, or constrain one with choices= or type=, to pick one reading",
+)
 ```
 
 Bases: `WendError`, `ValueError`
@@ -7094,7 +7260,16 @@ prek install
 just pc-fix        # run every hook on every file
 ```
 
-CI runs the tests on every CPython version from 3.14 that uv provides, including pre-releases.
+CI runs the tests on every CPython version from 3.14 that uv provides, including pre-releases. Its `types` job holds the static types against what programs do, in Pyright and ty at the versions pinned in `experiments/typed_core/checkers.py`:
+
+```sh
+uv run python experiments/typed_core/check.py            # accepted uses, marked misuses
+uv run python experiments/typed_core/soundness.py 400 1  # generated expressions
+uv run python experiments/typed_core/pipelines.py 60 0   # generated pipelines, on disk
+uv run python experiments/typed_core/mutants.py          # each broken rule is caught
+```
+
+Set `WEND_CHECKERS=latest`, or run the Test workflow by hand with `checkers` set to `latest`, to see what newer checkers say before moving the pins.
 
 ## The contract and its tests
 

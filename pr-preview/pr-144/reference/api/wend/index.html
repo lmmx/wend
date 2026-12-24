@@ -2136,6 +2136,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#wend.relate_runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;relate_runs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.Same" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;Same
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.Differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;Differ
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4788,6 +4821,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#wend.relate_runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;relate_runs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.Same" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;Same
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.Differ" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;Differ
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6299,13 +6365,22 @@ declared a File, and <code>Q</code> what it ensures (<code>wend._kinds</code>).<
 
 
 <a href="#wend.PathExpr.joinpath" class="headerlink" title="Permanent link">&para;</a></h4>
+          <div class="doc-overloads">
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">others</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.PathExpr
 
 
   
       dataclass
-   (wend._experimental.typed.PathExpr)" href="./#wend.PathExpr">PathExpr</a></span>
-</code></pre></div>
+   (wend._expr.PathExpr)" href="./#wend.PathExpr">PathExpr</a></span>
+</code></pre></div><div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">joinpath</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="n">others</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.JoinBelowFile (wend._kinds.JoinBelowFile)" href="./#wend.JoinBelowFile">JoinBelowFile</a></span>
+</code></pre></div><div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">others</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.PathExpr
+
+
+  
+      dataclass
+   (wend._expr.PathExpr)" href="./#wend.PathExpr">PathExpr</a></span>
+</code></pre></div>          </div>
+
 
     <div class="doc doc-contents ">
 
@@ -7110,8 +7185,13 @@ as <code>check</code> does; <code>confirmed</code> returns the evidence.</p>
 
 
 <a href="#wend.PathExpr.checked" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">checked</span><span class="p">(</span><span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Checked (wend._kinds.Checked)" href="./#wend.Checked">Checked</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.C">C</span></span><span class="p">,</span> <span class="n"><span title="wend._kinds.K">K</span></span><span class="p">]</span>
-</code></pre></div>
+          <div class="doc-overloads">
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">checked</span><span class="p">(</span><span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Checked (wend._kinds.Checked)" href="./#wend.Checked">Checked</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.C">C</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.IsFile (wend._kinds.IsFile)" href="./#wend.IsFile">IsFile</a></span><span class="p">]</span>
+</code></pre></div><div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">checked</span><span class="p">(</span>
+    <span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Checked (wend._kinds.Checked)" href="./#wend.Checked">Checked</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.C">C</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Unspecified (wend._kinds.Unspecified)" href="./#wend.Unspecified">Unspecified</a></span><span class="p">]</span>
+</code></pre></div>          </div>
+
 
     <div class="doc doc-contents ">
 
@@ -7141,8 +7221,15 @@ later change does not update it.</p>
 
 
 <a href="#wend.PathExpr.confirmed" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">confirmed</span><span class="p">(</span><span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Confirmed (wend._kinds.Confirmed)" href="./#wend.Confirmed">Confirmed</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.Q">Q</span></span><span class="p">,</span> <span class="n"><span title="wend._kinds.K">K</span></span><span class="p">]</span>
-</code></pre></div>
+          <div class="doc-overloads">
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">confirmed</span><span class="p">(</span>
+    <span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Confirmed (wend._kinds.Confirmed)" href="./#wend.Confirmed">Confirmed</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.Q">Q</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.IsFile (wend._kinds.IsFile)" href="./#wend.IsFile">IsFile</a></span><span class="p">]</span>
+</code></pre></div><div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">confirmed</span><span class="p">(</span>
+    <span class="n">mapping</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Confirmed (wend._kinds.Confirmed)" href="./#wend.Confirmed">Confirmed</a></span><span class="p">[</span><span class="n"><span title="wend._kinds.Q">Q</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Unspecified (wend._kinds.Unspecified)" href="./#wend.Unspecified">Unspecified</a></span><span class="p">]</span>
+</code></pre></div>          </div>
+
 
     <div class="doc doc-contents ">
 
@@ -8666,6 +8753,144 @@ path is both, nor one inside the other. Two spellings of one file
     </div>
 
 </div>
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="wend.relate_runs" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">wend.relate_runs</span>
+
+
+<a href="#wend.relate_runs" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">relate_runs</span><span class="p">(</span>
+    <span class="n">a</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">,</span> <span class="o">*</span><span class="n">constraints</span><span class="p">:</span> <span class="n"><span title="wend._runs.Constraint">Constraint</span></span><span class="p">,</span> <span class="n">thorough</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            wend.Relation
+
+
+  
+      dataclass
+   (wend._relate.Relation)" href="./#wend.Relation">Relation</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>How <code>a</code>'s path in one run relates to <code>b</code>'s in another, over every
+pair of runs that meets all the <code>constraints</code>.</p>
+<p><code>Same</code> ties names, and <code>Differ</code> rules out runs alike in all of its names.
+A name no constraint mentions is free: each run binds it for itself. (In
+<code>relate</code> a name both sides use is tied, as within one run.)</p>
+<p><code>a</code> and <code>b</code> are expressions, unions or path strings. Values are assumed
+to be of builtin types. <code>"never"</code> is then a proof that no two such runs
+meet, and every <code>"sometimes"</code> comes with an example of two that do. What
+is neither is <code>"unknown"</code>, so only <code>"never"</code> says that runs are apart.
+<code>thorough=True</code> is <code>relate</code>'s. The rules are in docs/SEMANTICS.md §15.7.</p>
+<blockquote>
+<blockquote>
+<blockquote>
+<p>from wend import Differ, P, Param, Same, T, relate_runs
+root, day, part = Param("root"), Param("day"), Param("part")
+out = P(root) / T(t"{day}.csv")
+relate_runs(out, out, Same("root"), Differ("day")).same
+'never'
+out = P(root) / T(t"{day}-{part}.csv")
+relate_runs(out, out, Same("root"), Differ("day", "part")).same
+'sometimes'</p>
+</blockquote>
+</blockquote>
+</blockquote>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="wend.Same" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">wend.Same</span>
+
+
+<a href="#wend.Same" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Same</span><span class="p">(</span><span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="wend._runs._Names">_Names</span></code></p>
+
+
+
+        <p>Each of these names has one value in both runs (<code>relate_runs</code>).</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h3 id="wend.Differ" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">wend.Differ</span>
+
+
+<a href="#wend.Differ" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Differ</span><span class="p">(</span><span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents first">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="wend._runs._Names">_Names</span></code></p>
+
+
+
+        <p>At least one of these names has two values in the two runs, unequal and
+of unequal text: <code>1</code> and <code>"1"</code> name one run (<code>relate_runs</code>). Several
+<code>Differ</code> constraints must each hold.</p>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
 
 
 
@@ -11227,9 +11452,10 @@ path (the runtime raises <code>PathOperationError</code>).</p>
 <a href="#wend.Checked" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Checked</span><span class="p">(</span>
     <span class="n">path</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span>
-    <span class="n">atoms</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">(),</span>
-    <span class="n">epoch</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">bases</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">atoms</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">epoch</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">bases</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
 
@@ -11240,7 +11466,9 @@ path (the runtime raises <code>PathOperationError</code>).</p>
 
 
         <p>Evidence that a path's preconditions held when it was checked (a
-step's entry): <code>C</code> is what was required, and so what was checked.</p>
+step's entry): <code>C</code> is what was required, and so what was checked.
+<code>K</code> is <code>IsFile</code> only where <code>File</code> was required; that the expression
+ensures it says nothing at entry.</p>
 
 
 
@@ -11253,6 +11481,8 @@ step's entry): <code>C</code> is what was required, and so what was checked.</p>
 
 
 <div class="doc doc-children">
+
+
 
 
 
@@ -11275,9 +11505,10 @@ step's entry): <code>C</code> is what was required, and so what was checked.</p>
 <a href="#wend.Confirmed" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">Confirmed</span><span class="p">(</span>
     <span class="n">path</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span>
-    <span class="n">atoms</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">(),</span>
-    <span class="n">epoch</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">bases</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">atoms</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">epoch</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">bases</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="pathlib.Path" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
+    <span class="n">fs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="typing.Any" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span> <span class="o">=</span> <span class="o">...</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
 
@@ -11288,7 +11519,8 @@ step's entry): <code>C</code> is what was required, and so what was checked.</p>
 
 
         <p>Evidence that a path's postconditions held when it was confirmed (a
-step's exit): <code>Q</code> is what was ensured. Not a <code>Checked</code>.</p>
+step's exit): <code>Q</code> is what was ensured. Not a <code>Checked</code>. <code>K</code> is
+<code>IsFile</code> only where <code>File</code> was ensured.</p>
 
 
 
@@ -11301,6 +11533,8 @@ step's exit): <code>Q</code> is what was ensured. Not a <code>Checked</code>.</p
 
 
 <div class="doc doc-children">
+
+
 
 
 

@@ -11,6 +11,7 @@ import attrs
 import pytest
 
 from wend import (
+    InvalidBindingError,
     Lens,
     MissingBindingError,
     P,
@@ -192,6 +193,13 @@ def test_objects_bind_a_ledger_run(tmp_path):
         assert rec.bindings == want
 
 
+def test_objects_bind_a_step():
+    step = Step(out=shard)
+    run = Run("/mnt", "train")
+    assert repr(step.bind(run)) == repr(step.bind(root="/mnt", split="train", idx=7))
+    assert repr(step.bind(run, idx=8)) == f"Step(out={shard.render(run, idx=8)!r})"
+
+
 def test_a_pydantic_computed_field_can_render_from_its_own_model():
     """Part 1's PathVar example: the model supplies the bindings."""
     pydantic = pytest.importorskip("pydantic")
@@ -215,3 +223,18 @@ def test_a_pydantic_computed_field_can_render_from_its_own_model():
         "Extra", __config__=pydantic.ConfigDict(extra="allow"), root=(str, ...)
     )(root="/r", split="s")
     assert bindings(extra) == {"root": "/r", "split": "s"}
+
+
+def test_bind_checks_a_parameter_inside_a_format_spec_as_render_does():
+    n, wid = Param("n", type=int), Param("wid", type=int)
+    e = P(T(t"c{n:0{wid}d}"))
+    with pytest.raises(InvalidBindingError):
+        e.render(n=0, wid="3")
+    with pytest.raises(InvalidBindingError):
+        e.bind(wid="3")
+    assert e.bind(wid=3).render(n=0) == e.render(n=0, wid=3) == "c000"
+    # another parameter is checked once it is bound itself
+    w = Param("w", type=int)
+    with pytest.raises(InvalidBindingError):
+        e.bind(wid=w).bind(w="3")
+    assert e.bind(wid=w).render(n=0, w=3) == "c000"

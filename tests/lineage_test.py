@@ -142,12 +142,22 @@ def test_a_step_run_through_a_ledger_records_its_outputs(tmp_path):
     assert [i for i, _ in rec.inputs] == [str(tmp_path / "raw" / "mon.csv")]
     assert rec.bindings == {"root": str(tmp_path), "day": "mon"}
     assert rec.operation.startswith("Step(")
+    # bound beforehand, it is an operation of its own, and only the bindings
+    # given to the run are recorded
+    (tmp_path / "raw" / "wed.csv").write_text("e,f\n")
+    with ledger.run(convert.bind(root=tmp_path), day="wed") as p:
+        p["dst"].touch()
+    wed = ledger.provenance(tmp_path / "clean" / "wed.csv")
+    assert wed is not None
+    assert wed.bindings == {"day": "wed"}
+    assert wed.operation == repr(convert.bind(root=tmp_path)) != rec.operation
+    assert wed.tags == rec.tags
     # a failing body records nothing
     (tmp_path / "raw" / "tue.csv").write_text("c,d\n")
     with pytest.raises(RuntimeError):
         with ledger.run(convert, root=tmp_path, day="tue"):
             raise RuntimeError
-    assert len(ledger.records()) == 1
+    assert len(ledger.records()) == 2
 
 
 def test_invalidating_dependents_with_a_lens_and_glob(tmp_path):

@@ -534,6 +534,10 @@ A union's `first` raises an indeterminate error rather than skip an
 alternative it could not check, and a query's condition filter raises it
 rather than drop the path.
 
+`step.bind(env)` is the `Step` of the same names in the same order, each path
+bound by `bind(env)` (§3.1), so each keeps its declarations and tags. It checks
+nothing. A name no path uses is ignored, as `bind` ignores it.
+
 Checks describe the filesystem at the moment they run. They are not atomic
 with any later use of the path, and `access` reports the real user's
 permissions. Like `glob`'s symlink policy, they catch mistakes and state

@@ -1,0 +1,101 @@
+name: Native
+
+# The optional native matcher (native/), a package of its own. This builds its wheels and
+# tests them, and publishes nothing. wend's own tests and release need no Rust: they are
+# in test.yml and CI.yml, which do not use this.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    # It lowers wend's private normal form, so a change to wend can break it.
+    paths:
+      - ".github/workflows/native.yml"
+      - "native/**"
+      - "src/wend/**"
+      - "tests/contract_test.py"
+      - "tests/match_exhaustive_test.py"
+      - "bench/bench.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      # `cargo test` links and loads a Python, where a wheel does neither
+      - name: Set up Python
+        run: |
+          uv python install 3.14
+          python=$(uv python find 3.14)
+          echo "PYO3_PYTHON=$python" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$("$python" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')" >> "$GITHUB_ENV"
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            build: --zig --compatibility manylinux_2_28
+          - os: ubuntu-24.04-arm
+            build: --zig --compatibility manylinux_2_28
+          - os: macos-latest
+            build: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Build the wheel
+        run: >
+          uvx --from 'maturin[zig]>=1.9,<2' maturin build --release --locked ${{ matrix.build }}
+          --interpreter "$(uv python find 3.14)" --manifest-path native/Cargo.toml --out dist
+
+      # Beside wend's own wheel, as a user would have them, not the source trees
+      - name: Install the wheels
+        run: |
+          uv build --wheel --out-dir dist
+          uv venv --python 3.14 venv
+          uv pip install --python venv dist/*.whl pytest hypothesis polars pyarrow
+
+      - name: Test the wheel against the reference
+        run: venv/bin/python -m pytest -c native/pyproject.toml native/tests
+
+      # Its timings are not judged: it asserts that every way gives the same columns
+      - name: Run the benchmark
+        run: venv/bin/python bench/bench.py --quick match_columns walk_columns >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wend-native-${{ matrix.os }}
+          path: dist/wend_native-*.whl

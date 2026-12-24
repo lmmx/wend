@@ -451,6 +451,7 @@ from wend import (  # noqa: E402
     Segment,
     SubPath,
     T,
+    Under,
     WendError,
 )
 
@@ -793,6 +794,44 @@ def test_bindings_cannot_escape_a_literal_base(term, env):
             out,
         )
         assert ".." not in out.parts, (expr, env, out)
+
+
+OUTER = {
+    "parent": lambda e: e.parent,
+    "with_suffix": lambda e: e.with_suffix(".x"),
+    "with_name": lambda e: e.with_name("x"),
+    "with_name bound": lambda e: e.with_name(W),
+    "with_stem": lambda e: e.with_stem("x"),
+    "with_stem dots": lambda e: e.with_stem(".."),
+    "with_stem bound": lambda e: e.with_stem(W),
+    "sibling": lambda e: e.sibling("x"),
+}
+
+
+@SETTINGS
+@given(safe_terms, st.sampled_from(sorted(OUTER)), envs)
+def test_an_operation_leaves_a_literal_base_only_from_the_base(term, op, env):
+    """§8: an operation on the whole path leads outside a literal base only
+    where the path is the base itself, as an empty SubPath leaves it, and
+    `Under` refuses that."""
+    base = PurePosixPath("/srv/base")
+    try:
+        whole = P(str(base)) / build(term)
+        expr = OUTER[op](whole)
+    except PathOperationError, TypeError, ValueError:
+        return
+    got = wend_outcome(lambda: expr.render(env))
+    if got[0] != "ok":
+        return
+    out = PurePosixPath(got[1])
+    assert ".." not in out.parts, (expr, env, out)
+    guarded = wend_outcome(lambda: expr.requires(Under(base)).render(env))
+    if out.is_relative_to(base):
+        assert guarded == got
+    else:
+        event("outside")
+        assert PurePosixPath(whole.render(env)) == base, (expr, env, out)
+        assert guarded[0] != "ok"
 
 
 def _explicit(env: dict) -> dict:

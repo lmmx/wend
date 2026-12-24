@@ -4,7 +4,16 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from wend import InvalidBindingError, P, Param, PathOperationError, SubPath, T
+from wend import (
+    ContainmentError,
+    InvalidBindingError,
+    P,
+    Param,
+    PathOperationError,
+    SubPath,
+    T,
+    Under,
+)
 
 
 BASE = P("/srv/static")
@@ -136,3 +145,18 @@ def test_a_name_the_program_writes_may_be_dotdot():
         with pytest.raises(PathOperationError):
             make()
     assert (P("a") / Param("p")).with_stem("..").render(p="x.csv") == "a/...csv"
+
+
+def test_an_empty_subpath_leaves_the_base_to_the_operation():
+    # As in pathlib. Under refuses it (SEMANTICS.md §8).
+    e = P("/srv/static") / SubPath("d")
+    for made, want in (
+        (e.parent, "/srv"),
+        (e.with_name(Param("s")), "/srv/secrets"),
+        (e.with_stem(Param("s")), "/srv/secrets"),
+        (e.with_suffix(".x"), "/srv/static.x"),
+    ):
+        env = {k: v for k, v in {"d": "", "s": "secrets"}.items() if k in made.params}
+        assert made.render(env) == want
+        with pytest.raises(ContainmentError):
+            made.requires(Under("/srv/static")).render(env)

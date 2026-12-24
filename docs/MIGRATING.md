@@ -11,7 +11,7 @@ the behaviour it changed, and why. Newest first.
 | The type of `e.checked()` where `File` is only ensured, and of `e.confirmed()` where it is only required | `Checked[..., IsFile]`, `Confirmed[..., IsFile]` | `Checked[..., Unspecified]`, `Confirmed[..., Unspecified]` | that phase found no file |
 | `Checked(path)` and `Confirmed(path)` where a parameterised type is expected | accepted by type checkers | rejected | no check was made |
 | `bind` of a parameter inside a format spec, as `wid` in `t"{n:0{wid}d}"`, to a value its declaration refuses | accepted, and formatted into the path | `InvalidBindingError`, as `render` raises | `bind` and `render` accept the same values (#138) |
-| `with_stem` that names a path `..`: the stem `..` of a name without a suffix, or `.` of a name ending in a dot, as `(P("a") / p).with_stem(s)` with `p="a."`, `s="."` | `a/..`, as in pathlib | `PathOperationError` | no binding of a segment or a sub-path leads outside a literal base (docs/SEMANTICS.md §5, §8). A literal `P("a/b").with_stem("..")` is refused too, so that `bind` and `render` agree; write `with_name("..")` |
+| `with_stem` that names a path `..`: the stem `..` of a name without a suffix, or `.` of a name ending in a dot, as `(P("a") / p).with_stem(s)` with `p="a."`, `s="."` | `a/..`, as in pathlib | `PathOperationError` | no binding of a segment or a sub-path may add a `..` (docs/SEMANTICS.md §5, §8). A literal `P("a/b").with_stem("..")` is refused too, so that `bind` and `render` agree; write `with_name("..")` |
 | `with_name(n)` with `n` bound to `..`, where the base's last segment is known only once bound, as `(P("a") / SubPath("d")).with_name(n)` | `a/..` | `InvalidBindingError`, as it was for other bases | the same |
 
 ## From 0.2 to 0.3

@@ -142,9 +142,24 @@ to a segment parameter always names one entry of the directory before it. A sub-
 parameter has the same property: its value is relative and contains no `..`.
 
 So untrusted input, such as a file name from a request, can be bound to a `Param` after
-the head, a `Segment` or a `SubPath`: no value bound to it takes the rendered path
-outside a literal base before it. [SEMANTICS.md §8](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested)
+the head, a `Segment` or a `SubPath`: no value joined below a literal base takes the
+rendered path outside it. [SEMANTICS.md §8](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested)
 records that this is tested with random expressions and operations.
+
+A sub-path may be empty, and then the path is the base itself. An operation on the whole
+path, such as `parent`, `with_name` or `with_suffix`, then changes the base's own name, as
+in pathlib:
+
+```pycon
+>>> page = P("/srv/static") / SubPath("page")
+>>> page.with_suffix(".html").render(page="docs/intro")
+'/srv/static/docs/intro.html'
+>>> page.with_suffix(".html").render(page="")
+'/srv/static.html'
+```
+
+Where that matters, declare `Under` on the result, as below, or use a segment, which is
+never empty.
 
 A `Param` at the head and an `AnyPath` accept any path, and an `Absolute` accepts any
 absolute path. A value bound to one of them can lead anywhere. To keep such a path below a base,

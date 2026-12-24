@@ -1,0 +1,23 @@
+[build-system]
+build-backend = "maturin"
+requires = ["maturin>=1.9,<2"]
+
+[project]
+name = "wend-native"
+version = "0.0.0"
+description = "A native batch matcher for wend path expressions (experimental)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+# It lowers wend's private normal form, so it follows wend's minor version.
+dependencies = ["wend>=0.5,<0.6"]
+# Not on PyPI: nothing publishes it, and this classifier makes PyPI refuse an upload.
+classifiers = ["Private :: Do Not Upload"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.maturin]
+features = ["extension-module"]
+module-name = "wend_native._native"
+python-source = "python"

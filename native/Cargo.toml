@@ -1,0 +1,27 @@
+[package]
+name = "wend-native"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+description = "A native batch matcher for wend path expressions"
+repository = "https://github.com/lmmx/wend"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Off for `cargo test`, which links a Python; on for wheels, which must not.
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+arrow-array = { version = "60", default-features = false, features = ["ffi"] }
+arrow-buffer = "60"
+arrow-schema = { version = "60", features = ["ffi"] }
+memchr = "2"
+pyo3 = { version = "0.30", features = ["abi3-py314"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

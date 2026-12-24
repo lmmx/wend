@@ -69,6 +69,7 @@ POSIX_HOST = {
     # single tests that compare with the host's Path, or use its disk
     "algebra_test.py::test_not_pathlike_by_design",
     "bindings_test.py::test_an_object_binds_by_field_name_everywhere",
+    "conditions_test.py::test_binding_a_step_binds_each_path_and_keeps_what_it_declares",
     "conditions_test.py::test_match_and_glob_only_find_contained_paths",
     "conditions_test.py::test_under_resolves_symlinks_when_checked",
     "defaults_test.py::test_a_lens_target_fills_its_defaults",
@@ -78,7 +79,9 @@ POSIX_HOST = {
     "pydantic_test.py::test_a_path_must_match_and_its_type_decides_the_value",
     "pydantic_test.py::test_conditions_combine_with_a_pattern",
     "pydantic_test.py::test_preconditions_are_checked",
+    "runs_test.py::test_preconditions_of_an_open_output_are_checked_for_each_file",
     "security_test.py::test_literal_strings_are_trusted_paths",
+    "steps_test.py::test_a_base_of_the_other_phase_is_not_evidence",
     "union_test.py::test_difference_drops_what_another_pattern_matches",
     "union_test.py::test_first_is_the_first_alternative_that_exists",
     "union_test.py::test_query_match_applies_every_filter",

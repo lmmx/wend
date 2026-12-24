@@ -150,10 +150,13 @@ POSIX expressions accept, so they are left for issues of their own.
   `((root.with_stem("")) / sub).parent` with `sub="."` raises when rendered at once, and gives
   `/mnt` when `sub` is bound first.
 - `relate_test.py::test_a_depth_counts_the_segments_rendered` can fail:
-  `P("a").relative_to(p).parent` with `p="a"`.
+  `P("a").relative_to(p).parent` with `p="a"`. #149 has since corrected it on master.
+- `lang_oracle_test.py::test_relate_agrees_with_the_shared_oracle` can fail:
+  `(P("a") / f).with_stem(".")` renders no path, since pathlib refuses the name. `relate`
+  says it is always the same as itself, and the oracle says never.
 
-The last two were open at the time of writing. Some random seeds only find them: one run of
-the unmodified suite showed both.
+The second and the last are still open. Only some random seeds find them. The last gives the
+same two answers on master without this change.
 
 ## 6. Missing
 

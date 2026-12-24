@@ -172,6 +172,17 @@ wend.errors.PathExistsError: 'data/clean/mon.csv' already exists (required: Abse
 `write`, `create`, `list` or `delete`. It reports the declarations, and does not observe
 what the step does.
 
+[`bind`][wend.conditions.Step.bind] fixes some of a step's parameters and gives another
+step, with the same conditions on each path. Parameters left out stay free:
+
+```pycon
+>>> monday = convert.bind(root="data", day="mon")
+>>> monday
+Step(src='data/raw/mon.csv', dst='data/clean/mon.csv')
+>>> monday.effects()
+[<src: read data/raw/mon.csv>, <dst: create data/clean/mon.csv>]
+```
+
 ## Across a pipeline
 
 Because a step declares its paths as expressions, what several steps do to each other can

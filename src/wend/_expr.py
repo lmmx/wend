@@ -2070,7 +2070,11 @@ def _bind_spec(
     for s in spec:
         if isinstance(s, Param) and s.name in env:
             v = env[s.name]
-            out.append(v if isinstance(v, Param) else spec_text(s, v))
+            if isinstance(v, Param):
+                out.append(v)
+            else:
+                s.check(v)  # as `_render_spec` does: they accept the same values
+                out.append(spec_text(s, v))
         else:
             out.append(s)
     merged: list[str | Param] = []

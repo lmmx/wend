@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 import pytest
 from connectivity_test import _reachable
 from contract_test import build, envs, terms
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
 from wend import AnyPath, P, Param, PathOperationError, SubPath, T
@@ -365,6 +365,59 @@ def test_a_step_declares_pre_and_postconditions_once(tree):
         with Step(dst=dst.ensures(Exists))(root=tree, name="c"):
             raise RuntimeError
     assert convert.param_names == {"root", "name"}
+
+
+def test_binding_a_step_binds_each_path_and_keeps_what_it_declares(tree):
+    src = (P(root) / "raw" / T(t"{name}.csv")).requires(File, Exists, Under(P(root)))
+    dst = (P(root) / "out" / T(t"{name}.txt")).requires(Absent, Creatable)
+    convert = Step(src=src.tag(source="upload"), dst=dst.ensures(File, Exists))
+    some = convert.bind(root=tree, unused=1)
+    assert list(some.paths) == ["src", "dst"]
+    assert some.param_names == {"name"}  # partial: the rest stay free
+    assert convert.param_names == {"root", "name"}  # and convert is as it was
+    for k, e in some.paths.items():
+        want = convert.paths[k].bind(root=tree)
+        assert (e, e.declares, e.tags) == (want, want.declares, want.tags)
+    assert some.paths["src"].declares.under == (P(tree),)  # a base is bound too
+    assert [e.verbs for e in some.effects()] == [e.verbs for e in convert.effects()]
+    # bound at once, in turn, or when run: one step
+    whole = convert.bind({"root": tree}, name="a")
+    assert repr(whole) == repr(some.bind({name: "a"}))
+    assert whole.check() == some.check(name="a") == convert.check(root=tree, name="a")
+    with whole() as p:
+        p["dst"].touch()
+    with pytest.raises(PathExistsError):
+        whole.check()
+    with pytest.raises(MissingPathError):
+        convert.bind(name="b").check(root=tree)
+    # a symbolic value rebases or renames, as it does for one path
+    assert Step(src=src).bind(root=P("/d") / Param("v")).param_names == {"v", "name"}
+    # a default is not applied
+    day = Param("day", default="mon")
+    late = Step(out=P(root) / T(t"{day}.csv")).bind(root="r")
+    assert late.param_names == {"day"}
+    assert str(late.check()["out"]) == "r/mon.csv"
+
+
+@settings(max_examples=150, deadline=None)
+@given(st.tuples(terms, terms), envs, st.data())
+def test_running_a_bound_step_is_running_it_with_every_binding(pair, env, data):
+    try:
+        step = Step(a=build(pair[0]), b=build(pair[1]))
+    except PathOperationError, ValueError, TypeError:
+        assume(False)
+    now = data.draw(st.sets(st.sampled_from(sorted(env)))) if env else set()
+
+    def outcome(run):
+        try:
+            return run()
+        except Exception:
+            return None  # which error, and when, is `bind`'s business (§3.1)
+
+    first = {k: v for k, v in env.items() if k in now}
+    rest = {k: v for k, v in env.items() if k not in now}
+    want = outcome(lambda: step.check(env))
+    assert outcome(lambda: step.bind(first).check(rest)) == want
 
 
 def test_effects_report_what_a_step_declares():

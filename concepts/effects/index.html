@@ -2264,6 +2264,14 @@ as a file. A second run fails before its body runs, because <code>dst</code> mus
 <p><a class="autorefs autorefs-internal" title="            effects" href="../../reference/api/conditions/#wend.conditions.Step.effects"><code>effects</code></a> lists what each path declares it is used for: <code>read</code>,
 <code>write</code>, <code>create</code>, <code>list</code> or <code>delete</code>. It reports the declarations, and does not observe
 what the step does.</p>
+<p><a class="autorefs autorefs-internal" title="            bind" href="../../reference/api/conditions/#wend.conditions.Step.bind"><code>bind</code></a> fixes some of a step's parameters and gives another
+step, with the same conditions on each path. Parameters left out stay free:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">monday</span> <span class="o">=</span> <span class="n">convert</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">day</span><span class="o">=</span><span class="s2">"mon"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">monday</span>
+<span class="go">Step(src='../data/raw/mon.csv', dst='data/clean/mon.csv')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">monday</span><span class="o">.</span><span class="n">effects</span><span class="p">()</span>
+<span class="go">[&lt;src: read data/raw/mon.csv&gt;, &lt;dst: create data/clean/mon.csv&gt;]</span>
+</code></pre></div>
 <h2 id="across-a-pipeline">Across a pipeline<a class="headerlink" href="#across-a-pipeline" title="Permanent link">&para;</a></h2>
 <p>Because a step declares its paths as expressions, what several steps do to each other can
 be worked out before any of them runs, and before any value is bound.

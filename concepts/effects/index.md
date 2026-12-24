@@ -136,6 +136,16 @@ wend.errors.PathExistsError: 'data/clean/mon.csv' already exists (required: Abse
 
 `effects` lists what each path declares it is used for: `read`, `write`, `create`, `list` or `delete`. It reports the declarations, and does not observe what the step does.
 
+`bind` fixes some of a step's parameters and gives another step, with the same conditions on each path. Parameters left out stay free:
+
+```pycon
+>>> monday = convert.bind(root="data", day="mon")
+>>> monday
+Step(src='../data/raw/mon.csv', dst='data/clean/mon.csv')
+>>> monday.effects()
+[<src: read data/raw/mon.csv>, <dst: create data/clean/mon.csv>]
+```
+
 ## Across a pipeline
 
 Because a step declares its paths as expressions, what several steps do to each other can be worked out before any of them runs, and before any value is bound. `relate` says how two families of paths relate: whether they name the same path, one inside the other, or neither, for every binding (`"always"`), for some (`"sometimes"`, with an example), for none (`"never"`), or `"unknown"`:

@@ -162,4 +162,6 @@ jobs:
           preview-branch: gh-pages
           umbrella-dir: pr-preview
           qr-code: "false"
-          wait-for-pages-deployment: true
+          # Pages cancels a deployment when another branch's preview is pushed after it,
+          # and the later one publishes both: waiting would report that as a failure.
+          wait-for-pages-deployment: false

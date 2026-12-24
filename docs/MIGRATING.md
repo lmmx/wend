@@ -18,7 +18,7 @@ the behaviour it changed, and why. Newest first.
 
 ### Finding and fixing `WendWarning`s
 
-No path changes in this release. To find what a later release will refuse, run the
+A `WendWarning` changes no path in this release. To find what a later release will refuse, run the
 program or its tests with the warnings as errors:
 
 ```py

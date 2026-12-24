@@ -140,3 +140,7 @@ found all three.
 
 **[Limit]** A type whose constructor refuses its own text, such as `datetime.date`, is still
 not read. `choices` read its values.
+
+**[Limit]** These readings come from the full search, not the one-parse plan. The
+typed-bindings work measured `match` on `{root}/{split}/{idx:05d}.parquet` at about 3 µs
+with `root` untyped and 30 µs with `type=Path`. A plan could convert a head's text once.

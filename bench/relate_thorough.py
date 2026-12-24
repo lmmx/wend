@@ -5,8 +5,15 @@ often the oracle's budget runs out. Every answer must refine the rules' (an
 example must render; both are counted, and expected to be zero.
 
     PYTHONPATH=src:tests python bench/relate_thorough.py [examples] [out.json]
+        [--mode "independent, builtin"] [--sample renamed]
+
+``--mode`` and ``--sample`` run one mode or one sample alone (each may be
+given again), so that the twelve may run at once. The pairs of a sample are the
+same in every mode, and however it is run: Hypothesis draws them from a seed it
+derives from the source of ``one``, so an edit there draws others.
 """
 
+import argparse
 import collections
 import itertools
 import json
@@ -47,12 +54,20 @@ def exhausted(a, b, shared):
     return False
 
 
-def run(n):
+SAMPLES = {f.__name__: f for f in (pairs, renamed, under_one_head)}
+MODES = {
+    "shared": (True, False),
+    "shared, builtin": (True, True),
+    "independent": (False, False),
+    "independent, builtin": (False, True),
+}
+
+
+def run(n, samples=tuple(SAMPLES), modes=tuple(MODES)):
     tally = collections.Counter()
     rows = []
     for strategy, (shared, builtin) in itertools.product(
-        (pairs, renamed, under_one_head),
-        itertools.product((True, False), (False, True)),
+        (SAMPLES[s] for s in samples), (MODES[m] for m in modes)
     ):
         mode = (
             f"{'shared' if shared else 'independent'}{', builtin' if builtin else ''}"
@@ -120,10 +135,15 @@ def run(n):
 
 
 if __name__ == "__main__":
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-    tally, rows = run(n)
+    args = argparse.ArgumentParser()
+    args.add_argument("examples", nargs="?", type=int, default=300)
+    args.add_argument("out", nargs="?")
+    args.add_argument("--mode", action="append", choices=MODES)
+    args.add_argument("--sample", action="append", choices=SAMPLES)
+    args = args.parse_args()
+    tally, rows = run(args.examples, args.sample or SAMPLES, args.mode or MODES)
     for k, v in sorted(tally.items()):
         print(k, round(v, 2) if isinstance(v, float) else v)
-    if len(sys.argv) > 2:
-        with open(sys.argv[2], "w") as f:
+    if args.out:
+        with open(args.out, "w") as f:
             json.dump(rows, f, indent=1)

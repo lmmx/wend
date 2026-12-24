@@ -1248,7 +1248,8 @@ parameter of either expression.
    a language every rendering of which relates. The binding's values render each
    piece's text: a `str` where one does, otherwise a value of a type of wend's making,
    which formats as the binding needs (and compares equal to a choice, where `choices`
-   are declared). With `builtin_values=True` only a binding of builtin values counts.
+   are declared). With `builtin_values=True` only a binding of builtin values counts,
+   and (8) is asked first.
 
    The work is bounded by a count of steps (states made, edges built and followed),
    not by time, so answers stay a function of the expressions and options. Past it,
@@ -1257,13 +1258,58 @@ parameter of either expression.
    gave it. On #119's samples, under shared bindings, it settles 997 of the 1,210
    relations the rules leave `"unknown"` (bench/relate_thorough.py), at about a
    twentieth of a second a pair.
+8. **With `thorough=True` and `builtin_values=True`, builtin values are searched for**
+   (`wend._values`), on the same automata. What this leaves is asked of (7).
+   - *Texts.* Each use of a parameter is read as the texts a builtin value of its
+     declared type can render in that use, or more, never fewer: a head, a `SubPath`,
+     a segment, or a field with its conversion and spec. `{n:03d}` of an `int` is three
+     digits, or a sign and digits, or a longer number without leading zeros. Where no
+     path shows a relation, no binding of builtin values does: `"never"`.
+   - *One value.* The texts a path gives a name's uses are read back as values, and
+     one counts only if wend's own checks and formatting render each use's text from
+     it. So `7` renders both `007` (`{n:03d}`) and `7` (`{n}`), and `True` both `001`
+     and `True`. Plain uses render one text (1). A value that is a path and also renders
+     whole in a segment or in text holds no separator, so as a path it is relative, of
+     one segment at most.
+   - *Ambiguity.* Several values may render one text: `7`, `"7"` and, padded, `007`. An
+     untyped parameter binds a `str` where one does, then an `int`, a `float`, a
+     `bool`, a `complex` or `None`; a typed one, a value of its type. Any one of them
+     shows the relation; a proof must rule out them all.
+   - *Repeated uses.* Where the texts of a path suit no one value, the name is held to
+     one value at a time and the question asked again. The values are read from the
+     texts that every use emits on some path showing the relation. Where those are
+     finitely many, and their values are all known, ruling out each proves `"never"`;
+     otherwise a search that finds none leaves the answer.
+   - *Choices* are finite: each, and the builtin numbers equal to it (`1`, `1.0`,
+     `True`, `1+0j`), of the declared type.
+   - *Defaults.* Under independent bindings a name with a default may be left unbound,
+     and an `Example` then leaves it out. Under shared bindings a name both sides
+     default is decided bound and unbound, as in (7). A default or a choice of
+     another type (a date, an enum member) is no builtin value, but renders all the
+     same: such a parameter's uses are read as any text, so nothing is proved of them
+     beyond (7).
+
+   *Supported* specs, read as (nearly) the texts they write: none; for a `str`, fill,
+   alignment, width and precision; for an `int` or `bool`, these but precision, with
+   a sign, the `0` flag and the types `d`, `b`, `o`, `x` and `X`; for a `float`, a
+   sign, the `0` flag, width and alignment, alone or with the type `f` or `F` and a
+   precision. Under any other spec (`e`, `g`, `%`, `n`, `c`, `#`, grouping, a width or
+   precision over 64) a use is read as any text, or any at least as wide, so little is
+   proved, and a value is found only where the text happens to read back. A dynamic spec, a
+   width or precision over 1,000, and names declared differently on each side of a
+   shared binding are not read at all.
+
+   The search is bounded by the steps of (7) and by counts of the texts read and the
+   values held. Past any of them, and wherever something is not read, there is no answer
+   here, and (7)'s or the rules' stands: running out is never `"never"`.
 
 `builtin_values=True` assumes bound values are of builtin types, as the overlap
 analysis does, which proves more answers `"never"`. It also compares a plain field
 equal in either role (1), so a shard directory `{split}` and its manifest
 `{split}.json` never meet. `Relation.assumptions` names it when an answer may rely on
-it: whenever the overlap analysis used it, and whenever a name is a plain field in both
-roles.
+it: whenever the overlap analysis used it, whenever a name is a plain field in both
+roles, and whenever a proof of (8) read a use as fewer texts than a value of any type
+may render, or two uses as one text.
 
 ### 15.4 Effects across steps
 

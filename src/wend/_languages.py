@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import itertools
 from collections import deque
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -649,6 +649,9 @@ class Side:
     # how each use renders: "field" (alone in a segment), "text", "finite",
     # "head" or "splice"
     kinds: dict[Any, str] = field(default_factory=dict)
+    # what reads each use of a parameter in place of `_field`, `_head_param`
+    # and `_splice` (`wend._values.Reader`, for builtin values)
+    reader: Any = None
 
     def key(self, param: str, shape: Any, kind: str) -> tuple[str, str, Any, int]:
         i = self.uses.get((param, shape), 0)
@@ -669,6 +672,9 @@ def _held(lang: NFA, side: Side, param: str, shape: Any, words: NFA) -> NFA:
 
 def _field(f: Field, side: Side) -> NFA:
     src = f.source
+    if side.reader is not None and isinstance(src, Param) and f.static_spec is not None:
+        kind = "field" if f.role == "segment" else "text"
+        return side.reader.read(side, src, kind, f)
     if f.role == "segment":
         if not isinstance(src, Param):
             raise Unsupported("segment field of a non-parameter")
@@ -746,6 +752,8 @@ def _seg(part: Seg, side: Side) -> NFA:
 
 
 def _head_param(p: Param, side: Side) -> NFA:
+    if side.reader is not None:
+        return side.reader.read(side, p, "head")
     if p.type is not None:
         raise Unsupported("typed path parameter")
     anchors = ["/", "//"] if p.kind is Kind.ABSOLUTE else ["", "/", "//"]
@@ -760,6 +768,8 @@ def _head_param(p: Param, side: Side) -> NFA:
 
 
 def _splice(p: Param, side: Side) -> NFA:
+    if side.reader is not None:
+        return side.reader.read(side, p, "splice")
     if p.type is not None:
         raise Unsupported("typed SubPath")
     lang = tag(star(SPLICE_SEG), side.key(p.name, FSPATH, "splice"))
@@ -958,7 +968,10 @@ def _value(p: Param, texts: dict[Any, str]) -> Any:
     try:  # a str subclass's own text is its path text
         v = p.type.__new__(cls, texts.get(FSPATH, ""))
     except Exception:  # noqa: BLE001 (a type that is not built from text)
-        v = p.type.__new__(cls)
+        try:
+            v = p.type.__new__(cls)
+        except Exception:  # noqa: BLE001 (nor from nothing, as a date is not)
+            raise Unsupported(f"no value of {p.type!r} to be made") from None
     _Shows.__init__(v, texts)
     return v
 
@@ -996,21 +1009,31 @@ def _path_text(t: str) -> str:
     return t.rstrip("/") or ("." if not t else t)
 
 
+def _texts_of(edges: list[tuple[Label | None, tuple[Effect, ...]]]) -> dict[Any, str]:
+    """The text each use emits on a word, by its key."""
+    texts: dict[Any, list[str]] = {}
+    for lab, fx in edges:
+        for key, how in fx:
+            if isinstance(how, tuple) and how and how[0] == "value":
+                continue
+            shown = lab if how is None else how
+            assert isinstance(shown, Chars | Tok)  # an effect's edge reads one
+            texts.setdefault(key, []).append(pick(shown))
+    return {key: "".join(ts) for key, ts in texts.items()}
+
+
 def _bindings(
     edges: list[tuple[Label | None, tuple[Effect, ...]]],
     sides: dict[str, tuple[PathExpr, Side]],
     tied: frozenset[str] = frozenset(),
 ) -> _Reading:
-    texts: dict[Any, list[str]] = {}
-    chosen: dict[Any, Any] = {}
-    for lab, fx in edges:
-        for key, how in fx:
-            if isinstance(how, tuple) and how and how[0] == "value":
-                chosen[key] = how[1]
-                continue
-            shown = lab if how is None else how
-            assert isinstance(shown, Chars | Tok)  # an effect's edge reads one
-            texts.setdefault(key, []).append(pick(shown))
+    texts = _texts_of(edges)
+    chosen = {
+        key: how[1]
+        for _, fx in edges
+        for key, how in fx
+        if isinstance(how, tuple) and how and how[0] == "value"
+    }
     # A name's uses are grouped by side, or across both sides where the
     # name is tied (one value on both, under shared bindings): group "*".
     seen: dict[str, dict[tuple[str, Any], set[Any]]] = {}
@@ -1023,7 +1046,7 @@ def _bindings(
                 if shape == FINITE:
                     got.add(chosen.get(key))
                     continue
-                t = "".join(texts.get(key, []))
+                t = texts.get(key, "")
                 # A path's text ends in "/" (or is empty), a segment's
                 # never: both are its value's os.fspath.
                 got.add(_path_text(t) if shape == FSPATH else t)
@@ -1191,14 +1214,7 @@ def _relate(
             examples[how] = envs
     # always: every pair relates. Decided on the languages, which are exact
     # without repeats; with them, only where some pair was shown to relate.
-    sa_w, sb_w = _singleton(la), _singleton(lb)
-    always = {
-        "same": sa_w is not None and sb_w is not None and sa_w == sb_w,
-        "inside": sb_w is not None
-        and not nonempty(product(la, _not_word(sb_w, below=True))),
-        "contains": sa_w is not None
-        and not nonempty(product(lb, _not_word(sa_w, below=True))),
-    }
+    always = _always(la, lb)
     for how in HOWS:
         if out[how] == "sometimes":
             if always[how]:
@@ -1206,6 +1222,18 @@ def _relate(
             elif not exact:
                 out[how] = "possible"
     return Answer(out["same"], out["inside"], out["contains"], examples)
+
+
+def _always(la: NFA, lb: NFA) -> dict[str, bool]:
+    """Whether every word of ``la`` relates to every word of ``lb`` so."""
+    sa_w, sb_w = _singleton(la), _singleton(lb)
+    return {
+        "same": sa_w is not None and sb_w is not None and sa_w == sb_w,
+        "inside": sb_w is not None
+        and not nonempty(product(la, _not_word(sb_w, below=True))),
+        "contains": sa_w is not None
+        and not nonempty(product(lb, _not_word(sa_w, below=True))),
+    }
 
 
 def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
@@ -1218,6 +1246,15 @@ def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
     and with each side bound to its own default. The relation holds never
     (or always) where it does in every case, and is possible where it is in
     one."""
+    return _shared(a, b, lambda x, y, tied: _relate(x, y, depth, {}, tied))
+
+
+def _shared(
+    a: PathExpr,
+    b: PathExpr,
+    decide: Callable[[PathExpr, PathExpr, frozenset[str]], Answer],
+) -> Answer:
+    """`relate_shared`, with each case decided by ``decide(a, b, tied)``."""
     pa, pb = _params(a), _params(b)
     common = sorted(pa.keys() & pb.keys())
     for n in common:
@@ -1233,10 +1270,10 @@ def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
             a_ = a.bind({n: pa[n].default for n in unbound}) if unbound else a
             b_ = b.bind({n: pb[n].default for n in unbound}) if unbound else b
             tied = frozenset(common) - set(unbound)
-            r = _relate(a_, b_, depth, {}, tied)
+            r = decide(a_, b_, tied)
             rest = _cancelled(a_, b_)
             if rest is not None:
-                r = _refined(r, _relate(*rest, depth, {}, tied))
+                r = _refined(r, decide(*rest, tied))
             cases.append(r)
     out: dict[str, str] = {}
     examples: dict[str, dict[str, dict[str, Any]]] = {}

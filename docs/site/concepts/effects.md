@@ -202,6 +202,20 @@ up to seconds a pair. A name that begins with `x` keeps its `x` when its suffix 
 'never'
 ```
 
+With `builtin_values=True` as well, it looks for one builtin value that renders every use
+of a name, as a path and in each format. Below, `n` is padded in one place and plain in
+the other: `7` fits both `007` and `7`, and nothing fits both `007` and `8`.
+
+```pycon
+>>> n = Param("n")
+>>> padded = P("runs") / T(t"{n:03d}") / T(t"{n}.log")
+>>> r = relate(padded, "runs/007/7.log", builtin_values=True, thorough=True)
+>>> r.same, r.examples[0].a_bindings
+('sometimes', {'n': 7})
+>>> relate(padded, "runs/007/8.log", builtin_values=True, thorough=True).same
+'never'
+```
+
 A name changed with `with_suffix`, `with_stem` or `with_name` stays in its directory and
 keeps what the change fixes, even while the name itself is unknown. `{day}.csv` with the
 suffix `.parquet` is never the CSV. It is `{day}.parquet` only when `day` is not empty:

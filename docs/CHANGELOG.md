@@ -45,8 +45,20 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
+- **`thorough=True` searches for builtin values** (#152). With `builtin_values=True` too,
+  each use of a parameter is read as what a `str`, `int`, `float`, `bool`, `complex` or
+  `None` of its declared type can render there, and one value is sought for all the
+  uses of a name: as a path, alone in a segment, and formatted with each spec. So
+  `d/{n:03d}/{n}` is `d/007/7` with `n=7`, and never `d/007/8`. On #119's samples it
+  leaves 75 `"unknown"` answers under independent bindings where 1,838 were left, and 122
+  under shared bindings where 563 were. Every answer that finds a binding comes with one
+  wend renders; `Relation.assumptions` names `builtin_values` where a proof rests on it.
 
 ### Fixed
+
+- **`relate(..., thorough=True)` no longer fails on a parameter declared with a type
+  such as `datetime.date`** (#152). It raised `TypeError` while making a value of the
+  type. It now leaves the answer the rules gave.
 
 - **`relate` gives the same answers whatever `PYTHONHASHSEED` is** (#126). Whether a
   bounded search found an example, and so `"sometimes"` or `"unknown"`, could depend on

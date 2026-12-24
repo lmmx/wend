@@ -39,7 +39,9 @@ The proofs, in order:
    "unknown".
 6. *Languages*, with ``thorough=True``. What 1 to 5 leave "unknown" or
    "sometimes" is asked of `wend._languages`, which decides on automata of
-   what each side renders, within a budget of steps.
+   what each side renders, within a budget of steps. With ``builtin_values``
+   too, `wend._values` is asked first: it searches the same automata for
+   values of builtin types.
 
 Every "always" and "sometimes" comes with an `Example` when one is found: the
 bindings, and the paths each side renders.
@@ -892,7 +894,7 @@ class Analysis:
         self._answers: dict[How, Certainty] = {}
         self._examples: dict[How, Example | None] = {}
         # the oracle's answer for each pair, and its examples (`_languages`)
-        self._oracle: dict[tuple[int, int], Any] = {}
+        self._oracle: dict[tuple[str, int, int], Any] = {}
         self._witnesses: dict[tuple[int, int, How], Example] = {}
         self.assumptions: set[str] = set()
         # A name a plain field renders in both roles: its keys agree only
@@ -965,15 +967,11 @@ class Analysis:
         counts only if its values are of builtin types."""
         from . import _languages as L
 
-        key = (id(a), id(b))
-        if key not in self._oracle:
-            decide = L.relate_shared if self.shared else L.relate_independent
-            try:
-                with L.budget(_BUDGET):
-                    self._oracle[key] = decide(a, b)
-            except L.Unsupported:
-                self._oracle[key] = None
-        o = self._oracle[key]
+        if self.builtin_values:
+            settled = self._values(a, b, how)
+            if settled is not None:
+                return settled
+        o = self._asked(L, a, b)
         if o is None:
             return answer
         if o[how] == "never":
@@ -1003,10 +1001,58 @@ class Analysis:
                 break
         if ex is None:  # no binding of the oracle's shows it here: keep ours
             return answer
+        self._shown(a, b, how, ex)
+        return "always" if o[how] == "always" else "sometimes"
+
+    def _asked(self, by: Any, a: PathExpr, b: PathExpr) -> Any:
+        """The answer of ``by`` (`wend._languages` or `wend._values`) for the
+        pair, asked once; None where it is outside what ``by`` reads, or
+        past the budget."""
+        from ._languages import Unsupported, budget
+
+        key = (by.__name__, id(a), id(b))
+        if key not in self._oracle:
+            decide = by.relate_shared if self.shared else by.relate_independent
+            try:
+                with budget(_BUDGET):
+                    self._oracle[key] = decide(a, b)
+            except Unsupported:
+                self._oracle[key] = None
+        return self._oracle[key]
+
+    def _shown(self, a: PathExpr, b: PathExpr, how: How, ex: Example) -> None:
         self._witnesses[(id(a), id(b), how)] = ex
         if self.single and self._examples.get(how) is None:
             self._examples[how] = ex
-        return "always" if o[how] == "always" else "sometimes"
+
+    def _values(self, a: PathExpr, b: PathExpr, how: How) -> Certainty | None:
+        """The answer over builtin values (`wend._values`), or None where it
+        gives none."""
+        from . import _values as V
+
+        o = self._asked(V, a, b)
+        if o is None or o[how] == "undecided":
+            return None
+        if o[how] == "never":
+            if o.narrowed:
+                self.assumptions.add("builtin_values")
+            return "never"
+        env = o.examples[how]
+        ex = _example(
+            a,
+            b,
+            {n: v for n, v in env["a"].items() if n in a.params},
+            {n: v for n, v in env["b"].items() if n in b.params},
+            how,
+        )
+        if ex is None:
+            return None
+        self._shown(a, b, how, ex)
+        if o[how] == "always":
+            if o.narrowed:
+                self.assumptions.add("builtin_values")
+            return "always"
+        return "sometimes"
 
     def _rules(self, a: PathExpr, b: PathExpr, how: How) -> Certainty:
         # Paths with different anchors are never one, nor nested.

@@ -1252,11 +1252,72 @@ parameter of either expression.
 
    The work is bounded by a count of steps (states made, edges built and followed),
    not by time, so answers stay a function of the expressions and options. Past it,
-   or outside the fragment the languages read (a typed path parameter, a dynamic
-   spec, names declared differently on each side), the answer is left as (1) to (6)
-   gave it. On #119's samples, under shared bindings, it settles 997 of the 1,210
+   or outside the fragment the languages read (a path parameter declared a `str` or
+   path type that cannot be subclassed, a dynamic spec, names declared differently
+   on each side), the answer is left as (1) to (6) gave it. A head or `SubPath`
+   declared a type that can be subclassed may render any text, through a value of a
+   type of its own with `__fspath__`; one declared a type that can be neither
+   subclassed nor a path (`bool`) renders nothing, so every relation is vacuously
+   `"never"` (15.1). On #119's samples, under shared bindings, it settles 997 of the 1,210
    relations the rules leave `"unknown"` (bench/relate_thorough.py), at about a
    twentieth of a second a pair.
+
+8. **Uses read together.** Where a name is used more than once, reading its uses
+   apart leaves word equations: `with_suffix(/{p}{q}, "")/a` against
+   `with_suffix(/{p}{q}, ".txt")` asks whether `u·"/a"` can be `u'·".txt"` where `u`
+   and `u'` are two splits of one text. Uses of one name in one shape render one
+   text (1), so on a rendering they emit one *stream*: the value's text in that
+   shape, for a path its canonical `os.fspath`, whichever kind of use renders it (a
+   head, a `SubPath`, a field alone in a segment), with a path's separators counted
+   only once text follows them. The languages then read pairs of such uses together,
+   along each walk of the two automata, holding the characters one use has emitted
+   ahead of the other and dropping walks on which they disagree. What is held is
+   kept exactly up to four characters; past them, as a class of characters that
+   only widens (the automaton then holds every walk that agrees, and more). Three
+   facts make this small enough to build:
+   - *One interleaving.* The two sides' unlabelled edges commute: their order changes
+     how far apart two uses are read, not what either emits. Between two edges that
+     read a character on both sides, the side whose use is behind moves, until it
+     says it is done, and then the other; every walk of the two automata has an
+     interleaving read so, emitting the same streams, so the reading still holds
+     every walk that agrees.
+   - *The end of a use.* Where the use behind can emit nothing more on any walk from
+     where it stands, and characters are held, the walk is dropped: the streams
+     differ.
+   - *Every pair at once.* Holding one pair to one stream holds the others close,
+     since their characters are the same characters: the pairs are read at once
+     first, then one by one, each in the interleaving that holds it closest.
+   - *Characters, last.* A class held is matched against later characters, not the
+     character the word read, so two places may draw on one class apart. Last, the
+     automata are read split into characters: each one a class names, and one that
+     none does. Sending every unnamed character to that one keeps every class's
+     members and every equality, so the split reading too holds (the image of)
+     every walk that agrees, and on it a character held is the word's.
+
+   Where the reading accepts nothing, or the counts (7) rule out every walk it
+   accepts, the relation is `"never"`. Where it accepts a walk on which no pair was
+   ever held as a class, each pair agrees on that walk exactly, every use of a name
+   is joined to every other through the pairs, and the walk gives bindings, which
+   wend renders: `"sometimes"` only once they show the relation. So the reading
+   *decides* every relation where it accepts nothing or a walk read exactly; it
+   leaves `"unknown"` only where every walk it accepts holds some pair more than four
+   characters apart, which an unbounded lag forces (a name used as the stem of its
+   own changed name, `{p}/{p}` against a name split elsewhere), or where it is too
+   large to build within its count.
+
+   The counts gain one measure. Two operations that split the name of one base, on
+   one side or on both where each of the base's names is tied, split one text (1).
+   pathlib's split is a function of the text: the suffix is the name's last dot
+   onward, where what precedes it holds a character other than a dot, and the whole
+   name is stem otherwise; the transducers of `with_suffix` and `with_stem` read it
+   so, the same way. So the two splits read stems of one length, suffixes of one
+   length, and names of one length (a parent and `with_name` read the name whole),
+   and each is a count two walks' uses must agree on. `with_stem(/{s...}/x{p}, "..")`
+   is never `with_stem(/{s...}/x{p}, ".")`, nor above it.
+
+   The reading has a count of steps of its own for each relation, apart from (7)'s,
+   which cases decided again share; past it, the relation is left undecided and the
+   rest of (7) goes on.
 
 `builtin_values=True` assumes bound values are of builtin types, as the overlap
 analysis does, which proves more answers `"never"`. It also compares a plain field

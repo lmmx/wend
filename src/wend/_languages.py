@@ -41,6 +41,7 @@ The fragment, with ``builtin_values=False``:
 from __future__ import annotations
 
 import itertools
+import os
 from collections import deque
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -74,6 +75,13 @@ class Exhausted(Unsupported):
 
 
 _left: ContextVar[list[int] | None] = ContextVar("_left", default=None)
+# A second count, for reading uses together (`_together`): drawn from apart,
+# so that reading them never leaves less for what the oracle did without.
+# One for each relation (same, inside, contains), which the cases decided
+# again for it (`_substitute`, `relate_shared`) share: a relation that reads
+# a large automaton in vain then leaves the others theirs.
+_aside: ContextVar[dict[str, int] | None] = ContextVar("_aside", default=None)
+ASIDE = 2_000_000  # the second count of each relation, wherever the first is kept
 
 
 @contextmanager
@@ -85,10 +93,12 @@ def budget(steps: int | None) -> Generator[None]:
     A handler that catches ``Exception`` must not enclose work that spends,
     or it would read an exhausted budget as its own failure."""
     token = _left.set(None if steps is None else [steps])
+    aside = _aside.set(None if steps is None else {})
     try:
         yield
     finally:
         _left.reset(token)
+        _aside.reset(aside)
 
 
 def _spend(n: int) -> None:
@@ -377,10 +387,12 @@ def hidden(fx: tuple[Effect, ...], lab: Label) -> tuple[Effect, ...]:
     return tuple((k, lab) if v is None else (k, v) for k, v in fx)
 
 
-def product(a: NFA, b: NFA) -> NFA:
-    """The intersection of two automata, built over reachable pairs."""
+def product(a: NFA, b: NFA, index: dict[tuple[int, int], int] | None = None) -> NFA:
+    """The intersection of two automata, built over reachable pairs; with
+    ``index``, filled with each pair's state."""
     out = NFA()
-    index: dict[tuple[int, int], int] = {}
+    if index is None:
+        index = {}
     todo: deque[tuple[int, int]] = deque()
 
     def state(p: int, q: int) -> int:
@@ -465,11 +477,23 @@ class FST:
     edges: list[tuple[int, Chars | None, Any, int]]
     finals: set[int]
     sep: bool = True
+    # which part of the name a character read into a state lies in: "stem",
+    # "suffix", or "name" where the whole name is read as one
+    parts: dict[int, str] = field(default_factory=dict)
 
 
-def _last(n: NFA, fst: FST) -> NFA:
+# An effect (key, PART) marks a character of a name a deferred operation
+# split, with key (SPLIT, side, base, use, part): `_count_dims` holds two
+# splits of one text to one length for each part. Readers of uses skip it,
+# as they skip a value.
+SPLIT = "split"
+PART = ("value", SPLIT)
+
+
+def _last(n: NFA, fst: FST, split: Any = None) -> NFA:
     """``n`` with its last segment rewritten by ``fst``. A path with no
-    segment has none to rewrite, and drops."""
+    segment has none to rewrite, and drops. With ``split``, each character
+    the transducer reads is marked with the part of the name it lies in."""
     out = NFA()
     index: dict[tuple[Any, ...], int] = {}
     todo: deque[tuple[Any, ...]] = deque()
@@ -524,10 +548,14 @@ def _last(n: NFA, fst: FST) -> NFA:
                 m = meet(lab, inl)
                 if m is None:
                     continue
+                part = fst.parts.get(f1)
+                mark = (
+                    () if split is None or part is None else (((*split, part), PART),)
+                )
                 if emit == "copy":
-                    out.add(s, m, state(("seg", t, f1)), fx)
+                    out.add(s, m, state(("seg", t, f1)), fx + mark)
                 else:
-                    out.add(s, None, state(("seg", t, f1)), hidden(fx, m))
+                    out.add(s, None, state(("seg", t, f1)), hidden(fx, m) + mark)
     return out
 
 
@@ -649,12 +677,32 @@ class Side:
     # how each use renders: "field" (alone in a segment), "text", "finite",
     # "head" or "splice"
     kinds: dict[Any, str] = field(default_factory=dict)
+    # the bases whose splits are marked (`_twice`), how many operations
+    # split each, and whether each reads stem and suffix
+    marked: frozenset[PathExpr] = frozenset()
+    splits: dict[PathExpr, int] = field(default_factory=dict)
+    parted: dict[Any, bool] = field(default_factory=dict)
 
     def key(self, param: str, shape: Any, kind: str) -> tuple[str, str, Any, int]:
         i = self.uses.get((param, shape), 0)
         self.uses[(param, shape)] = i + 1
         k = (self.name, param, shape, i)
         self.kinds[k] = kind
+        return k
+
+    def split(
+        self, base: PathExpr, parted: bool
+    ) -> tuple[str, str, PathExpr, int] | None:
+        """The key of a name ``base`` renders, split by an operation: one
+        for each such operation on the side, where ``base`` is ``marked``;
+        None elsewhere. ``parted`` where it reads the name as stem and
+        suffix, not as one."""
+        if base not in self.marked:
+            return None
+        i = self.splits.get(base, 0)
+        self.splits[base] = i + 1
+        k = (SPLIT, self.name, base, i)
+        self.parted[k] = parted
         return k
 
     @property
@@ -745,9 +793,26 @@ def _seg(part: Seg, side: Side) -> NFA:
     return concat(lang, word([SEP]))
 
 
+def _path_typed(p: Param) -> bool:
+    """Whether some value of ``p``'s type renders as a path: any value, if
+    the type may be subclassed (a subclass may define ``__fspath__``, as a
+    value of untyped ``p`` may), none if it may not and is neither a ``str``
+    nor ``os.PathLike`` (``bool``): a head or SubPath takes only those."""
+    if p.type is None:
+        return True
+    try:
+        type("_Sub", (p.type,), {})
+    except TypeError:
+        if issubclass(p.type, (str, os.PathLike)):
+            raise Unsupported(f"type {p.type!r} cannot be subclassed") from None
+        return False
+    return True
+
+
 def _head_param(p: Param, side: Side) -> NFA:
-    if p.type is not None:
-        raise Unsupported("typed path parameter")
+    if not _path_typed(p):
+        side.key(p.name, FSPATH, "head")
+        return empty()
     anchors = ["/", "//"] if p.kind is Kind.ABSOLUTE else ["", "/", "//"]
     lang = tag(
         concat(union(*(word([ANCHORS[a]]) for a in anchors)), star(CANON_SEG)),
@@ -760,8 +825,9 @@ def _head_param(p: Param, side: Side) -> NFA:
 
 
 def _splice(p: Param, side: Side) -> NFA:
-    if p.type is not None:
-        raise Unsupported("typed SubPath")
+    if not _path_typed(p):
+        side.key(p.name, FSPATH, "splice")
+        return empty()
     lang = tag(star(SPLICE_SEG), side.key(p.name, FSPATH, "splice"))
     t = side.fixed.get((p.name, FSPATH))
     held = empty()
@@ -772,10 +838,16 @@ def _splice(p: Param, side: Side) -> NFA:
     return _held(lang, side, p.name, FSPATH, held)
 
 
-def _with_name(n: NFA, name: NFA) -> NFA:
+def _with_name(n: NFA, name: NFA, split: Any = None) -> NFA:
     name = compact(product(name, product(NONEMPTY, NOT_DOT)))
     return _last(
-        n, FST([(0, None, name, 1), (1, SEGCHAR, None, 2), (2, SEGCHAR, None, 2)], {2})
+        n,
+        FST(
+            [(0, None, name, 1), (1, SEGCHAR, None, 2), (2, SEGCHAR, None, 2)],
+            {2},
+            parts={2: "name"},
+        ),
+        split,
     )
 
 
@@ -784,7 +856,7 @@ def _with_name(n: NFA, name: NFA) -> NFA:
 # Otherwise it is all stem: leading dots, then no dot at all.
 
 
-def _with_suffix(n: NFA, suffix: str) -> NFA:
+def _with_suffix(n: NFA, suffix: str, split: Any = None) -> NFA:
     add = text(suffix)
     return _last(
         n,
@@ -807,11 +879,13 @@ def _with_suffix(n: NFA, suffix: str) -> NFA:
                 (4, None, add, 9),
             ],
             {9},
+            parts={10: "stem", 1: "stem", 2: "suffix", 3: "stem", 4: "stem"},
         ),
+        split,
     )
 
 
-def _with_stem(n: NFA, stem: NFA) -> NFA:
+def _with_stem(n: NFA, stem: NFA, split: Any = None) -> NFA:
     return _last(
         n,
         FST(
@@ -830,7 +904,9 @@ def _with_stem(n: NFA, stem: NFA) -> NFA:
                 (6, NONDOT, None, 6),
             ],
             {3, 5, 6},
+            parts={1: "stem", 2: "stem", 3: "suffix", 5: "stem", 6: "stem"},
         ),
+        split,
     )
 
 
@@ -890,16 +966,23 @@ def _deferred_raw(h: Deferred, side: Side) -> NFA:
     base = _lang(h.base, side)
     if h.op == "parent":
         anchor_only = union(*(word([t]) for t in ANCHORS.values()))
-        drop = FST([(0, SEGCHAR, None, 1), (1, SEGCHAR, None, 1)], {1}, sep=False)
-        return union(product(base, anchor_only), _last(base, drop))
+        drop = FST(
+            [(0, SEGCHAR, None, 1), (1, SEGCHAR, None, 1)],
+            {1},
+            sep=False,
+            parts={1: "name"},
+        )
+        return union(
+            product(base, anchor_only), _last(base, drop, side.split(h.base, False))
+        )
     if h.op == "with_name":
-        return _with_name(base, _arg_text(h.arg, side))
+        return _with_name(base, _arg_text(h.arg, side), side.split(h.base, False))
     if h.op == "with_suffix":
         if not isinstance(h.arg, str):
             raise Unsupported("dynamic suffix")
-        return _with_suffix(base, h.arg)
+        return _with_suffix(base, h.arg, side.split(h.base, True))
     if h.op == "with_stem":
-        return _with_stem(base, _arg_text(h.arg, side))
+        return _with_stem(base, _arg_text(h.arg, side), side.split(h.base, True))
     if h.op == "relative_to":
         if not isinstance(h.arg, PathExpr):
             raise Unsupported("relative_to of a non-path")
@@ -1155,7 +1238,9 @@ def _relate(
     relation, it never holds. ``fixed`` holds a side's (name, shape) to a
     text, or a value for a type of two values. A ``tied`` name takes one
     value on both sides: its uses on both are grouped as one name's."""
-    sa, sb = Side("a", dict(fixed.get("a", {}))), Side("b", dict(fixed.get("b", {})))
+    marked = _twice({"a": a, "b": b}, tied)
+    sa = Side("a", dict(fixed.get("a", {})), marked=marked["a"])
+    sb = Side("b", dict(fixed.get("b", {})), marked=marked["b"])
     la, lb = _lang(a, sa), _lang(b, sb)
     exact = not (sa.repeated or sb.repeated or tied)
     if not nonempty(la) or not nonempty(lb):
@@ -1164,6 +1249,7 @@ def _relate(
     sides = {"a": (a, sa), "b": (b, sb)}
     examples: dict[str, dict[str, dict[str, Any]]] = {}
     out: dict[str, str] = {}
+    left: list[tuple[str, NFA, NFA, NFA, _Reading]] = []
     for how, x, y in (
         ("same", la, lb),
         ("inside", la, concat(lb, BELOW)),
@@ -1179,8 +1265,20 @@ def _relate(
             out[how] = "sometimes"
             examples[how] = reading.envs
             continue
-        verdict, envs = "undecided", None
-        if _counted_never(both, sides, tied):
+        left.append((how, x, y, both, reading))
+    # Each relation's uses are read together before any is substituted:
+    # substitution reads them together again, and would spend the second
+    # count first on its own cases (`_together`).
+    verdicts: dict[str, tuple[str, dict[str, dict[str, Any]] | None]] = {}
+    for how, x, y, _, _ in left:
+        verdicts[how] = ("undecided", None)
+        if _sync_groups(sides, tied):
+            verdicts[how] = _together(a, b, how, x, y, sides, tied)
+    for how, _, _, both, reading in left:
+        verdict, envs = verdicts[how]
+        if verdict != "undecided":
+            pass
+        elif _counted_never(both, sides, tied):
             verdict = "never"
         elif reading.conflicts and depth > 0:
             verdict, envs = _substitute(
@@ -1314,6 +1412,12 @@ def _emitted(lab: Label | None, fx: tuple[Effect, ...]) -> list[tuple[Any, str]]
     """(key, "chars" or "seps") for each character an edge's effects emit."""
     out = []
     for k, how in fx:
+        if how == PART:
+            # a character of a split name: of its part, and of the whole
+            out.append((k, "chars"))
+            if k[-1] != "name":
+                out.append(((*k[:-1], "name"), "chars"))
+            continue
         if isinstance(how, tuple) and how and how[0] == "value":
             continue
         shown = lab if how is None else how
@@ -1347,6 +1451,71 @@ def _count_dims(
             dims.append(("chars", uses[0], u))
             if paths:
                 dims.append(("seps", uses[0], u))
+    return dims + _split_dims(sides, tied)
+
+
+SPLITTING = ("parent", "with_name", "with_suffix", "with_stem")
+
+
+def _split_bases(e: PathExpr, out: list[PathExpr]) -> list[PathExpr]:
+    """The base of each operation in ``e`` that splits its base's name."""
+    h = e.head
+    if isinstance(h, Deferred):
+        if h.op in SPLITTING:
+            out.append(h.base)
+        _split_bases(h.base, out)
+        if isinstance(h.arg, PathExpr):
+            _split_bases(h.arg, out)
+    return out
+
+
+def _twice(
+    es: dict[str, PathExpr], tied: frozenset[str]
+) -> dict[str, frozenset[PathExpr]]:
+    """For each side, the bases two operations split where one text is
+    split twice (`_split_dims`): only their splits are worth marking, and a
+    mark keeps edges apart that would otherwise merge."""
+    groups: dict[tuple[str, PathExpr], list[str]] = {}
+    for side, e in es.items():
+        for base in _split_bases(e, []):
+            g = (TIED if set(_params(base)) <= tied else side, base)
+            groups.setdefault(g, []).append(side)
+    out: dict[str, set[PathExpr]] = {side: set() for side in es}
+    for (_, base), sides in groups.items():
+        if len(sides) > 1:
+            for side in sides:
+                out[side].add(base)
+    return {side: frozenset(v) for side, v in out.items()}
+
+
+def _split_dims(
+    sides: dict[str, tuple[PathExpr, Side]], tied: frozenset[str]
+) -> list[tuple[str, Any, Any]]:
+    """The lengths two splits of one text agree on. One base renders one
+    text where it is read on one side, or on both with every name it uses
+    tied (rendering is a function of structure and bindings); its name, the
+    last segment, splits into stem and suffix by pathlib's rule, which the
+    transducers of `_with_suffix` and `_with_stem` share and which a text
+    determines (the suffix is its last dot onward, where the stem left holds
+    a character other than a dot). So two splits of one base read stems of
+    one length, suffixes of one length, and names of one length."""
+    groups: dict[tuple[str, PathExpr], list[Any]] = {}
+    parted: dict[Any, bool] = {}
+    for side, (_, sd) in sides.items():
+        parted.update(sd.parted)
+        for base, n in sd.splits.items():
+            names = set(_params(base))
+            g = (TIED if names <= tied else side, base)
+            groups.setdefault(g, []).extend((SPLIT, side, base, i) for i in range(n))
+    dims = []
+    for splits in groups.values():
+        for u in splits[1:]:
+            dims.append(("chars", (*splits[0], "name"), (*u, "name")))
+        # stems and suffixes, among the splits that read them
+        cut = [u for u in splits if parted[u]]
+        for u in cut[1:]:
+            for part in ("stem", "suffix"):
+                dims.append(("chars", (*cut[0], part), (*u, part)))
     return dims
 
 
@@ -1468,14 +1637,24 @@ def _counted_never(
         return False
     m = len(index)
     comp = _components(n)
-    if m <= 4:
-        ys = [
-            y
-            for y in itertools.product((-1, 0, 1), repeat=m)
+
+    def signs(k: int) -> list[tuple[int, ...]]:
+        """Every combination of the first ``k`` counts with weights -1, 0 or
+        1, one of each pair of opposites (the other is tried below)."""
+        return [
+            (*y, *(0,) * (m - k))
+            for y in itertools.product((-1, 0, 1), repeat=k)
             if any(y) and next(c for c in y if c) > 0
         ]
+
+    if m <= 4:
+        ys = signs(m)
     else:
-        ys = [tuple(int(i == j) for j in range(m)) for i in range(m)]
+        # the uses' counts alone, as without the splits, then each count
+        # and each measure's sum
+        uses = sum(1 for d in dims if d[1][0] != SPLIT)
+        ys = signs(uses) if uses <= 4 else []
+        ys += [tuple(int(i == j) for j in range(m)) for i in range(m)]
         for measure in ("chars", "seps"):
             ys.append(tuple(int(d[0] == measure) for d in dims))
     for y in ys:
@@ -1611,6 +1790,661 @@ def _substitute(
         if r[how] != "never":
             complete = False
     return ("never", None) if complete else ("undecided", None)
+
+
+# -- uses read together ------------------------------------------------------------
+#
+# Uses of one (name, shape) render one text, so on a word that shows a
+# binding they emit one stream: the value's text in that shape, which for a
+# path is its canonical os.fspath, whichever kind of use renders it (a head,
+# a SubPath, a field alone in a segment). `_synchronized` follows pairs of
+# such uses along a walk, holding the characters one has emitted ahead of
+# the other, and keeps only walks on which they agree. Up to a count of
+# characters it holds them exactly; past it, only a class of them (which
+# only widens the language).
+
+Group = tuple[str, str, Any]  # (side or TIED, name, shape)
+Pair = tuple[Any, Any]
+CAP = 4  # how many characters of a pair are held exactly, to rule out
+PAIRS = 12  # how many pairs are read, one at a time, to rule out
+LIMIT = 25_000  # and with how many states each
+CLOSE = 8  # a pair read so in at most this many times the states of the product
+SEEK = ((4, 20_000), (12, 20_000))  # to find a witness: characters held, states made
+SYNC_STEPS = 1_500_000  # what reading uses together may spend of the budget
+
+
+def _sync_groups(
+    sides: dict[str, tuple[PathExpr, Side]], tied: frozenset[str]
+) -> dict[Group, list[Any]]:
+    """Each (name, shape) used more than once, by side or across both where
+    tied: its uses' keys."""
+    groups: dict[Group, list[Any]] = {}
+    for side, (_, sd) in sides.items():
+        for (name, shape), count in sd.uses.items():
+            g = (TIED if name in tied else side, name, shape)
+            groups.setdefault(g, []).extend(
+                (side, name, shape, i) for i in range(count)
+            )
+    return {g: us for g, us in groups.items() if len(us) > 1}
+
+
+def _kinds(sides: dict[str, tuple[PathExpr, Side]]) -> dict[Any, str]:
+    kinds: dict[Any, str] = {}
+    for _, sd in sides.values():
+        kinds.update(sd.kinds)
+    return kinds
+
+
+def _units(x: Label, kind: str, pending: bool) -> tuple[tuple[Label, ...], bool]:
+    """What emitting ``x`` adds to a use's stream, and whether a separator
+    is then pending: a path's "/" counts only once text follows it, since
+    its canonical text has no trailing one. An anchor adds its own text."""
+    if isinstance(x, Tok):
+        return ((), (SEP,), (SEP, SEP))[("R", "S", "D").index(x.name)], False
+    if x == SEP and kind in ("head", "splice"):
+        return (), True
+    return ((SEP, x) if pending else (x,)), False
+
+
+def _join(x: Chars, y: Chars) -> Chars:
+    """The least class holding both."""
+    if not x.co and not y.co:
+        return Chars(x.chars | y.chars)
+    if x.co and y.co:
+        return Chars(x.chars & y.chars, True)
+    pos, neg = (x, y) if not x.co else (y, x)
+    return Chars(neg.chars - pos.chars, True)
+
+
+@dataclass(frozen=True)
+class _Pair:
+    """Two uses read together. ``lead`` (0 or 1) is the one ahead, which has
+    emitted ``held`` beyond the other, then, where ``tail`` is a class, any
+    number of characters of it: past ``cap`` characters, what is held is
+    kept only as a class, which ``loose`` records for good. ``pending`` says
+    whether each has a separator pending."""
+
+    lead: int
+    held: tuple[Chars, ...]
+    tail: Chars | None
+    pending: tuple[bool, bool]
+    loose: bool
+
+    def level(self) -> bool:
+        return not self.held and self.tail is None
+
+
+_START = _Pair(0, (), None, (False, False), False)
+
+
+def _advance(
+    pr: _Pair, who: int, units: tuple[Label, ...], cap: int, widen: bool
+) -> list[_Pair]:
+    """Each state ``pr`` may take after use ``who`` emits ``units``: none
+    where the two disagree. Past ``cap`` characters held, what is held is
+    kept as a class where ``widen`` (and the other may then have caught up
+    with any character of it), and otherwise the walk is not followed."""
+    states = [(pr.lead, list(pr.held), pr.tail, pr.loose)]
+    for u in units:
+        assert isinstance(u, Chars)
+        nxt = []
+        for lead, held, tail, loose in states:
+            if (not held and tail is None) or lead == who:
+                if tail is not None or len(held) >= cap:
+                    if not widen:
+                        continue
+                    tail, loose = (u if tail is None else _join(tail, u)), True
+                else:
+                    held = [*held, u]
+                nxt.append((who, held, tail, loose))
+                continue
+            if held:
+                if meet(held[0], u) is not None:
+                    nxt.append((lead, held[1:], tail, loose))
+                continue
+            assert tail is not None
+            if meet(tail, u) is not None:
+                nxt.append(
+                    (lead, held, tail, loose)
+                )  # one of the class, more may follow
+                nxt.append((lead, held, None, loose))  # the last of it
+            nxt.append(
+                (who, [u], None, loose)
+            )  # the class was all caught up: this use leads
+        states = nxt
+    return [
+        _Pair(lead, tuple(held), tail, pr.pending, loose)
+        for lead, held, tail, loose in dict.fromkeys(
+            (lead, tuple(held), tail, loose) for lead, held, tail, loose in states
+        )
+    ]
+
+
+def _with_pending(pr: _Pair, who: int, p: bool) -> _Pair:
+    pend = (p, pr.pending[1]) if who == 0 else (pr.pending[0], p)
+    return _Pair(pr.lead, pr.held, pr.tail, pend, pr.loose)
+
+
+def _may_emit(n: NFA, keys: Iterable[Any]) -> dict[Any, set[int]]:
+    """For each key, the states of ``n`` from which an edge it emits on is
+    reached: elsewhere, its use has emitted all it will."""
+    wanted = set(keys)
+    back: dict[int, list[int]] = {}
+    sources: dict[Any, list[int]] = {k: [] for k in wanted}
+    _spend(len(n.edges))
+    for s, es in enumerate(n.edges):
+        for _, t, fx in es:
+            back.setdefault(t, []).append(s)
+            for k, _ in fx:
+                if k in wanted:
+                    sources[k].append(s)
+    out: dict[Any, set[int]] = {}
+    for k, srcs in sources.items():
+        seen, todo = set(srcs), list(srcs)
+        while todo:
+            t = todo.pop()
+            _spend(1)
+            for s in back.get(t, ()):
+                if s not in seen:
+                    seen.add(s)
+                    todo.append(s)
+        out[k] = seen
+    return out
+
+
+def _settled(pr: _Pair, done: tuple[bool, bool]) -> _Pair | None:
+    """``pr`` where its uses have emitted all they will, as ``done`` says:
+    None where they then disagree, since the one behind cannot catch up."""
+    if not pr.held and pr.tail is None:
+        return pr
+    if done[1 - pr.lead]:  # the one behind is done
+        if pr.held:
+            return None
+        return _Pair(
+            pr.lead, (), None, pr.pending, pr.loose
+        )  # none of the class was left
+    return pr
+
+
+def _sync_pairs(groups: dict[Group, list[Any]]) -> list[Pair]:
+    """The pairs of uses read together: every pair of a group of up to four
+    uses; in a larger one, each use with the next on its side, and the
+    i-th use of one side with the i-th of the other."""
+    out: list[Pair] = []
+    for g, uses in groups.items():
+        if g[2] == FINITE:
+            continue
+        if len(uses) <= 4:
+            out.extend(itertools.combinations(uses, 2))
+            continue
+        by_side: dict[str, list[Any]] = {}
+        for u in uses:
+            by_side.setdefault(u[0], []).append(u)
+        for us in by_side.values():
+            out.extend(zip(us, us[1:]))
+        if len(by_side) == 2:
+            out.extend(zip(by_side["a"], by_side["b"]))
+    return out
+
+
+def _live(n: NFA) -> set[int]:
+    """The states of ``n`` from which a final state is reached."""
+    back: dict[int, list[int]] = {}
+    for s, es in enumerate(n.edges):
+        for _, t, _ in es:
+            back.setdefault(t, []).append(s)
+    live, todo = set(n.finals), list(n.finals)
+    _spend(len(n.edges))
+    while todo:
+        t = todo.pop()
+        for s in back.get(t, ()):
+            if s not in live:
+                live.add(s)
+                todo.append(s)
+    return live
+
+
+def _synchronized(
+    x: NFA,
+    y: NFA,
+    sides: dict[str, tuple[PathExpr, Side]],
+    tied: frozenset[str],
+    pairs: list[Pair],
+    cap: int,
+    widen: bool,
+    seek: int | None = None,
+    limit: int | None = None,
+) -> tuple[NFA, set[int], bool]:
+    """The walks of ``x`` and ``y`` read together (`product`) on which the
+    uses of each of ``pairs`` emit one stream, and the uses of a type of two
+    values choose one value. Each pair holds up to ``cap`` characters
+    exactly; past them, a class of them where ``widen`` (so the automaton
+    holds every walk on which they agree, and more), else the walk is not
+    followed (so every walk it holds agrees). Returns the automaton, with
+    ``product``'s labels and effects, its final states reached with no pair
+    kept as a class, and whether it is whole.
+
+    Where a pair's uses lie one on each side, the interleaving of the two
+    sides' epsilon edges changes how far apart they are read, not whether
+    they agree. So between two edges that read a character on both sides,
+    the side to move is the one whose use is behind (``x``'s where they are
+    level), until it says it is done; then the other moves. Every walk of
+    ``product`` has an interleaving read so, which emits the same streams.
+
+    With ``seek``, the automaton is built only until a first final state
+    reached with no pair kept as a class, or until ``seek`` states are made:
+    a part, read only for that walk. With ``limit``, it is built until whole
+    or ``limit`` states are made."""
+    groups = _sync_groups(sides, tied)
+    kinds = _kinds(sides)
+    finite = [g for g in groups if g[2] == FINITE]
+    of_use: dict[Any, list[tuple[int, int]]] = {}
+    for i, (u, v) in enumerate(pairs):
+        of_use.setdefault(u, []).append((i, 0))
+        of_use.setdefault(v, []).append((i, 1))
+    fin_of = {u: j for j, g in enumerate(finite) for u in groups[g]}
+    used = {u for pr in pairs for u in pr}
+    may = {
+        **_may_emit(x, [u for u in used if u[0] == "a"]),
+        **_may_emit(y, [u for u in used if u[0] == "b"]),
+    }
+    # for each pair across the sides, which of its uses is x's
+    cross = [
+        (i, 0 if u[0] == "a" else 1) for i, (u, v) in enumerate(pairs) if u[0] != v[0]
+    ]
+    plain: dict[tuple[int, int], int] = {}
+    live = _live(product(x, y, plain))
+    alive = {pq for pq, s in plain.items() if s in live}
+    unset = "unset"
+
+    def emit(
+        st: tuple[tuple[_Pair, ...], tuple[Any, ...]],
+        lab: Label | None,
+        fx: tuple[Effect, ...],
+    ) -> list[tuple[tuple[_Pair, ...], tuple[Any, ...]]]:
+        out = [st]
+        for key, how in fx:
+            if isinstance(how, tuple) and how and how[0] == "value":
+                j = fin_of.get(key)
+                if j is None:
+                    continue
+                kept = []
+                for prs, chosen in out:
+                    if chosen[j] == unset:
+                        chosen = (*chosen[:j], how[1], *chosen[j + 1 :])
+                    elif chosen[j] is not how[1]:
+                        continue
+                    kept.append((prs, chosen))
+                out = kept
+                continue
+            shown = lab if how is None else how
+            if not isinstance(shown, Chars | Tok):
+                continue
+            for i, who in of_use.get(key, ()):
+                kept = []
+                for prs, chosen in out:
+                    pr = prs[i]
+                    units, pend = _units(shown, kinds.get(key, "text"), pr.pending[who])
+                    for got in _advance(pr, who, units, cap, widen):
+                        got = _with_pending(got, who, pend)
+                        kept.append(((*prs[:i], got, *prs[i + 1 :]), chosen))
+                out = kept
+                _spend(len(out))
+        return out
+
+    def settle(st: Any, p: int, q: int) -> Any:
+        prs = []
+        for (u, v), pr in zip(pairs, st[0], strict=True):
+            done = tuple((p if w[0] == "a" else q) not in may[w] for w in (u, v))
+            pr = _settled(pr, done)
+            if pr is None:
+                return None
+            prs.append(pr)
+        return (tuple(prs), st[1])
+
+    def turn(prs: tuple[_Pair, ...]) -> int:
+        """The side (0 for x, 1 for y) to move: that of the use behind, in
+        the pair furthest apart."""
+        best, side = 0, 0
+        for i, xs in cross:
+            pr = prs[i]
+            k = len(pr.held) + (cap + 1 if pr.tail is not None else 0)
+            if k > best:
+                best, side = k, (1 if pr.lead == xs else 0)
+        return side
+
+    out = NFA()
+    index: dict[Any, int] = {}
+    todo: deque[Any] = deque()
+
+    def state(key: Any) -> int:
+        if key not in index:
+            index[key] = out.new()
+            todo.append(key)
+        return index[key]
+
+    first = (tuple(_START for _ in pairs), tuple(unset for _ in finite))
+    out.start = state((x.start, y.start, first, (False, False)))
+    exact: set[int] = set()
+    while todo:
+        key = todo.popleft()
+        p, q, st, done = key
+        s = index[key]
+        prs = st[0]
+        if p in x.finals and q in y.finals and all(not pr.held for pr in prs):
+            out.finals.add(s)
+            if all(pr.tail is None and not pr.loose for pr in prs):
+                exact.add(s)
+                if seek is not None:
+                    return out, exact, False
+        if len(out.edges) > (seek or limit or len(out.edges)):
+            return out, exact, False
+        _spend(len(x.edges[p]) + len(y.edges[q]))
+        side = turn(prs) if cross else None
+        for who, (here, there) in enumerate(((p, q), (q, p))):
+            if done[who] or (side is not None and side != who and not done[1 - who]):
+                continue
+            for lab, t, fx in (x, y)[who].edges[here]:
+                if lab is not None:
+                    continue
+                pq = (t, there) if who == 0 else (there, t)
+                if pq not in alive:
+                    continue
+                for nst in emit(st, None, fx):
+                    nst = settle(nst, *pq)
+                    if nst is not None:
+                        out.add(s, None, state((*pq, nst, done)), fx)
+            if side is not None:  # this side says it is done
+                nd = (True, done[1]) if who == 0 else (done[0], True)
+                out.add(s, None, state((p, q, st, nd)))
+        _spend(len(x.edges[p]) * len(y.edges[q]))
+        for la, ta, fa in x.edges[p]:
+            if la is None:
+                continue
+            for lb, tb, fb in y.edges[q]:
+                if lb is None or (ta, tb) not in alive:
+                    continue
+                m = meet(la, lb)
+                if m is None:
+                    continue
+                for nst in emit(st, m, fa + fb):
+                    nst = settle(nst, ta, tb)
+                    if nst is not None:
+                        out.add(s, m, state((ta, tb, nst, (False, False))), fa + fb)
+    return out, exact, True
+
+
+def _path_to(
+    n: NFA, targets: set[int]
+) -> list[tuple[Label | None, tuple[Effect, ...]]]:
+    """The edges of a shortest walk from ``n``'s start to one of ``targets``."""
+    w = path(NFA(edges=n.edges, start=n.start, finals=targets))
+    assert w is not None  # every state built is reached
+    return w
+
+
+def _agreed(
+    w: list[tuple[Label | None, tuple[Effect, ...]]],
+    sides: dict[str, tuple[PathExpr, Side]],
+    tied: frozenset[str],
+) -> list[tuple[Label | None, tuple[Effect, ...]]] | None:
+    """``w`` with each character narrowed to one that every use of one
+    (name, shape) emitting it at that place of its stream shares: places
+    are joined by union-find, and each class is the meet of its members'.
+    None where some class is empty, or two uses' streams differ in length."""
+    groups = _sync_groups(sides, tied)
+    kinds = _kinds(sides)
+    cells: list[Label] = []
+    parent: list[int] = []
+
+    def cell(x: Label) -> int:
+        cells.append(x)
+        parent.append(len(parent))
+        return len(cells) - 1
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    streams: dict[Any, list[int]] = {}
+    pending: dict[Any, bool] = {}
+    where: list[tuple[int | None, list[int | None]]] = []
+    for lab, fx in w:
+        own = cell(lab) if lab is not None else None
+        hid: list[int | None] = []
+        for key, how in fx:
+            if isinstance(how, tuple) and how and how[0] == "value":
+                hid.append(None)
+                continue
+            c = own if how is None else cell(how)
+            hid.append(None if how is None else c)
+            if c is None:
+                continue
+            x = cells[c]
+            units, pend = _units(x, kinds.get(key, "text"), pending.get(key, False))
+            pending[key] = pend
+            st = streams.setdefault(key, [])
+            st.extend(c if u is x else cell(u) for u in units)
+        where.append((own, hid))
+    for g, uses in groups.items():
+        if g[2] == FINITE:
+            continue
+        first = streams.get(uses[0], [])
+        for u in uses[1:]:
+            other = streams.get(u, [])
+            if len(other) != len(first):
+                return None
+            for i, j in zip(first, other, strict=True):
+                parent[find(i)] = find(j)
+    meets: dict[int, Label] = {}
+    for i, x in enumerate(cells):
+        r = find(i)
+        m = meet(meets[r], x) if r in meets else x
+        if m is None:
+            return None
+        meets[r] = m
+    one = {r: (x if isinstance(x, Tok) else chars(pick(x))) for r, x in meets.items()}
+    out = []
+    for (lab, fx), (own, hid) in zip(w, where, strict=True):
+        out.append(
+            (
+                one[find(own)] if own is not None else None,
+                tuple(
+                    (k, how if h is None else one[find(h)])
+                    for (k, how), h in zip(fx, hid, strict=True)
+                ),
+            )
+        )
+    return out
+
+
+def _read_together(
+    a: PathExpr,
+    b: PathExpr,
+    how: str,
+    x: NFA,
+    y: NFA,
+    sides: dict[str, tuple[PathExpr, Side]],
+    tied: frozenset[str],
+) -> tuple[str, dict[str, dict[str, Any]] | None]:
+    """``how`` decided on the walks of ``x`` and ``y`` read together whose
+    uses of one (name, shape) agree (`_synchronized`): ``"never"`` where
+    there are none, ``"possible"`` with bindings where one agrees in full
+    and rendering shows it, else ``"undecided"``.
+
+    To rule it out, the pairs of uses are read at once, widened past ``CAP``
+    characters: the automaton holds every walk that agrees, so where it
+    accepts nothing, or the counts of `_counted_never` rule out every walk
+    it accepts, the relation never holds. Where that is too large to build,
+    each pair is read on its own, and then those read close together (whose
+    automata were small) at once. To show it, a walk the reading of all
+    pairs accepts with none held as a class: on it every pair agrees
+    exactly. Failing one, all pairs are read at once, exactly, up to
+    ``SEEK`` characters apart, in an automaton built only until a walk on
+    which all agree is found.
+
+    So where the reading of all pairs is whole, it decides: it accepts
+    nothing, or a walk read exactly, or only walks that hold some pair more
+    than ``CAP`` characters apart, outside the fragment it decides."""
+    groups = _sync_groups(sides, tied)
+    every = [
+        p
+        for g, us in groups.items()
+        if g[2] != FINITE
+        for p in itertools.combinations(us, 2)
+    ]
+    size = len(_trim(product(x, y)).edges)
+    close: list[Pair] = []
+    if len(every) > 1:  # uses of one name read together keep others close
+        sync, exact, whole = _synchronized(
+            x, y, sides, tied, every, CAP, True, limit=LIMIT
+        )
+        if whole and _ruled_out(sync, sides, tied):
+            return "never", None
+        shown = _witness(a, b, how, sync, exact, sides, tied)
+        if shown is not None:
+            return "possible", shown
+    # Fewer pairs may yet rule out what all did not: each pair is read in
+    # its own interleaving, which holds it closest.
+    for pair in every[:PAIRS] or ([None] if groups else []):
+        pairs = [] if pair is None else [pair]
+        sync, _, whole = _synchronized(x, y, sides, tied, pairs, CAP, True, limit=LIMIT)
+        if whole and _ruled_out(sync, sides, tied):
+            return "never", None
+        if whole and pair is not None and len(sync.edges) <= CLOSE * size:
+            close.append(pair)
+    if 1 < len(close) < len(every):
+        sync, _, whole = _synchronized(x, y, sides, tied, close, CAP, True, limit=LIMIT)
+        if whole and _ruled_out(sync, sides, tied):
+            return "never", None
+    for cap, seek in SEEK:
+        part, targets, _ = _synchronized(
+            x, y, sides, tied, _sync_pairs(groups), cap, False, seek
+        )
+        shown = _witness(a, b, how, part, targets, sides, tied)
+        if shown is not None:
+            return "possible", shown
+    # Last, over characters (`_alphabet`): larger, but a character held is
+    # the one the word reads, so walks a class let agree drop.
+    sigma = _alphabet(x, y)
+    cx, cy = _concrete(x, sigma), _concrete(y, sigma)
+    pairs = every if len(every) > 1 else _sync_pairs(groups)
+    sync, exact, whole = _synchronized(
+        cx, cy, sides, tied, pairs, CAP, True, limit=LIMIT
+    )
+    if whole and _ruled_out(sync, sides, tied):
+        return "never", None
+    shown = _witness(a, b, how, sync, exact, sides, tied)
+    if shown is not None:
+        return "possible", shown
+    return "undecided", None
+
+
+# A witness is sought over one character for each the automata name, and one
+# more. The map sending every character they do not name to that one, and
+# each they name to itself, keeps every class's members (a class is a set of
+# named characters, or all but such a set), so it sends each accepting walk
+# to one, and keeps every two characters that are equal equal: a walk on
+# which the pairs agree is sent to one on which they agree, as far apart. So
+# a walk agrees, its pairs never more than ``cap`` apart, only where one over
+# these characters does; and there, a character held is the one the word
+# reads, not a class that two places may draw from apart.
+
+
+def _alphabet(*ns: NFA) -> list[str]:
+    """Each character a class of ``ns`` names, and one it does not."""
+    named: set[str] = set()
+    for n in ns:
+        for es in n.edges:
+            for lab, _, fx in es:
+                for x in (lab, *(how for _, how in fx)):
+                    if isinstance(x, Chars):
+                        named |= x.chars
+    return sorted(named) + [Chars(frozenset(named), True).pick()]
+
+
+def _concrete(n: NFA, sigma: list[str]) -> NFA:
+    """``n`` with each class, read or hidden, split into the characters of
+    ``sigma`` it holds."""
+
+    def split(x: Any) -> list[Any]:
+        if not isinstance(x, Chars):
+            return [x]
+        return [chars(c) for c in sigma if meet(x, chars(c)) is not None]
+
+    m = NFA(start=n.start, finals=set(n.finals))
+    for es in n.edges:
+        out: list[Edge] = []
+        for lab, t, fx in es:
+            hows = [[(k, h) for h in split(how)] for k, how in fx]
+            for one in split(lab):
+                for picked in itertools.product(*hows):
+                    out.append((one, t, tuple(picked)))
+        _spend(1 + len(out))
+        m.edges.append(out)
+    return m
+
+
+def _witness(
+    a: PathExpr,
+    b: PathExpr,
+    how: str,
+    sync: NFA,
+    targets: set[int],
+    sides: dict[str, tuple[PathExpr, Side]],
+    tied: frozenset[str],
+) -> dict[str, dict[str, Any]] | None:
+    """Bindings from a walk of ``sync`` to one of ``targets``, final states
+    reached with every pair read exactly, where they render and show
+    ``how``."""
+    if not targets:
+        return None
+    w = _agreed(_path_to(sync, targets), sides, tied)
+    if w is None:
+        return None
+    reading = _bindings(w, sides, tied)
+    if reading.conflicts or not _shows(a, b, how, reading.envs):
+        return None
+    return reading.envs
+
+
+def _ruled_out(
+    sync: NFA, sides: dict[str, tuple[PathExpr, Side]], tied: frozenset[str]
+) -> bool:
+    """Whether no walk of ``sync``, which holds every walk whose uses agree,
+    has them agree: it accepts none, or the counts rule out all it does."""
+    return not sync.finals or _counted_never(sync, sides, tied)
+
+
+def _together(
+    a: PathExpr,
+    b: PathExpr,
+    how: str,
+    x: NFA,
+    y: NFA,
+    sides: dict[str, tuple[PathExpr, Side]],
+    tied: frozenset[str],
+) -> tuple[str, dict[str, dict[str, Any]] | None]:
+    """`_read_together`, spending at most ``SYNC_STEPS`` of the second
+    count of ``how``, and none of the first: past them, ``"undecided"``. The count is of
+    steps, as the budget's, so the answer is a function of the expressions;
+    and it is never read as an answer."""
+    pool = _aside.get()
+    if pool is not None:
+        pool.setdefault(how, ASIDE)
+    inner = [SYNC_STEPS if pool is None else min(SYNC_STEPS, pool[how])]
+    given = inner[0]
+    token = _left.set(inner)
+    try:
+        return _read_together(a, b, how, x, y, sides, tied)
+    except Exhausted:
+        return "undecided", None
+    finally:
+        _left.reset(token)
+        if pool is not None:
+            pool[how] -= given - inner[0]
 
 
 __all__ = [

@@ -12,6 +12,7 @@ from wend import P, Param, SubPath, T, relate
 from wend._languages import (
     NFA,
     POSSIBLE,
+    SPLIT,
     Exhausted,
     Side,
     Unsupported,
@@ -24,6 +25,7 @@ from wend._languages import (
     chars,
     encode,
     language,
+    nonempty,
     relate_independent,
     relate_shared,
 )
@@ -85,6 +87,35 @@ def test_a_language_holds_every_rendering(e):
 ANY_PAIR = st.one_of(pairs(), renamed(), under_one_head())
 
 
+def vacuous(a, b):
+    """{"never"} where a side renders nothing. Then "always" and "never" are
+    both true (SEMANTICS §15.2). Either its language, read with each use of
+    a name apart, holds every rendering and is empty (a head declared
+    ``bool`` renders nothing, since no bool is a str or os.PathLike); or the
+    shared oracle finds it never the same as itself, which it is wherever it
+    renders, and neither the pool nor the small domain renders it: that the
+    oracle's proof is not taken alone."""
+    for e, side in ((a, "a"), (b, "b")):
+        if not nonempty(_lang(e, Side(side))):
+            return {"never"}
+        if relate_shared(e, e).same == "never" and not renders_somewhere(e):
+            return {"never"}
+    return set()
+
+
+def renders_somewhere(e, limit=20_000):
+    """Whether a pooled binding, or one of the small domain's first
+    ``limit``, renders ``e``."""
+    from small_domain_test import _render, domain, layered
+
+    if next(iter(renderings(e)), None) is not None:
+        return True
+    dom = domain(e, e)
+    names = sorted(dom)
+    combos = itertools.islice(layered([dom[k] for k in names]), limit)
+    return any(_render(e, dict(zip(names, c, strict=True))) is not None for c in combos)
+
+
 @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
 @given(pair=ANY_PAIR)
 def test_every_possible_relation_renders(pair):
@@ -130,7 +161,9 @@ def test_relate_agrees_with_the_oracle(pair):
             "always": {"always", "possible", "undecided"},
             "sometimes": {"sometimes", "always", "possible", "undecided"},
         }[mine]
-        assert exact in allowed, (a.pattern, b.pattern, how, mine, exact)
+        # Where a side renders nothing, "always" and "never" are both true.
+        vacuously = mine == "always" and exact in vacuous(a, b)
+        assert exact in allowed or vacuously, (a.pattern, b.pattern, how, mine, exact)
 
 
 def test_the_oracle_follows_pathlib_on_names():
@@ -281,7 +314,9 @@ def test_relate_agrees_with_the_shared_oracle(pair):
             "always": {"always", "possible", "undecided"},
             "sometimes": {"sometimes", "always", "possible", "undecided"},
         }[mine]
-        assert exact in allowed, (a.pattern, b.pattern, how, mine, exact)
+        # Where a side renders nothing, "always" and "never" are both true.
+        vacuously = mine == "always" and exact in vacuous(a, b)
+        assert exact in allowed or vacuously, (a.pattern, b.pattern, how, mine, exact)
 
 
 def test_shared_bindings_tie_a_name_across_sides():
@@ -432,3 +467,158 @@ def test_an_exhausted_budget_is_never_an_answer():
             continue
         assert got == whole, (k, got)
         break
+
+
+# -- uses read together (docs/SEMANTICS.md §15.3.8) ----------------------------------
+
+
+def test_a_typed_head_renders_its_type_or_nothing():
+    # A head declared int takes any value of a type of its own with
+    # __fspath__, so any text; one declared bool renders nothing, as no bool
+    # is a path. Neither is refused.
+    h, f = Param("h", type=int), Param("f", type=bool)
+    o = relate_shared(P(h) / "a", P("x") / "a")
+    assert o.same == "sometimes"
+    env = o.examples["same"]["a"]
+    assert P(h).render(env) == "x"
+    assert relate_shared(P(f) / "a", P(f) / "a").same == "never"
+    assert relate_independent(P(f) / "a", P("x")).inside == "never"
+
+
+def test_uses_read_together_decide_what_reading_them_apart_cannot():
+    p, q, n = Param("p"), Param("q"), Param("n")
+    # One text, its suffix dropped on one side and changed on the other:
+    # read apart, the left's {p}{q} could be the right's with ".txt" taken
+    # off; read together, the two stems are one stream and the left ends a
+    # segment early.
+    base = P("/") / T(t"{p}{q}")
+    assert relate_shared(
+        base.with_suffix("") / "a", base.with_suffix(".txt")
+    ).inside == ("never")
+    # Its stem changed to x is its suffix changed to .txt where q is x.txt.
+    base = P("/b") / T(t"{n}.txt") / q
+    o = relate_shared(base.with_stem("x"), base.with_suffix(".txt"))
+    assert o.same == "possible"
+    assert o.examples["same"]["a"]["q"] == "x.txt"
+    # A head and a field of one name emit one stream, the value's canonical
+    # text, which has no trailing "/": {x}/{x} is {x}/a where x is "a", and
+    # contains {x}/a/{x}.
+    o = relate_shared(P(p) / p, P(p) / "a")
+    assert o.same == "possible"
+    assert o.examples["same"]["a"] == {"p": "a"}
+    assert relate_shared(P(p) / p, P(p) / "a" / p).contains == "possible"
+    # A name used twice on one side.
+    assert relate_shared(P("a") / p / p, P("a") / "x" / "y").same == "never"
+    o = relate_shared(P("a") / p / p, P("a") / "x" / "x")
+    assert o.same == "possible"
+    assert o.examples["same"]["a"] == {"p": "x"}
+
+
+def test_a_name_split_twice_splits_alike():
+    # The stem of /{s...}/x{p} changed to ".." on the left and to "." on the
+    # right: the two names differ by a character, as their suffixes, one
+    # text's, are of one length; so the right, longer by two segments, is
+    # never below the left. Without the parts counted it is undecided.
+    p, n, s_ = Param("p"), Param("n"), SubPath("s")
+    base = P("/") / s_ / T(t"x{p}")
+    a = base.with_stem("..") / T(t"x{p}") / T(t"{n}.txt")
+    b = base.with_stem(".") / T(t"x{p}") / T(t"{n}.txt") / T(t"x{p}") / T(t"x{p}")
+    assert relate_shared(a, b).contains == "never"
+    sa, sb = Side("a", marked=frozenset({base})), Side("b", marked=frozenset({base}))
+    _lang(a, sa), _lang(b, sb)
+    dims = _count_dims({"a": (a, sa), "b": (b, sb)}, frozenset({"p", "n", "s"}))
+    parts = {d[1][-1] for d in dims if d[1][0] == SPLIT}
+    assert parts == {"stem", "suffix", "name"}
+    # Splits of one base on both sides are compared only where its names
+    # are tied: read independently, the two bases are two texts.
+    dims = _count_dims({"a": (a, sa), "b": (b, sb)}, frozenset())
+    assert not [d for d in dims if d[1][0] == SPLIT]
+    # A whole name and a stem are not compared as parts.
+    base = P("/") / T(t"x{p}") / s_
+    a, b = base.with_name("x.y"), base.with_suffix(".z")
+    sa, sb = Side("a", marked=frozenset({base})), Side("b", marked=frozenset({base}))
+    _lang(a, sa), _lang(b, sb)
+    dims = _count_dims({"a": (a, sa), "b": (b, sb)}, frozenset({"p", "s"}))
+    assert {d[1][-1] for d in dims if d[1][0] == SPLIT} == {"name"}
+
+
+def test_reading_together_out_of_steps_is_never_an_answer(monkeypatch):
+    # Under every allowance of the second count the oracle answers as with
+    # the whole of it, or leaves the relation undecided: a reading cut short
+    # is never taken as an automaton that is empty.
+    import wend._languages as L
+
+    p, q, n, s_ = Param("p"), Param("q"), Param("n"), SubPath("s")
+    base = P("/") / s_ / T(t"x{p}")
+    cases = [
+        (
+            (P("/") / T(t"{p}{q}")).with_suffix("") / "a",
+            (P("/") / T(t"{p}{q}")).with_suffix(".txt"),
+        ),
+        (P("a") / p / p, P("a") / "x" / "x"),
+        (
+            base.with_stem("..") / T(t"x{p}") / T(t"{n}.txt"),
+            base.with_stem(".") / T(t"x{p}") / T(t"{n}.txt") / T(t"x{p}") / T(t"x{p}"),
+        ),
+    ]
+    for a, b in cases:
+        whole = relate_shared(a, b)
+        for k in (0, 1, 10, 100, 1_000, 10_000, 100_000):
+            monkeypatch.setattr(L, "SYNC_STEPS", k)
+            got = relate_shared(a, b)
+            for how in HOWS:
+                assert got[how] in (whole[how], "undecided"), (k, a.pattern, how)
+        monkeypatch.undo()
+
+
+wp, wq, wn = Param("p"), Param("q"), Param("n")
+WORDS = [
+    # repeated names under deferred operations: word equations the uses
+    # read together settle, each way
+    (P("/") / T(t"{wp}{wq}")).with_suffix(""),
+    (P("/") / T(t"{wp}{wq}")).with_suffix(".txt"),
+    (P("/b") / T(t"{wn}.txt") / wq).with_stem("x"),
+    (P("/b") / T(t"{wn}.txt") / wq).with_suffix(".txt"),
+    P("a") / wp / wp,
+    P(wp) / wp,
+    P(wp) / "a",
+    P("a") / T(t"{wp}{wq}") / T(t"{wq}{wp}"),
+    P("a") / T(t"{wp}.txt") / wp,
+    (P("/") / SubPath("s") / T(t"x{wp}")).with_stem(".."),
+    (P("/") / SubPath("s") / T(t"x{wp}")).with_stem("."),
+    (P("a") / T(t"{wp}-{wq}") / wq).with_stem(t"{wp}"),
+]
+TAILS = [lambda e: e, lambda e: e / "a", lambda e: e / T(t"x{wp}"), lambda e: e / wq]
+
+
+@st.composite
+def word_pairs(draw):
+    a, b = draw(st.sampled_from(WORDS)), draw(st.sampled_from(WORDS))
+    return draw(st.sampled_from(TAILS))(a), draw(st.sampled_from(TAILS))(b)
+
+
+@settings(max_examples=150, deadline=None, suppress_health_check=list(HealthCheck))
+@given(pair=st.one_of(word_pairs(), ANY_PAIR))
+def test_shared_never_and_always_hold_on_a_small_domain(pair):
+    # The exhaustive control of tests/small_domain_test.py: every binding of a
+    # small domain, rendered; it shares nothing with the oracle.
+    from small_domain_test import counterexample
+
+    a, b = pair
+    o = oracle_shared(a, b)
+    for how in HOWS:
+        if o[how] in ("never", "always"):
+            env = counterexample(a, b, how, o[how], limit=4_000)
+            assert env is None, (a.pattern, b.pattern, how, o[how], env)
+
+
+@settings(max_examples=150, deadline=None, suppress_health_check=list(HealthCheck))
+@given(pair=word_pairs())
+def test_every_possible_word_relation_renders(pair):
+    a, b = pair
+    o = oracle_shared(a, b)
+    for how in HOWS:
+        if o[how] in POSSIBLE:
+            env = o.examples[how]["a"]
+            pa, pb = a.render(own(a, env)), b.render(own(b, env))
+            assert lexically(pa, pb) == how, (a.pattern, b.pattern, how, pa, pb)

@@ -392,6 +392,12 @@ def _construct(tt: Any, texts: list[str]) -> list[Any]:
     return out
 
 
+def construct(declared: Any, text: str) -> list[Any]:
+    """``T(text)`` for each type ``T`` that ``declared`` admits and that takes
+    the text (see `_construct`), without repeats."""
+    return _distinct([v for t in _members(declared) for v in _construct(t, [text])])
+
+
 def _distinct(values: list[Any]) -> list[Any]:
     """``values`` without repeats, where values of different types differ."""
     if len(values) < 2:

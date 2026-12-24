@@ -7,10 +7,43 @@ the behaviour it changed, and why. Newest first.
 
 | change | 0.5 | now | why |
 |---|---|---|---|
+| `render` of a path made of one parameter alone, bound to a `str` subclass (`P(root)` with a `(str, Enum)` member) | the member itself, equal to the path but printed as `SM.A` | a plain `str`, `data/a` | a rendered path is text, as every longer one was |
 | `os.fspath` (and `open`) of evidence checked with `fs=` on another filesystem | the path's text, which `open` looked up on the local disk | `TypeError`; use `str(evidence.path)` with that filesystem | the check was not of the local path |
 | The type of `e.checked()` where `File` is only ensured, and of `e.confirmed()` where it is only required | `Checked[..., IsFile]`, `Confirmed[..., IsFile]` | `Checked[..., Unspecified]`, `Confirmed[..., Unspecified]` | that phase found no file |
 | `Checked(path)` and `Confirmed(path)` where a parameterised type is expected | accepted by type checkers | rejected | no check was made |
 | `bind` of a parameter inside a format spec, as `wid` in `t"{n:0{wid}d}"`, to a value its declaration refuses | accepted, and formatted into the path | `InvalidBindingError`, as `render` raises | `bind` and `render` accept the same values (#138) |
+| `with_stem` that names a path `..`: the stem `..` of a name without a suffix, or `.` of a name ending in a dot, as `(P("a") / p).with_stem(s)` with `p="a."`, `s="."` | `a/..`, as in pathlib | `PathOperationError` | no binding of a segment or a sub-path may add a `..` (docs/SEMANTICS.md §5, §8). A literal `P("a/b").with_stem("..")` is refused too, so that `bind` and `render` agree; write `with_name("..")` |
+| `with_name(n)` with `n` bound to `..`, where the base's last segment is known only once bound, as `(P("a") / SubPath("d")).with_name(n)` | `a/..` | `InvalidBindingError`, as it was for other bases | the same |
+| a value that renders unlike the choice it equals (`1.0` or `True` for `choices={1}`) or unlike the declared `int`, `float` or `str` it is an instance of (`True` for `type=int` in `{n}`) | accepted silently; most such paths never matched again | the same path, with a `WendWarning` | the declaration names no value that renders that path; a later release will refuse it (#95) |
+| `choices=[1, True]`: listed choices that are equal but differ in type or `repr` | the first kept, silently | the same, with a `WendWarning` | the other was declared and lost; a later release will refuse it (#95) |
+| `match` and `glob` for `type=SomeEnum` whose members are not read by `SomeEnum(text)` (`Colour.RED`, an `IntEnum`'s `1`), and `type=Path` at a head or in a `SubPath` | no match | the member, or a `Path` | `render` wrote those paths (#95) |
+| `match` where two members of declared `Enum`s render alike: under a spec (`{split:.1}` for `train` and `t`), or as equal members of two classes (`type=I \| J`) | the one read by its value, or no match | `AmbiguousMatchError` | both render the path (#95) |
+
+### Finding and fixing `WendWarning`s
+
+A `WendWarning` changes no path in this release. To find what a later release will refuse, run the
+program or its tests with the warnings as errors:
+
+```py
+warnings.filterwarnings("error", category=wend.WendWarning)
+```
+
+As an error, the warning also stops a `match` or `glob` at a path whose reading a later
+release will just leave out, and passes through `PathOf` instead of failing validation.
+So use it to find such code, not in production.
+
+What usually causes them, and what to do:
+
+| cause | fix |
+|---|---|
+| pandas reads an integer column with missing values as `float64`, so a code `1` arrives as `1.0` and renders `1.0` | read it with a nullable type (`dtype_backend="pyarrow"`, or `astype("Int64")`), or bind `int(v)` |
+| a `bool` bound to a `type=int` parameter | bind `int(flag)`, use `{flag:d}`, or declare `type=bool` to keep `True` and `False` |
+| a NumPy scalar or an enum member in an `{x!r}` field | use `{x}` or `{x!s}`, or bind `x.item()` or `x.value` |
+| choices that list one value twice, as `["train", Split.TRAIN]` | list the one `match` should return |
+
+Paths already written under the old text (`trips/1.0`) are not found by the corrected
+binding (`trips/1`): rename them, or declare the value that renders them
+(`choices=[1.0, 2.0]`), which reads them back.
 
 ## From 0.2 to 0.3
 

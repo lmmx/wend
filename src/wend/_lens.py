@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from ._expr import P, PathExpr, _make_env
 from ._flavour import refuse_windows
+from ._match import _ambiguous
 from .errors import (
     AmbiguousMatchError,
     NotInvertibleError,
@@ -85,7 +86,7 @@ class Lens:
             except NotInvertibleError:
                 return out
             if len(readings) > 1:
-                raise AmbiguousMatchError(out, self.target.match_all(out))
+                raise _ambiguous(self.target, out, self.target.match_all(out))
         return out
 
     def __call__(self, path: Any, mapping: Any = None, /, **extra: Any) -> Path:

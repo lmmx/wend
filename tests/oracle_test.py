@@ -77,7 +77,7 @@ LITERALS = [
 ]
 SUFFIXES = ["", ".json", ".tar.gz", ".", "json", "a/b"]
 NAMES = ["new.txt", "", ".", "a/b", "..", ".rc", "z"]
-STEMS = ["st", "", ".s"]
+STEMS = ["st", "", ".s", ".", ".."]
 
 starts = st.sampled_from(["root", "/", "/base", "rel", ".", "a/b.c", "x.tar.gz"])
 steps = st.lists(
@@ -118,6 +118,14 @@ wild_env = st.fixed_dictionaries(
 )
 
 
+def renamed(path, op, arg):
+    """pathlib's operation, but for the stem that names a path ".." (§5)."""
+    out = getattr(path, op)(arg)
+    if op == "with_stem" and out.name == "..":
+        raise ValueError("a stem that names the path '..'")
+    return out
+
+
 def build(start, prog, trace=None):
     """Return (wend expression or construction exception, oracle function)."""
     if start == "root":
@@ -151,7 +159,7 @@ def build(start, prog, trace=None):
             oracle = lambda e, prev=prev: prev(e).parent  # noqa: E731
             make = lambda x: x.parent  # noqa: E731
         else:
-            oracle = lambda e, prev=prev, o=op, a=arg: getattr(prev(e), o)(a)  # noqa: E731
+            oracle = lambda e, prev=prev, o=op, a=arg: renamed(prev(e), o, a)  # noqa: E731
             make = lambda x, o=op, a=arg: getattr(x, o)(a)  # noqa: E731
         if isinstance(expr, Exception):
             continue

@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator
 from operator import eq
 from typing import Any, Literal
 
+from ._alike import quietly
 from ._expr import (
     Deferred,
     HeadParam,
@@ -29,10 +30,12 @@ from ._expr import (
 from ._flavour import POSIX, WINDOWS
 from ._match import (
     Match,
+    _ambiguous,
     _match_seg,
     _path_readings,
     _seg_fast,
     _unify,
+    _verified,
     match_all,
     seg_plan,
 )
@@ -40,7 +43,6 @@ from .errors import (
     AmbiguousMatchError,
     NotInvertibleError,
     NotStaticError,
-    WendError,
     _ambiguity_handler,
     _check_option_keywords,
 )
@@ -420,7 +422,7 @@ def _discover(
 
     # Whether a path the walk found is there under the name its bindings render.
     same = _fs_windows.Finder(fs).same if windows else eq
-    render = e._compiled.render
+    render = quietly(e._compiled.render)  # `_verified` has reported each reading
     found: dict[str, dict[str, Any]] = {}
     clashes: dict[str, list[dict[str, Any]]] = {}
     walked = ends(base, start, {}) if on_entry else walk(base, start, {})
@@ -428,10 +430,7 @@ def _discover(
         # Unless links are followed, a link is neither a file nor a directory.
         if kind is not None and kind_of(path, follow_symlinks=follow_symlinks) != kind:
             continue
-        try:
-            if not same(render(env), path):
-                continue
-        except WendError, ValueError:
+        if not _verified(e, env, path, same):
             continue
         prev = found.setdefault(path, env)
         if prev is not env and not _same(prev, env):
@@ -461,7 +460,7 @@ def _discover(
                 pass
     for path in sorted(clashes):
         del found[path]
-        error = AmbiguousMatchError(path, [{**keep, **r} for r in clashes[path]])
+        error = _ambiguous(e, path, [{**keep, **r} for r in clashes[path]])
         if on_ambiguous is None:
             raise error
         on_ambiguous(error)

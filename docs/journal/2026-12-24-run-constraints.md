@@ -165,5 +165,5 @@ the split, and the Hub's uploads and deletions are not covered.
 **[Definition]** Settled by the maintainer: comparing two runs is a function of its own,
 `relate_runs(a, b, *constraints)`, beside `relate`. `relate` ties every name by default, and
 `relate_runs` frees every name not mentioned, so one function would give a name left out two
-meanings. `relate` keeps its signature and its modes. `relate_runs` stays experimental until
-it is moved to the public API. The public form of `Runs` is not settled.
+meanings. `relate` keeps its signature and its modes. #150 moves `relate_runs`, `Same`
+and `Differ` to the public API. The public form of `Runs` is not settled.

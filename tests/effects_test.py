@@ -36,6 +36,7 @@ from wend import (
     P,
     Param,
     Readable,
+    Segment,
     Step,
     SubPath,
     T,
@@ -804,20 +805,66 @@ def watches(port):
     return port.observes and not port.verbs
 
 
-def parent_shared(px, py):
-    """Whether two rendered paths share a directory above both, other than
-    their anchor: one that may be missing."""
+def shared_parent(px, py):
+    """The deepest directory above both of two rendered paths, as its anchor and
+    segments: None if that is their anchor, which cannot be missing."""
     (ax, sx), (ay, sy) = _segments(px), _segments(py)
     if ax != ay:
-        return False
+        return None
     j = 0
     while j < min(len(sx), len(sy)) and sx[j] == sy[j]:
         j += 1
-    return 0 < j < min(len(sx), len(sy))
+    return (ax, sx[:j]) if 0 < j < min(len(sx), len(sy)) else None
+
+
+def needs_inside(port, path, directory):
+    """Whether the port requires its path to exist, below ``directory``. Its
+    step fails while the directory is missing, so never makes it (§15.4)."""
+    anchor, segments = directory
+    a, s = _segments(path)
+    return bool(port.requires & {"exists", "read", "list"}) and (
+        a == anchor and len(s) > len(segments) and s[: len(segments)] == segments
+    )
 
 
 @settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(s=steps())
+# Each may make data/ while the other checks that it may create its own path.
+@example(
+    s={
+        "s0": Step(p0=P("data/b").requires(Creatable).ensures(File)),
+        "s1": Step(p0=P("data/a").requires(Creatable).ensures(File)),
+    }
+)
+# s1 reads below data/, so neither step can make data/ for the other.
+@example(
+    s={
+        "s0": Step(p0=P("data/b").requires(Creatable).ensures(File)),
+        "s1": Step(
+            p0=P("data/a/a").requires(Readable),
+            p1=P("data/a").requires(Creatable).ensures(File),
+        ),
+    }
+)
+# What s1 reads is not below a/, or only for some p: either may make a/.
+@example(
+    s={
+        "s0": Step(p0=P("a/b").requires(Creatable).ensures(File)),
+        "s1": Step(
+            p0=P("other/x").requires(Readable),
+            p1=P("a/a").requires(Creatable).ensures(File),
+        ),
+    }
+)
+@example(
+    s={
+        "s0": Step(p0=P("a/b").requires(Creatable).ensures(File)),
+        "s1": Step(
+            p0=(P(Segment("p")) / "y").requires(Readable),
+            p1=P("a/a").requires(Creatable).ensures(File),
+        ),
+    }
+)
 def test_order_and_stages_hold_for_every_rendered_run(s):
     # The oracle: render every port under pooled bindings, and compare the
     # paths as strings. Wherever a written path touches a read one (or one
@@ -825,7 +872,8 @@ def test_order_and_stages_hold_for_every_rendered_run(s):
     # path touches a read one, the reader must; two steps whose paths touch,
     # where either changes its path (or its effect is unknown), must never
     # share a stage; nor two that create paths below a directory that may be
-    # missing, where either checks it may create its own.
+    # missing, where either checks it may create its own and neither needs a
+    # path inside that directory.
     g = EffectGraph(s)
     order, stages = g.order(), g.stages()
     assert (order is None) == bool(g.cycles()) == (stages is None)
@@ -839,8 +887,12 @@ def test_order_and_stages_hold_for_every_rendered_run(s):
                 continue
             how = lexically(px, py)
             if how is None:
-                if x.supplies and y.supplies and parent_shared(px, py):
-                    if x.checks_creation or y.checks_creation:
+                if x.supplies and y.supplies and (d := shared_parent(px, py)):
+                    if (x.checks_creation or y.checks_creation) and not any(
+                        needs_inside(p, path, d)
+                        for p, path in paths
+                        if p.step in (x.step, y.step) and path is not None
+                    ):
                         apart.add(frozenset((x.step, y.step)))
                 continue
             # An anchor ("/", ".") exists: making a path below it makes no

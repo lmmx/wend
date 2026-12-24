@@ -655,6 +655,10 @@ encoding ty 0.0.90 cannot be both sound and precise (typed-core addendum A.3).
     declarations) had made the round trip 88%, with 415 mismatches. After the fix it
     was 99.3%.
   - §4.6 states only the final form.
+  - Narrowed again on 2026-12-24: matching also needs that no parameter with a type or
+    choices is formatted in two ways. `c_{n:04d}/{n}` with an `int` `n` reads `c_0007/7`
+    as 7, and its pattern alone reads nothing there, since `0007` and `7` agree only as
+    integers (`patterns_test::test_a_parameter_formatted_twice_is_read_by_its_type`).
 - **[Narrowed] §2.1, "containment always".** It holds for the *lexical* half only. The
   physical half (realpath) is checked at a moment, like a state, and a symlink made
   later ends it (SEMANTICS.md §10.1 as corrected; confined runs §4).

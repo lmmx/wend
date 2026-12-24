@@ -48,6 +48,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
+from wend._alike import quietly
 from wend._expr import (
     REL,
     Const,
@@ -772,8 +773,10 @@ def _splice(p: Param, side: Side) -> NFA:
     return _held(lang, side, p.name, FSPATH, held)
 
 
-def _with_name(n: NFA, name: NFA) -> NFA:
-    name = compact(product(name, product(NONEMPTY, NOT_DOT)))
+def _with_name(n: NFA, name: NFA, literal: str | None) -> NFA:
+    # Only a name written as ".." is one: a binding gives none (§5).
+    ok = product(NONEMPTY, NOT_DOT) if literal == ".." else NAME_OK
+    name = compact(product(name, ok))
     return _last(
         n, FST([(0, None, name, 1), (1, SEGCHAR, None, 2), (2, SEGCHAR, None, 2)], {2})
     )
@@ -816,15 +819,22 @@ def _with_stem(n: NFA, stem: NFA) -> NFA:
         n,
         FST(
             [
-                # with a suffix: u dropped, the stem (not empty) added, ".v" kept
-                (0, None, compact(product(stem, NONEMPTY)), 1),
+                # with a suffix: u dropped, the stem (not empty) added, ".v" kept,
+                # where v is not empty if the stem is ".": the name is not ".."
+                (0, None, compact(product(stem, product(NONEMPTY, NOT_DOT))), 1),
+                (0, None, compact(product(stem, text("."))), 7),
+                (7, SEGCHAR, None, 7),
+                (7, NONDOT, None, 8),
+                (8, SEGCHAR, None, 8),
+                (8, DOT, "copy", 9),
+                (9, NONDOT, "copy", 3),
                 (1, SEGCHAR, None, 1),
                 (1, NONDOT, None, 2),
                 (2, SEGCHAR, None, 2),
                 (2, DOT, "copy", 3),
                 (3, NONDOT, "copy", 3),
                 # without one: the name dropped, the stem is the new name
-                (0, None, compact(product(stem, product(NONEMPTY, NOT_DOT))), 5),
+                (0, None, compact(product(stem, NAME_OK)), 5),
                 (5, DOT, None, 5),
                 (5, NONDOT, None, 6),
                 (6, NONDOT, None, 6),
@@ -837,6 +847,7 @@ def _with_stem(n: NFA, stem: NFA) -> NFA:
 # -- expressions -------------------------------------------------------------------
 
 
+@quietly
 def language(e: PathExpr, side: str = "a") -> NFA:
     """Every path ``e`` renders, over all bindings, as an automaton whose
     edges record which of ``e``'s parameters emit each character. Raises
@@ -893,7 +904,7 @@ def _deferred_raw(h: Deferred, side: Side) -> NFA:
         drop = FST([(0, SEGCHAR, None, 1), (1, SEGCHAR, None, 1)], {1}, sep=False)
         return union(product(base, anchor_only), _last(base, drop))
     if h.op == "with_name":
-        return _with_name(base, _arg_text(h.arg, side))
+        return _with_name(base, _arg_text(h.arg, side), h.arg.literal)
     if h.op == "with_suffix":
         if not isinstance(h.arg, str):
             raise Unsupported("dynamic suffix")
@@ -1134,6 +1145,7 @@ def _shows(a: PathExpr, b: PathExpr, how: str, envs: dict[str, dict[str, Any]]) 
 Fixed = dict[str, dict[tuple[str, Any], Any]]
 
 
+@quietly
 def relate_independent(
     a: PathExpr, b: PathExpr, *, depth: int = 2, fixed: Fixed | None = None
 ) -> Answer:
@@ -1208,6 +1220,7 @@ def _relate(
     return Answer(out["same"], out["inside"], out["contains"], examples)
 
 
+@quietly
 def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
     """The relation of ``a`` and ``b`` under shared bindings (SEMANTICS
     §15.1): a name of both takes one value on both sides, so its uses on both

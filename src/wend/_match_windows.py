@@ -13,12 +13,12 @@ rendering it and comparing with `PureWindowsPath`. There is no regex plan.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from enum import EnumType
 from functools import lru_cache
 from pathlib import PureWindowsPath
 from typing import Any
 
 from . import _spec
+from ._alike import collecting
 from ._expr import (
     Deferred,
     Field,
@@ -32,9 +32,17 @@ from ._expr import (
     windows_splice_value,
 )
 from ._flavour import combine, names_of
-from ._match import _UNSET, _accept, _same, _texts_of, _type_values, _with_members
+from ._match import (
+    _UNSET,
+    _path_values,
+    _same,
+    _texts_of,
+    _type_values,
+    _verified,
+    _with_members,
+)
 from ._params import Param
-from .errors import NotInvertibleError, WendError
+from .errors import NotInvertibleError
 
 
 def loose(s: str) -> str:
@@ -55,7 +63,8 @@ def _invert(text: str, spec: str, conversion: str | None, declared: Any) -> list
 
     A type may read one case only (``True``), so others are tried. The first to
     give a value of some type decides that type, so text, and any type that keeps
-    the case of its text, is read as the path spells it.
+    the case of its text, is read as the path spells it. Not so an int, which is
+    another int in another case under ``c``.
     """
     want = loose(text)
 
@@ -69,16 +78,9 @@ def _invert(text: str, spec: str, conversion: str | None, declared: Any) -> list
             v
             for v in _spec.invert(t, spec, conversion, declared, same)
             if type(v) not in types
+            or (type(v) is int and not any(_same(v, o) for o in out))
         ]
     return out
-
-
-def _enumerated(p: Param) -> Any:
-    """The values ``p`` lists, by its choices or as an enum type, if any."""
-    if p.choices is not None:
-        return p.choices
-    kinds = () if p.type is None else _spec._members(p.type)
-    return [m for t in kinds if isinstance(t, EnumType) for m in t]
 
 
 def _folded(values: Any, render: Any) -> dict[str, tuple[Any, ...]]:
@@ -93,27 +95,31 @@ def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     values = _type_values(f, text, env, _invert)
     src = f.source
     assert isinstance(src, Param)  # `_type_values` refuses the others
-    listed = _enumerated(src)
-    if not listed:
+    if src._named is None:
         return values
-    texts = _folded(listed, lambda m: _render_field(f, {**env, src.name: m}))
-    return _with_members(values, texts.get(loose(text), ()))
+    with collecting():  # the search's own renderings: no binding to warn of
+        texts = _folded(src._named, lambda m: _render_field(f, {**env, src.name: m}))
+    return _with_members(src, values, texts.get(loose(text), ()))
+
+
+def _path_text(p: Param, value: Any, splice: bool) -> str:
+    if splice:
+        return combine("", windows_splice_value(p, value))
+    return windows_head_value(p, value)
 
 
 @lru_cache(maxsize=1024)
 def _path_members(p: Param, splice: bool) -> dict[str, tuple[Any, ...]]:
-    if splice:
-        return _folded(
-            _enumerated(p), lambda m: combine("", windows_splice_value(p, m))
-        )
-    return _folded(_enumerated(p), lambda m: windows_head_value(p, m))
+    return _folded(p._named or (), lambda m: _path_text(p, m, splice))
 
 
 def path_readings(p: Param, text: str, splice: bool) -> list[Any]:
     """The values a head (``splice=False``) or SubPath parameter reads from
     the path text ``text``."""
-    values = [text] if _accept(p, text) else []
-    return _with_members(values, _path_members(p, splice).get(loose(text), ()))
+    values = _path_values(p, text, splice, _path_text)
+    if p._named is None:
+        return values
+    return _with_members(p, values, _path_members(p, splice).get(loose(text), ()))
 
 
 def unify(env: dict[str, Any], name: str, value: Any) -> dict[str, Any] | None:
@@ -232,6 +238,10 @@ def normal(path: Any) -> PureWindowsPath:
     return PureWindowsPath(s)
 
 
+def same_path(a: str, b: str) -> bool:
+    return PureWindowsPath(a) == PureWindowsPath(b)
+
+
 def match_all(
     expr: PathExpr, path: PureWindowsPath, limit: int
 ) -> list[dict[str, Any]]:
@@ -241,11 +251,7 @@ def match_all(
     for env in _candidates(expr, path):
         if any(all(_same(env[k], o[k]) for k in env) for o in out):
             continue
-        try:
-            ok = PureWindowsPath(expr.render(env)) == path
-        except WendError, ValueError:
-            continue
-        if ok:
+        if _verified(expr, env, str(path), same_path):
             out.append(env)
             if len(out) >= limit:
                 break

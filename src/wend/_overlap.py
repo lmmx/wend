@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
+from ._alike import quietly
 from ._expr import (
     REL,
     Const,
@@ -725,14 +726,14 @@ def _deferred_shapes(d: Deferred, assumed: _Assumed) -> list[Shape]:
                         texts.add(PurePosixPath(t).with_stem(literal).name)
                     except ValueError:
                         pass
-                return Item(Lang.finite(texts))
-            # The stem "..", or "." before the suffix ".", makes the name "..".
-            return Item(_any_segment(("", ".") if literal in (".", "..") else EXCLUDED))
+                return Item(Lang.finite(texts - {".."}))  # refused (§5)
+            return Item(_any_segment(EXCLUDED))
 
         return [x for b in base for x in _rename(b, restemmed)]
     return [TOP]  # join (an AnyPath operand) and relative_to
 
 
+@quietly
 def shapes(
     e: PathExpr, *, builtin_values: bool = False
 ) -> tuple[list[Shape], frozenset[str]]:
@@ -998,6 +999,7 @@ def _build_render_index(e: PathExpr) -> dict[str, list[dict[str, Any]]] | None:
     return index
 
 
+@quietly
 def overlaps(
     a: Any,
     b: Any,

@@ -331,6 +331,35 @@ Paths are compared as rendered strings, not as files: a symlink, a `..`, or a re
 an absolute spelling of one file are two paths to the graph
 ([SEMANTICS.md §15](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#15-relations-between-families)).
 
+## Across runs of one step
+
+A step is often run many times, once for each day or file. [`relate_runs`][wend.relate_runs]
+says whether two different runs may write one path, without listing them.
+[`Same`][wend.Same] names what every run shares, and [`Differ`][wend.Differ] what tells two
+runs apart:
+
+```pycon
+>>> from wend import Differ, Same, relate_runs
+>>> month = P(root) / T(t"{Param('month', type=int):02d}-{Param('service')}.csv")
+>>> relate_runs(month, month, Same("root"), Differ("service", "month")).same
+'never'
+>>> pair = P(root) / T(t"{Param('src')}-{Param('dst')}.csv")
+>>> found = relate_runs(pair, pair, Same("root"), Differ("src", "dst"))
+>>> found.same
+'sometimes'
+>>> ex = found.examples[0]
+>>> ex.a_path == ex.b_path, ex.a_bindings == ex.b_bindings
+(True, False)
+```
+
+The second name cannot be split back: `x-y` to `z` and `x` to `y-z` are both `x-y-z.csv`.
+Declaring what the parts can be, with `choices` or a type, or giving each its own
+directory, tells the runs apart.
+
+`"never"` is a proof for values of builtin types. Only `"never"` says that two runs are
+apart: count `"unknown"` as a possible collision. wend takes your word for which names tell
+runs apart, and two runs alike in all of them do collide.
+
 ## Errors
 
 Each failed condition raises a [`ConditionError`][wend.ConditionError]. Its `path` is the
@@ -403,7 +432,8 @@ filesystem.
 
 - [`wend.conditions`][wend.conditions], [`Step`][wend.Step],
   [`PathExpr.check`][wend.PathExpr.check], [`PathExpr.confirm`][wend.PathExpr.confirm],
-  [`wend.errors`][wend.errors], [`relate`][wend.relate], [`wend.effects`][wend.effects]
+  [`wend.errors`][wend.errors], [`relate`][wend.relate],
+  [`relate_runs`][wend.relate_runs], [`wend.effects`][wend.effects]
 - [SEMANTICS.md §10](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#10-conditions)
   (conditions), [§11](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#11-unions-and-queries)
   (unions and `first`) and [§12](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#12-schemas)

@@ -121,15 +121,15 @@ WIN_TEMPLATES = [
 ]
 WIN_SUFFIXES = [*SUFFIXES, ".a:b", ".a\\b", ". ", ".t"]
 WIN_NAMES = [*NAMES, "C:x", "a\\b", "x.", "NUL", "aux.c", "x:y", "OK"]
-WIN_STEMS = [*STEMS, "con", "a\\b", ".", "..", "s:t", "s "]
+WIN_STEMS = [*STEMS, "con", "a\\b", "s:t", "s "]
 WIN_SIBLINGS = [*SIBLINGS, "D:x", "\\x", "C:y", "a\\b", "//s/h/x"]
 WIN_COUSINS = [*COUSINS, "..\\o", "C:x", "\\x", "/abs", "x:y", "./x:y"]
 win_terms = terms_over(
     WIN_LITERALS,
     WIN_TEMPLATES,
     WIN_SUFFIXES,
-    WIN_NAMES,
-    WIN_STEMS,
+    [*WIN_NAMES, W],
+    [*WIN_STEMS, W],
     WIN_SIBLINGS,
     WIN_COUSINS,
 )
@@ -254,8 +254,8 @@ safe_terms = st.recursive(
         st.tuples(st.just("join"), kids, kids),
         st.tuples(st.just("parent"), kids),
         st.tuples(st.just("with_suffix"), kids, st.sampled_from(WIN_SUFFIXES)),
-        st.tuples(st.just("with_name"), kids, st.sampled_from(WIN_NAMES)),
-        st.tuples(st.just("with_stem"), kids, st.sampled_from(WIN_STEMS)),
+        st.tuples(st.just("with_name"), kids, st.sampled_from([*WIN_NAMES, W])),
+        st.tuples(st.just("with_stem"), kids, st.sampled_from([*WIN_STEMS, W])),
         st.tuples(
             st.just("tfield"),
             st.sampled_from(["name", "stem", "suffix"]),
@@ -304,6 +304,54 @@ def test_bindings_cannot_escape_a_literal_base(term, env, base, data):
             assert _storable(made), (expr, env, out, made)
         if os.name == "nt" and out.is_absolute():
             assert os.path.abspath(got[1]) == got[1]
+
+
+OUTER = {
+    "parent": lambda e: e.parent,
+    "with_suffix": lambda e: e.with_suffix(".x"),
+    "with_name": lambda e: e.with_name("x"),
+    "with_name bound": lambda e: e.with_name(W),
+    "with_stem": lambda e: e.with_stem("x"),
+    "with_stem bound": lambda e: e.with_stem(W),
+    "sibling": lambda e: e.sibling("x"),
+}
+
+
+@SETTINGS
+@given(safe_terms, st.sampled_from(sorted(OUTER)), win_envs, bases)
+def test_an_operation_leaves_a_literal_base_only_from_the_base(term, op, env, base):
+    """§8: as for POSIX expressions, only where the path is the base itself."""
+    try:
+        whole = P(base, flavour="windows") / build(term, "windows")
+        expr = OUTER[op](whole)
+    except PathOperationError, TypeError, ValueError:
+        return
+    got = wend_outcome(lambda: expr.render(env))
+    if got[0] != "ok":
+        return
+    out = PureWindowsPath(got[1])
+    assert ".." not in out.parts, (expr, env, out)
+    if not out.is_relative_to(base):
+        event("outside")
+        assert PureWindowsPath(whole.render(env)) == PureWindowsPath(base)
+
+
+@pytest.mark.parametrize("flavour", ["posix", "windows"])
+def test_a_name_bound_to_dotdot_is_one_error_on_every_route(flavour):
+    base = P("a", flavour=flavour) / SUB
+    e, env = base.with_name(W), {"sub": "d", "w": ".."}
+    for route in (
+        lambda: e.render(env),
+        lambda: e.compile().render(env),
+        lambda: e.bind(env),
+        lambda: e.bind(w="..").render(sub="d"),
+    ):
+        with pytest.raises(InvalidBindingError):
+            route()
+    s = base.with_stem(W)
+    for route in (lambda: s.render(env), lambda: s.bind(env)):
+        with pytest.raises(PathOperationError):
+            route()
 
 
 # -- storable names (§16.3) -----------------------------------------------------------

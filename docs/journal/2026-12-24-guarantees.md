@@ -168,4 +168,4 @@ Checker errors on `src/`, `tests/` and `examples/` are as many as before, in bot
 - **Unions** declare nothing in types. More than six conditions in one call add no atoms; chain
   the calls.
 - **Kinds.** `File` must come first in `requires` for a join below it to be an error.
-- Only Pyright and ty are checked, at the pinned versions, and not in CI.
+- Only Pyright and ty are checked, at the pinned versions, in the `types` job of CI.

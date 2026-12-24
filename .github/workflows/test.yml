@@ -5,6 +5,12 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      checkers:
+        description: "Pyright and ty in the types job: the pinned versions, or the latest"
+        type: choice
+        options: [pinned, latest]
+        default: pinned
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -97,3 +103,39 @@ jobs:
 
       - name: Run the privileged tests as root
         run: sudo env WEND_REQUIRE_PRIVILEGED=1 .venv/bin/python -m pytest -m privileged -p no:cacheprovider
+
+  types:
+    # What wend's static types claim, held against what the program does, in
+    # Pyright and ty (experiments/typed_core, versions pinned in checkers.py).
+    # The last step breaks one typing rule at a time and expects the steps
+    # above it to fail, so a harness that stopped looking fails too.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WEND_CHECKERS: ${{ inputs.checkers || 'pinned' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync --group test
+
+      - name: Accepted uses and marked misuses
+        run: uv run python experiments/typed_core/check.py
+
+      - name: Generated expressions
+        run: uv run python experiments/typed_core/soundness.py 400 1
+
+      - name: Generated pipelines, run on disk
+        run: |
+          for seed in 0 1 2; do
+            uv run python experiments/typed_core/pipelines.py 60 $seed
+          done
+
+      - name: Each broken rule is caught
+        run: uv run python experiments/typed_core/mutants.py

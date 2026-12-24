@@ -312,7 +312,10 @@ def _has_params(term) -> bool:
         return any(isinstance(x.value, Param) for x in term[1].interpolations)
     if kind == "lit":
         return False
-    return any(isinstance(t, tuple) and _has_params(t) for t in term[1:])
+    return any(
+        isinstance(t, Param) or (isinstance(t, tuple) and _has_params(t))
+        for t in term[1:]
+    )
 
 
 def _operand_len(p: Param, at_head: bool) -> int | None:
@@ -422,6 +425,14 @@ def _renamed(q: PurePath, r: Rules) -> PurePath:
     return q
 
 
+def _field_text(p: Param, env: dict) -> str:
+    """§4: the text of the plain field ``{p}``."""
+    text = format(_checked(p, env[p.name]), "")
+    if "/" in text or "\x00" in text:
+        raise Invalid("field contains a separator or NUL")
+    return text
+
+
 def evaluate(term, env: dict, at_head: bool = True, r: Rules = POSIX):
     term = _plain(term)
     kind = term[0]
@@ -452,8 +463,15 @@ def evaluate(term, env: dict, at_head: bool = True, r: Rules = POSIX):
                 cur = cur.parent if part == ".." else cur / f"./{part}"
             return r.join(cur, literal_path(term[3], r)) if term[3] else cur
         if kind in ("with_suffix", "with_name", "with_stem"):
-            a = evaluate(term[1], env, at_head, r)
-            return _renamed(getattr(a, kind)(literal(term[2])), r)
+            a, arg = evaluate(term[1], env, at_head, r), term[2]
+            new = _field_text(arg, env) if isinstance(arg, Param) else literal(arg)
+            out = getattr(a, kind)(new)
+            # §5: a path is named ".." only by a with_name that says so.
+            if out.name == ".." and kind == "with_stem":
+                raise OpError("a stem that names the path '..'")
+            if out.name == ".." and kind == "with_name" and arg != "..":
+                raise Invalid("a name bound to '..'")
+            return _renamed(out, r)
         if kind == "relative_to":
             return evaluate(term[1], env, at_head, r).relative_to(
                 evaluate(term[2], env, True, r)
@@ -516,6 +534,7 @@ from wend import (  # noqa: E402
     Segment,
     SubPath,
     T,
+    Under,
     WendError,
 )
 
@@ -611,7 +630,7 @@ LITERALS = [
 ]
 SUFFIXES = ["", ".json", ".tar.gz", ".", "json", "a/b", ".j\x00"]
 NAMES = ["new.txt", "", ".", "a/b", "..", ".rc", "z", "n\x00"]
-STEMS = ["st", "", ".s", "s\x00"]
+STEMS = ["st", "", ".s", "s\x00", ".", ".."]
 SIBLINGS = ["schema.json", "a/b", "..", ".", "", "s\x00"]
 COUSINS = ["../out", "..", "../../x", "sub", "./y", "../\x00x"]
 
@@ -687,7 +706,9 @@ def terms_over(literals, templates, suffixes, names, stems, siblings, cousins):
     )
 
 
-terms = terms_over(LITERALS, TEMPLATES, SUFFIXES, NAMES, STEMS, SIBLINGS, COUSINS)
+terms = terms_over(
+    LITERALS, TEMPLATES, SUFFIXES, [*NAMES, W], [*STEMS, W], SIBLINGS, COUSINS
+)
 
 name = st.text(alphabet="abz019_-.", min_size=1, max_size=5).filter(
     lambda s: s not in (".", "..")
@@ -842,8 +863,8 @@ safe_terms = st.recursive(
         st.tuples(st.just("join"), kids, kids),
         st.tuples(st.just("parent"), kids),
         st.tuples(st.just("with_suffix"), kids, st.sampled_from(SUFFIXES)),
-        st.tuples(st.just("with_name"), kids, st.sampled_from(SAFE_NAMES)),
-        st.tuples(st.just("with_stem"), kids, st.sampled_from(STEMS)),
+        st.tuples(st.just("with_name"), kids, st.sampled_from([*SAFE_NAMES, W])),
+        st.tuples(st.just("with_stem"), kids, st.sampled_from([*STEMS, W])),
     ),
     max_leaves=7,
 )
@@ -867,6 +888,44 @@ def test_bindings_cannot_escape_a_literal_base(term, env):
             out,
         )
         assert ".." not in out.parts, (expr, env, out)
+
+
+OUTER = {
+    "parent": lambda e: e.parent,
+    "with_suffix": lambda e: e.with_suffix(".x"),
+    "with_name": lambda e: e.with_name("x"),
+    "with_name bound": lambda e: e.with_name(W),
+    "with_stem": lambda e: e.with_stem("x"),
+    "with_stem dots": lambda e: e.with_stem(".."),
+    "with_stem bound": lambda e: e.with_stem(W),
+    "sibling": lambda e: e.sibling("x"),
+}
+
+
+@SETTINGS
+@given(safe_terms, st.sampled_from(sorted(OUTER)), envs)
+def test_an_operation_leaves_a_literal_base_only_from_the_base(term, op, env):
+    """§8: an operation on the whole path leads outside a literal base only
+    where the path is the base itself, as an empty SubPath leaves it, and
+    `Under` refuses that."""
+    base = PurePosixPath("/srv/base")
+    try:
+        whole = P(str(base)) / build(term)
+        expr = OUTER[op](whole)
+    except PathOperationError, TypeError, ValueError:
+        return
+    got = wend_outcome(lambda: expr.render(env))
+    if got[0] != "ok":
+        return
+    out = PurePosixPath(got[1])
+    assert ".." not in out.parts, (expr, env, out)
+    guarded = wend_outcome(lambda: expr.requires(Under(base)).render(env))
+    if out.is_relative_to(base):
+        assert guarded == got
+    else:
+        event("outside")
+        assert PurePosixPath(whole.render(env)) == base, (expr, env, out)
+        assert guarded[0] != "ok"
 
 
 def _explicit(env: dict) -> dict:

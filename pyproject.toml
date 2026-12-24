@@ -59,6 +59,9 @@ Issues = "https://github.com/lmmx/wend/issues"
 [tool.pytest.ini_options]
 testpaths = "tests"
 addopts = "-v"
+# Many tests bind such values on purpose (True for an int, 1.0 for the choice 1).
+# tests/alike_test.py checks where wend warns of them, and where it must not.
+filterwarnings = ["ignore::wend.WendWarning"]
 
 [tool.ruff]
 target-version = "py314"

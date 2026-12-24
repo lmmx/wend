@@ -143,22 +143,42 @@ once. Of the eight that survived:
 Defects of POSIX expressions, on master before this change. Correcting them changes what
 POSIX expressions accept, so they are left for issues of their own.
 
-**[Measured]**
-- `bind` did not check a parameter nested in a format spec, where `render` does. The Windows
-  contract found it, and #138 had corrected it on master by the time this was merged.
+**[Measured]** Two are open. Each gives the same result on master without this change.
 - `oracle_test.py::test_partial_binding_commutes` can fail:
   `((root.with_stem("")) / sub).parent` with `sub="."` raises when rendered at once, and gives
-  `/mnt` when `sub` is bound first.
-- `relate_test.py::test_a_depth_counts_the_segments_rendered` can fail:
-  `P("a").relative_to(p).parent` with `p="a"`. #149 has since corrected it on master.
-- `lang_oracle_test.py::test_relate_agrees_with_the_shared_oracle` can fail:
-  `(P("a") / f).with_stem(".")` renders no path, since pathlib refuses the name. `relate`
-  says it is always the same as itself, and the oracle says never.
+  `/mnt` when `sub` is bound first. `with_suffix("")` with `root="/"` does the same.
+- `conditions_test.py::test_running_a_bound_step_is_running_it_with_every_binding` can fail:
+  `t"c{n:0{w}d}"` renders `c1.5` from an `int` subclass that formats itself as `1.5`, and
+  refuses it once `w` is bound. A spec that depends on bindings is not held to what its
+  format type promises.
 
-The second and the last are still open. Only some random seeds find them. The last gives the
-same two answers on master without this change.
+Three others were found here and are settled on master: `bind` not checking a parameter
+nested in a format spec (#138), the depth of `P("a").relative_to(p).parent` with `p="a"`
+(#149), and a test that took `relate`'s vacuous "always" of a path that nothing renders for
+an error (#151).
 
-## 6. Missing
+## 6. Merged with the rules of #142 to #159
+
+Those pull requests changed rendering, matching and names while this one was open, so each
+rule was decided again for Windows.
+
+- **Values that stand for others** (§3.3). A field's text does not depend on the flavour, so
+  neither does the comparison: `tests/windows_values_test.py` holds each Windows route to the
+  POSIX one, over that change's own corpus. For a whole path the comparison is of the
+  strings, in their case. The alternative is to compare as §16.9 does, so that
+  `Path("c:/data")` would be covered by the choice `Path("C:/Data")`. A case-sensitive
+  directory can hold both, and §16.5 already tells spellings apart.
+- **`..`** (§5). A Windows name made by an operation was refused already. A `with_name` bound
+  to `..` is now an invalid binding under both flavours, in `render` and in `bind`.
+- **`Enum` and path types** (§7) read back up to case, by the same functions with another
+  comparison.
+
+**[Measured]** The merged suite found one reading missing from the Windows matcher: `{n:c}`
+against `XA` gave 65 and not 97, which renders the same path. Reading a type from the first
+spelling that gives a value is right for text and wrong for an int under `c`. Both are read
+now.
+
+## 7. Missing
 
 - `flavour` implied by a drive or a UNC root (§1).
 - `portable=True`, the naming policy of #33's third decision.

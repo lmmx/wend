@@ -3,7 +3,7 @@
 
 import itertools
 
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
 from overlap_test import PARTS, POOL, ab, expressions, s, sc
 from relate_test import HEAD_OPS, pairs, renamed, rendered, under_one_head
@@ -136,11 +136,21 @@ def test_relate_agrees_with_the_oracle(pair):
 def test_the_oracle_follows_pathlib_on_names():
     x = Param("x")
     stem_dot = language((P("d") / T(t"{x}")).with_stem("."))
-    # pathlib: the stem "." of a name without a suffix is refused; of "q." it
-    # is ".."; of "q.t" it is "..t".
-    assert accepts(stem_dot, encode("d/.."))
+    # The stem "." of a name without a suffix is refused by pathlib, and of
+    # "q.", which it would name "..", by wend (§5); of "q.t" it is "..t".
+    assert not accepts(stem_dot, encode("d/.."))
     assert accepts(stem_dot, encode("d/..t"))
     assert not accepts(stem_dot, encode("d/.t"))
+    stem_dots = language((P("d") / T(t"{x}")).with_stem(".."))
+    assert not accepts(stem_dots, encode("d/.."))
+    assert accepts(stem_dots, encode("d/..."))  # from "q."
+    stem = language((P("d") / T(t"{x}")).with_stem(Param("s")))
+    assert not accepts(stem, encode("d/.."))
+    assert accepts(stem, encode("d/..t"))
+    named = (P("d") / SubPath("r")).with_name(Param("s"))
+    assert not accepts(language(named), encode("d/.."))
+    named = (P("d") / SubPath("r")).with_name("..")
+    assert accepts(language(named), encode("d/.."))
     no_suffix = language((P("d") / x).with_suffix(""))
     assert accepts(no_suffix, encode("d/.x"))  # ".x" has no suffix
     assert accepts(no_suffix, encode("d/a.b"))  # from "a.b.c"
@@ -267,14 +277,46 @@ def test_shared_never_and_always_hold_for_pooled_bindings(pair):
             assert False not in found[how], (a.pattern, b.pattern, how)
 
 
+def renders_nowhere(e) -> bool:
+    """Whether the oracle shows that no binding renders ``e``: wherever one does,
+    ``e`` is the same as itself. Every relation of such an ``e`` is vacuously both
+    "always" and "never" (SEMANTICS §15.1)."""
+    try:
+        return relate_shared(e, e).same == "never"
+    except Unsupported, Exhausted:
+        return False
+
+
+NOWHERE = (P("a") / Param("p")).with_stem(".").with_stem(".")
+# p is the parent of an absolute path, so absolute, and one segment.
+X = P("/x.txt").relative_to(P(Param("p")))
+NEVER_BELOW = X / "a" / Param("p")
+
+
+def test_what_renders_nowhere_is_vacuously_always_and_never_itself():
+    # with_stem(".") renders x.csv as "..csv", a name with no suffix (pathlib
+    # 3.14), so the second with_stem(".") would name it ".".
+    assert list(renderings(NOWHERE)) == []
+    assert renders_nowhere(NOWHERE)
+    assert not renders_nowhere((P("a") / Param("p")).with_stem("."))
+    assert relate(NOWHERE, NOWHERE).same == "always"
+    assert relate_shared(NOWHERE, NOWHERE).same == "never"
+    assert renders_nowhere(NEVER_BELOW) and not renders_nowhere(X)
+
+
 @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
 @given(pair=ANY_PAIR)
+@example(pair=(NOWHERE, NOWHERE))
+@example(pair=(X, NEVER_BELOW))
 def test_relate_agrees_with_the_shared_oracle(pair):
     a, b = pair
     o = oracle_shared(a, b)
     r = relate(a, b)
     for how in HOWS:
         mine, exact = r[how], o[how]
+        if {mine, exact} == {"always", "never"}:
+            assert renders_nowhere(a) or renders_nowhere(b), (a.pattern, b.pattern, how)
+            continue
         allowed = {
             "unknown": {"never", "sometimes", "always", "possible", "undecided"},
             "never": {"never", "undecided"},

@@ -34,11 +34,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   is never `{root}/out/x`, and `(data/{sc...}).with_suffix(".b")` is never strictly
   inside or above `data/{sc...}`. On #119's samples, 288 more `"unknown"` answers are now
   `"never"`.
-- **Stems of `.` and `..` are written out** (#128). `with_stem(".")` and
-  `with_stem("..")` of a name whose suffix is unknown had no view, since they may render
-  the name `..`. They are now written out as the stem, a dot and the suffix's text, or
-  the name `..`, so `({root}/{x}).with_stem("..")` is never `{root}/a`. On #119's
-  samples, 552 more `"unknown"` answers are now `"never"`.
+- **Stems of `.` and `..` have a view** (#128). `with_stem(".")` and
+  `with_stem("..")` of a name whose suffix is unknown are now related as the stem, a dot
+  and the suffix's text, so `({root}/{x}).with_stem("..")` is never `{root}/a`. On
+  #119's samples, 552 more `"unknown"` answers became `"never"`.
 - **Depths decide through `SubPath`s and deferred operations** (#131). A path's
   depth is its count of segments plus what its `SubPath`s, head parameters and deferred
   heads render. Changed names keep their base's depth, parents have one fewer, paths made
@@ -59,8 +58,36 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   parameters and gives another `Step`, with each path's conditions and tags kept. One
   declaration then gives a step for each run, for `EffectGraph` to relate.
 
+- **`relate_runs`** (#150). `relate_runs(out, out, Same("root"), Differ("year", "month"))`
+  says whether two different runs may write one path, without listing the runs.
+  `"never"` is a proof for values of builtin types, and `"sometimes"` comes with two runs
+  that meet. `relate` is unchanged: it ties the names two paths share, and
+  `relate_runs` frees each name no constraint mentions
+  ([SEMANTICS.md §15.7](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#157-two-different-runs)).
+
+- **`WendWarning`: values that render unlike their declaration** (#95). `choices` accepts
+  what equals a choice and `type` what is an instance, so `1.0` for `choices={1}` rendered
+  `x/1.0` and `True` for `type=int` rendered `x/True`, which nothing reads back. Paths do
+  not change, but such a binding now warns, on every route that renders or binds, and a
+  later release will refuse it. A value that renders as its choice does (`Split.TRAIN`
+  for `"train"`, `True` in `{n:d}`) is fine. Listing equal choices of different types,
+  such as `[1, True]`, warns too. [MIGRATING.md](MIGRATING.md) says how to find and fix
+  them.
+
 ### Fixed
 
+- **No binding of a segment or a sub-path names a path `..` through `with_stem` or
+  `with_name`.** `(P("a") / p).with_stem(s) / "etc"` rendered `a/../etc` from `p="a."`
+  and `s="."`, or from `s=".."`, which leads outside `a`; so did
+  `(P("a") / SubPath("d")).with_name(s) / "etc"` from `s=".."`. Both
+  are now refused, in `render`, `bind`, compiled functions and Polars. `with_stem("..")`
+  of a literal name without a suffix is refused as well; `with_name("..")`, written
+  literally, is kept. 0.5.0 was affected.
+- **The documentation says where an operation can leave a literal base.** It said that no
+  binding of a segment or a sub-path leads outside one, whatever the operations. An
+  empty `SubPath` leaves only the base, so `(P("/srv/static") / SubPath("d"))`'s `parent`
+  is then `/srv`, and `with_name("x")` gives `/srv/x`, as in pathlib. SEMANTICS §8 now
+  says so. Declare `Under` on such a path. Behaviour is unchanged.
 - **Evidence at entry no longer says that a path is a file because its step will make
   one.** `e.checked()` was typed `Checked[..., IsFile]` where `File` was only *ensured*, so
   both Pyright and ty accepted it where evidence of a file was asked, though a directory
@@ -87,9 +114,29 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   time. An expression with five `SubPath`s of three choices took longer than two
   minutes; it now takes a third of a second, and no answer changes.
 
+- **Rendering always returns a plain `str`.** A path made of one parameter alone returned
+  the bound value itself where that was a `str` subclass: with `class SM(str, Enum)`,
+  `P(root).render(root=SM.A)` equalled its text but printed as `SM.A`. `render`, compiled
+  renderers and `resolve(cls=str)` now return the text, as every longer path did.
 - **`bind` checks a parameter inside a format spec** (#138). With
   `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
   `bind` and refused by `render`. Both now raise `InvalidBindingError`.
+
+- **A `Decimal` or `float` choice under a spec for numbers reads back** (#95).
+  `choices=[Decimal("1.5")]` in `{c:+}` rendered `+1.5` and did not match it: the
+  matcher looked for the characters of an integer alone.
+
+- **Values of an `Enum` or `Path` type read back** (#95). `Param("c", type=Colour)` and an
+  `IntEnum` type rendered paths that `match` and `glob` never found, as did a head declared
+  `type=Path`. An `Enum` type's members are now read as choices are, and a head or `SubPath`
+  as its declared type. A type beside the `Enum` keeps its readings: `type=str | One` still
+  reads `1` as the str alone. No reading there was before changes, but a spec that renders
+  two members alike (`{split:.1}` for `train` and `t`) is now ambiguous where `t` alone was
+  read.
+
+- **An ambiguity between two choices says so** (#95). Where `choices=["1", 1]` make a path
+  ambiguous, `AmbiguousMatchError` advised constraining the parameter with `choices=`. It
+  now names the choices that render alike.
 
 ### Research, in the repository but not the wheel
 

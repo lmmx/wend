@@ -33,8 +33,8 @@ import ntpath
 import os
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
-from functools import cached_property
+from dataclasses import dataclass, field, fields
+from functools import cached_property, partial
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from string.templatelib import Interpolation, Template
 from types import MappingProxyType
@@ -51,6 +51,7 @@ from typing import (
 )
 
 from . import _flavour, _spec
+from ._alike import compare
 from ._flavour import POSIX, PURE, WINDOWS, Flavour
 from ._kinds import (
     X1,
@@ -116,6 +117,9 @@ class Const:
     """A concrete value whose formatting waits on a dynamic format spec."""
 
     value: Any
+    # The parameter `bind` gave the value to, if any: it renders later, and is
+    # then held to its declaration as `render` holds it (§3.3).
+    param: Param | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -534,6 +538,7 @@ class Derivation(NamedTuple):
 
 
 _NAME_OPS = frozenset({"with_name", "with_suffix", "with_stem"})
+_NO_DOTDOT = "{!r} cannot be given a stem that names it '..'"
 
 
 # ---------------------------------------------------------------------------
@@ -1329,17 +1334,21 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         static = self._static_path()
         if static is not None and text.literal is not None:
             try:
-                return self._renamed(static.with_stem(text.literal))
+                out = static.with_stem(text.literal)
             except ValueError as e:
                 raise PathOperationError(str(e)) from None
+            if out.name == "..":
+                raise PathOperationError(_NO_DOTDOT.format(str(static)))
+            return self._renamed(out)
         split = self._suffix_split()
         if split is not None and text.literal is not None:
             _, suffix = split
-            if not suffix:
-                return self.with_name(text)
-            if not text.literal:
+            if suffix and not text.literal:
                 raise PathOperationError(f"{self.pattern!r} has a non-empty suffix")
-            return self.with_name(Text(_norm([text.literal, *suffix])))
+            name = Text(_norm([text.literal, *suffix]))
+            if name.literal == "..":
+                raise PathOperationError(_NO_DOTDOT.format(self.pattern))
+            return self.with_name(name)
         if self._empty_static():
             raise PathOperationError(f"{self.pattern!r} has an empty name")
         return PathExpr(Deferred("with_stem", self, text), (), self.flavour)
@@ -1701,6 +1710,7 @@ _LITERALS: dict[str, tuple[str, tuple[Seg, ...]]] = {}
 
 
 def _literal_expr(s: str, flavour: Flavour = POSIX) -> PathExpr:
+    s = _plain(s)  # a subclass may equal text it does not hold
     if flavour == WINDOWS:
         return _windows_literal(s)
     hit = _LITERALS.get(s)
@@ -2060,6 +2070,12 @@ def T(template: Template, *, flavour: Flavour = POSIX) -> PathExpr:
 # ---------------------------------------------------------------------------
 
 
+def _plain(s: str) -> str:
+    """The text ``s`` holds, as a plain str. A path is text: a str subclass
+    (``class Split(str, Enum)``) may print, format or join as something else."""
+    return s if type(s) is str else str.__str__(s)
+
+
 def _fspath_str(name: str, v: Any) -> str:
     if isinstance(v, str):
         s = v
@@ -2073,6 +2089,7 @@ def _fspath_str(name: str, v: Any) -> str:
         raise InvalidBindingError(
             f"{name}={show(v)}: expected str or os.PathLike (format other values inside a t-string field)"
         )
+    s = _plain(s)
     if "\x00" in s:
         raise InvalidBindingError(f"{name}={s!r}: contains NUL")
     return s
@@ -2088,7 +2105,7 @@ def _segment_text(name: str, v: Any) -> str:
             f"{name}={show(v)}: decode bytes before using them in a path"
         )
     try:
-        s = format(v, "")
+        s = _plain(format(v, ""))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"{name}={show(v)} cannot be formatted: {e}"
@@ -2161,7 +2178,7 @@ def windows_splice_value(p: Param, v: Any) -> list[str]:
 
 def format_field(f: Field, v: Any, spec: str) -> str:
     try:
-        s = format(_spec.convert(v, f.conversion), spec)
+        s = _plain(format(_spec.convert(v, f.conversion), spec))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"Cannot format {show(v)} with {f.pattern}: {e}"
@@ -2182,11 +2199,59 @@ def spec_text(p: Param, v: Any) -> str:
     """The text a value bound to ``p`` gives inside a format spec (``{x:{p}}``),
     formatted as an f-string formats a nested replacement field."""
     try:
-        return format(v, "")
+        return _plain(format(v, ""))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"{p.name}={show(v)} cannot be formatted into a format spec: {e}"
         ) from None
+
+
+# -- values that render unlike what they stand for (§3.3, `wend._alike`) --------
+#
+# ``type(v) is not p._exact`` first: it settles nearly every value.
+
+
+def _checked_spec_text(p: Param, v: Any) -> str:
+    s = spec_text(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(spec_text, p), f"the format spec {{{p.name}}}")
+    return s
+
+
+def _checked_field(f: Field, p: Param | None, v: Any, spec: str) -> str:
+    """`format_field` for the value ``v`` of ``p`` (None: no parameter's)."""
+    s = format_field(f, v, spec)
+    if p is not None and p._promises and type(v) is not p._exact:
+        where = Field(p, f.conversion, (spec,) if spec else ()).pattern
+        compare(p, v, s, lambda o: format_field(f, o, spec), where)
+    return s
+
+
+def _checked_seg(p: Param, v: Any) -> str:
+    s = seg_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(_segment_text, p.name), f"{{{p.name}}}")
+    return s
+
+
+def _path_text(p: Param, v: Any, flavour: Flavour = POSIX) -> str:
+    s = _fspath_str(p.name, v)
+    return canonical(s) if flavour == POSIX else str(PureWindowsPath(s))
+
+
+def _checked_head(p: Param, v: Any, flavour: Flavour = POSIX) -> str:
+    s = head_value(p, v) if flavour == POSIX else windows_head_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(_path_text, p, flavour=flavour), f"{{{p.name}}}")
+    return s
+
+
+def _checked_splice(p: Param, v: Any, flavour: Flavour = POSIX) -> list[str]:
+    parts = splice_value(p, v) if flavour == POSIX else windows_splice_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        text = ("/" if flavour == POSIX else "\\").join(parts) or "."
+        compare(p, v, text, partial(_path_text, p, flavour=flavour), f"{{{p.name}...}}")
+    return parts
 
 
 def check_seg(s: str) -> str:
@@ -2259,27 +2324,29 @@ def _render_spec(spec: tuple[str | Param, ...], env: Mapping[str, Any]) -> str:
         else:
             v = env[s.name]
             s.check(v)
-            out.append(spec_text(s, v))
+            out.append(_checked_spec_text(s, v))
     return "".join(out)
 
 
 def _render_field(f: Field, env: Mapping[str, Any]) -> str:
     src = f.source
+    p: Param | None = None
     if isinstance(src, Param):
+        p = src
         v = env[src.name]
         if f.role == "segment":
-            return seg_value(src, v)
+            return _checked_seg(src, v)
         src.check(v)
     elif isinstance(src, Text):
         v = _render_pieces(src.pieces, env)
     elif isinstance(src, TextOp):
         v = _render_textop(src, env)
     else:
-        v = src.value
+        v, p = src.value, src.param
     spec = f.static_spec
     if spec is None:
         spec = _render_spec(f.spec, env)
-    return format_field(f, v, spec)
+    return _checked_field(f, p, v, spec)
 
 
 def _render_pieces(pieces: tuple[Piece, ...], env: Mapping[str, Any]) -> str:
@@ -2288,6 +2355,12 @@ def _render_pieces(pieces: tuple[Piece, ...], env: Mapping[str, Any]) -> str:
 
 def _render_textop(t: TextOp, env: Mapping[str, Any]) -> str:
     return getattr(PURE[t.base.flavour](_render_expr(t.base, env)), t.op)
+
+
+def _bound_dotdot(op: str, name: Text) -> InvalidBindingError:
+    return InvalidBindingError(
+        f"{op}({name.pattern}) renders to '..', which is not a valid path segment"
+    )
 
 
 def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
@@ -2307,12 +2380,17 @@ def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
             r = p.relative_to(_render_expr(d.arg, env))
         else:  # pragma: no cover
             raise AssertionError(d.op)
-        if d.op in _NAME_OPS:
-            _made_seg((r.name,), d.base.flavour)
-    except InvalidBindingError, PathOperationError:
-        raise  # already typed: a binding inside the operation, or its result
+    except InvalidBindingError:
+        raise  # a binding inside the operation is invalid, not the operation
     except ValueError as e:
         raise PathOperationError(str(e)) from None
+    if r.name == "..":  # only a name the program wrote may be (§5)
+        if d.op == "with_stem":
+            raise PathOperationError(_NO_DOTDOT.format(str(p)))
+        if d.op == "with_name" and d.arg.literal != "..":
+            raise _bound_dotdot("with_name", d.arg)
+    if d.op in _NAME_OPS:
+        _made_seg((r.name,), d.base.flavour)
     return str(r)
 
 
@@ -2324,13 +2402,13 @@ def _render_windows(e: PathExpr, env: Mapping[str, Any]) -> str:
     elif isinstance(h, Root):
         base = h.anchor
     elif isinstance(h, HeadParam):
-        base = windows_head_value(h.param, env[h.param.name])
+        base = _checked_head(h.param, env[h.param.name], WINDOWS)
     else:
         base = _render_deferred(h, env)
     names: list[str] = []
     for part in e.parts:
         if isinstance(part, Splice):
-            names.extend(windows_splice_value(part.param, env[part.param.name]))
+            names.extend(_checked_splice(part.param, env[part.param.name], WINDOWS))
         elif part.literal is not None:
             names.append(part.literal)
         else:
@@ -2347,7 +2425,7 @@ def _render_expr(e: PathExpr, env: Mapping[str, Any]) -> str:
     elif isinstance(h, Root):
         base = h.anchor
     elif isinstance(h, HeadParam):
-        base = head_value(h.param, env[h.param.name])
+        base = _checked_head(h.param, env[h.param.name])
     else:
         base = _render_deferred(h, env)
     segs: list[str] = []
@@ -2360,7 +2438,7 @@ def _render_expr(e: PathExpr, env: Mapping[str, Any]) -> str:
                 s = _render_pieces(part.pieces, env)
                 segs.append(check_seg(s) if part.needs_check else s)
         else:
-            segs.extend(splice_value(part.param, env[part.param.name]))
+            segs.extend(_checked_splice(part.param, env[part.param.name]))
     return _combine(base, segs)
 
 
@@ -2380,7 +2458,7 @@ def _bind_spec(
                 out.append(v)
             else:
                 s.check(v)  # as `_render_spec` does: they accept the same values
-                out.append(spec_text(s, v))
+                out.append(_checked_spec_text(s, v))
         else:
             out.append(s)
     merged: list[str | Param] = []
@@ -2402,7 +2480,8 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
         # Validate against the original field's guarantees so that bind and
         # render accept exactly the same values.
         if concrete and spec_str is not None:
-            return [format_field(f, value, spec_str)]
+            p = value_source.param if isinstance(value_source, Const) else None
+            return [_checked_field(f, p, value, spec_str)]
         return [Field(value_source, f.conversion, spec, f.role)]
 
     if isinstance(src, Param):
@@ -2428,7 +2507,7 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
                 )
             if isinstance(v, Text):
                 return list(_text_as_segment(v).pieces)
-            return [seg_value(src, v)]
+            return [_checked_seg(src, v)]
         if isinstance(v, Param):
             return [Field(v, f.conversion, spec)]
         if isinstance(v, Text):
@@ -2438,7 +2517,7 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
         if isinstance(v, (PathExpr, Template)):
             raise InvalidBindingError(f"Cannot bind field {f.pattern} to a path")
         src.check(v)
-        return finish(Const(v), True, v)
+        return finish(Const(v, src), True, v)
     if isinstance(src, Text):
         t = Text(_bind_pieces(src.pieces, env))
         if f.conversion is None and not spec:
@@ -2484,15 +2563,16 @@ def _bind_head(h: Head, env: Mapping[str, Any], flavour: Flavour) -> PathExpr:
             return v
         if isinstance(v, Text):
             raise InvalidBindingError(f"Cannot bind path {p.name!r} to text")
-        if flavour == WINDOWS:
-            return _windows_literal(windows_head_value(p, v))
-        return _literal_expr(head_value(p, v))
+        return _literal_expr(_checked_head(p, v, flavour), flavour)
     base = _bind_expr(h.base, env)
     arg: Any = h.arg
     if isinstance(arg, PathExpr):
         arg = _bind_expr(arg, env)
     elif isinstance(arg, Text):
-        arg = Text(_bind_pieces(arg.pieces, env))
+        bound = Text(_bind_pieces(arg.pieces, env))
+        if h.op == "with_name" and bound.literal == ".." != arg.literal:
+            raise _bound_dotdot("with_name", arg)
+        arg = bound
     if h.op == "parent":
         return base.parent
     if h.op == "join":
@@ -2543,8 +2623,7 @@ def _bound_parts(
                 f"{p.name!r} must be bound to a relative path, got {v!r}"
             )
         return v.parts
-    names = windows_splice_value(p, v) if flavour == WINDOWS else splice_value(p, v)
-    return tuple(Seg((s,)) for s in names)
+    return tuple(Seg((s,)) for s in _checked_splice(p, v, flavour))
 
 
 def _bind_expr(e: PathExpr, env: Mapping[str, Any]) -> PathExpr:

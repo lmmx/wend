@@ -3,6 +3,7 @@
 import functools
 import itertools
 import operator
+from pathlib import PurePosixPath
 
 import pytest
 from hypothesis import given, settings
@@ -25,8 +26,17 @@ from wend import (
     SubPath,
     T,
     Under,
+    relate,
 )
-from wend._experimental.runs import Runs, differ, kinds, relate_runs
+from wend._experimental.runs import (
+    Differ,
+    Runs,
+    Same,
+    between,
+    differ,
+    kinds,
+    relate_runs,
+)
 from wend.effects import EffectGraph
 from wend.lineage import Ledger
 
@@ -57,7 +67,8 @@ KEY, OPEN = ("of_year", "of"), ("year", "month")
 
 
 def same(e, *distinct, f=None, shared=("root",)):
-    return relate_runs(e, e if f is None else f, shared=shared, distinct=distinct).same
+    apart = [Differ(*distinct)] if distinct else []
+    return relate_runs(e, e if f is None else f, Same(*shared), *apart).same
 
 
 # -- relate_runs -----------------------------------------------------------------
@@ -65,14 +76,14 @@ def same(e, *distinct, f=None, shared=("root",)):
 
 def test_a_name_that_carries_the_key_never_collides():
     out = split.paths["out"]
-    assert relate_runs(out, out, shared=["root"], distinct=KEY).kind == "disjoint"
-    # without `distinct` a run is compared with itself too
-    assert relate_runs(out, out, shared=["root"]).same == "sometimes"
+    assert relate_runs(out, out, Same("root"), Differ(*KEY)).kind == "disjoint"
+    # without `Differ` a run is compared with itself too
+    assert relate_runs(out, out, Same("root")).same == "sometimes"
     # each run writes its own names whatever the root is, but only names
     assert same(out, *KEY, shared=()) == "never"
     # half the key is not enough: two years' files of one month
     half = month_dir / T(t"from-{of:02d}.csv")
-    r = relate_runs(half, half, shared=["root"], distinct=KEY)
+    r = relate_runs(half, half, Same("root"), Differ(*KEY))
     (ex,) = r.examples
     assert r.same == "sometimes" and ex.a_path == ex.b_path
     assert ex.a_bindings["of_year"] != ex.b_bindings["of_year"]
@@ -146,10 +157,64 @@ def test_a_bool_is_an_int():
     assert same(x, "b", f=y) != "never"
 
 
-def test_a_name_is_shared_or_distinct():
-    with pytest.raises(ValueError, match="both shared and distinct"):
-        relate_runs(R / a, R / a, shared=["a"], distinct=["a"])
+def test_constraints_that_no_two_runs_meet_are_refused():
+    with pytest.raises(ValueError, match="no two runs meet"):
+        relate_runs(R / a, R / a, Same("a"), Differ("a"))
+    with pytest.raises(ValueError, match="no names"):
+        Differ()
+    with pytest.raises(TypeError, match="a constraint is Same"):
+        relate_runs(R / a, R / a, "a")  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError, match="takes names"):
+        Same(["a"])  # ty: ignore[invalid-argument-type]
+
+
+def test_each_constraint_holds_on_its_own():
+    # Two Differs are two facts: both names differ, not one of them.
+    e = R / T(t"{a}.csv")
+    assert same(e, "a", "b") == "sometimes"  # alike in a, apart in b
+    r = relate_runs(e, e, Same("root"), Differ("a"), Differ("b"))
+    assert r.same == "never"
+    # and an example shows both
+    short = R / T(t"{a:.1}.csv")
+    (ex,) = relate_runs(
+        short, short, Same("root"), Differ("a"), Differ("a", "b")
+    ).examples
+    assert differ(ex.a_bindings["a"], ex.b_bindings["a"])
+    lossy = R / T(t"{a:.1}{b:.1}.csv")
+    (ex,) = relate_runs(lossy, lossy, Same("root"), Differ("a"), Differ("b")).examples
+    assert all(differ(ex.a_bindings[k], ex.b_bindings[k]) for k in "ab")
+    # a name tied leaves the rest of a Differ to tell the runs apart
+    assert same(R / a / b, "a", "b", shared=("root", "a")) == "never"
+    assert same(R / a, "a", "b", shared=("root", "a")) != "never"
+
+
+def test_without_a_constraint_it_is_relate_with_independent_bindings():
+    for e in (R / T(t"{a}.csv"), R / a / b, R / "part-0.csv"):
+        ours = relate_runs(e, e)
+        theirs = relate(e, e, shared=False, builtin_values=True)
+        assert (ours.same, ours.inside, ours.contains) == (
+            theirs.same,
+            theirs.inside,
+            theirs.contains,
+        )
+
+
+def test_two_values_of_one_text_are_one_run():
     assert not differ(1, "1") and not differ(1, True) and differ(1, 2)
+
+
+def test_a_directory_named_by_a_key_holds_no_other_keys_files():
+    at = [Same("root"), Differ("a")]
+    r = relate_runs(R / a / b, R / a, *at)
+    assert (r.inside, r.contains) == ("never", "never")
+    assert relate_runs(R / a, R / a / b, *at).contains == "never"
+    # the directory says too little, or the file may be any depth below
+    assert relate_runs(R / T(t"{a:.1}") / b, R / T(t"{a:.1}"), *at).inside != "never"
+    assert relate_runs(R / a / b, R, *at).inside == "always"
+    assert relate_runs(R / SubPath("s") / b, R / a, *at).inside != "never"
+    assert relate_runs(R / SubPath("s") / a / "c", R / b / a, *at).inside != "never"
+    # one run's root may be the other's directory
+    assert relate_runs(R / a / b, R / a, Differ("a")).inside != "never"
 
 
 VALUES = {
@@ -203,22 +268,34 @@ def test_every_answer_holds_for_pooled_runs(x, other, alone, data):
     distinct = data.draw(st.sets(st.sampled_from(names), min_size=1))
     free = [k for k in names if k not in distinct]
     shared = data.draw(st.sets(st.sampled_from([*free, "root"])))
-    r = relate_runs(x, y, shared=shared, distinct=distinct)
+    clauses = [distinct]
+    if data.draw(st.booleans()):
+        clauses.append({data.draw(st.sampled_from(sorted(distinct)))})
+    r = relate_runs(x, y, Same(*shared), *(Differ(*c) for c in clauses))
 
     def apart(ea, eb):
-        return any(differ(ea[k], eb[k]) for k in distinct) and all(
+        return all(any(differ(ea[k], eb[k]) for k in c) for c in clauses) and all(
             (type(ea[k]), ea[k]) == (type(eb[k]), eb[k])
             for k in shared & ea.keys() & eb.keys()
         )
 
-    by_path: dict = {}
-    for eb, pb in renders(y, distinct):
-        by_path.setdefault(pb, []).append(eb)
-    met = any(
-        apart(ea, eb) for ea, pa in renders(x, distinct) for eb in by_path.get(pa, ())
-    )
-    if met:
+    ours, theirs = {}, {}
+    for by_path, e in (ours, x), (theirs, y):
+        for env, path in renders(e, distinct):
+            by_path.setdefault(path, []).append(env)
+
+    def above(p):
+        return map(str, PurePosixPath(p).parents)
+
+    def meet(pa, pb):
+        return any(apart(ea, eb) for ea in ours[pa] for eb in theirs[pb])
+
+    if any(meet(p, p) for p in ours if p in theirs):
         assert r.same != "never"
+    if any(meet(p, q) for p in ours for q in above(p) if q in theirs):
+        assert r.inside != "never"
+    if any(meet(p, q) for q in theirs for p in above(q) if p in ours):
+        assert r.contains != "never"
     for ex in r.examples:
         assert x.render(ex.a_bindings) == ex.a_path
         assert y.render(ex.b_bindings) == ex.b_path
@@ -463,3 +540,111 @@ def test_an_untyped_step_writes_beside_closed_outputs(lake):
         run["done"].touch()
     assert run.confirmed is not None and run.confirmed["done"].path == run["done"]
     assert len(ledger.records()) == 2
+
+
+# -- outputs a run may not make, and files it replaces ------------------------------
+
+
+def test_an_optional_output_is_written_once_or_not_at_all(lake):
+    extra = (R / "extra" / T(t"{of_year}-{of}.csv")).ensures(File, Exists)
+    step = Step(src=split.paths["src"], extra=extra)
+    runs = Runs(step, key=KEY, optional=["extra"], replace=["extra"])
+    assert runs.crossings() == []
+    for y, m in ((2024, 1), (2024, 2)):
+        raw.resolve(root=lake, of_year=y, of=m).parent.mkdir(exist_ok=True)
+        raw.resolve(root=lake, of_year=y, of=m).touch()
+    kept = lake / "extra" / "2024-2.csv"
+    kept.parent.mkdir()
+    (lake / "extra" / "2024-1.csv").touch()  # another run's
+    ledger = Ledger(lake / "ledger.jsonl")
+    with runs.enter(root=lake, of_year=2024, of=2, ledger=ledger) as run:
+        with run.outputs["extra"]() as dst:
+            dst.write_text("x")
+        with pytest.raises(FileExistsError):
+            with run.outputs["extra"]():
+                pass
+    assert dst == kept and kept.exists() and run.outputs["extra"].cleared == []
+    # run again on data that has none: the earlier file goes, and only that
+    with runs.enter(root=lake, of_year=2024, of=2, ledger=ledger) as run:
+        assert kept.exists()  # until the run ends well
+    (gone,) = run.outputs["extra"].cleared
+    assert gone.path == kept
+    assert not kept.exists() and (lake / "extra" / "2024-1.csv").exists()
+    last = ledger.provenance(kept)
+    assert last is not None and last.digest is None
+
+
+def test_replacing_leaves_what_this_run_wrote_and_no_more_of_its_key(tmp_path):
+    part, count = Param("part", type=int), Param("count", type=int)
+    parts = R / "sorted" / a / T(t"part-{part}-of-{count}.parquet")
+    step = Step(out=parts.ensures(File, Exists))
+    runs = Runs(step, key=["a"], open=["part", "count"], replace=["out"])
+
+    def go(key, n):
+        with runs.enter(root=tmp_path, a=key) as run:
+            for i in range(n):
+                with run.outputs["out"](part=i, count=n) as dst:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.touch()
+        return run
+
+    go("en", 3)
+    go("fr", 2)
+    en, fr = tmp_path / "sorted" / "en", tmp_path / "sorted" / "fr"
+    (en / "notes.txt").touch()
+    run = go("en", 2)
+    assert len(run.outputs["out"].cleared) == 3
+    assert sorted(p.name for p in en.iterdir()) == [
+        "notes.txt",  # not a file this output names
+        "part-0-of-2.parquet",
+        "part-1-of-2.parquet",
+    ]
+    assert len(list(fr.iterdir())) == 2
+    with pytest.raises(ZeroDivisionError):  # a run that fails deletes nothing
+        with runs.enter(root=tmp_path, a="en"):
+            raise ZeroDivisionError
+    assert len(list(en.iterdir())) == 3
+
+
+def test_replacing_is_refused_where_it_could_delete_another_file():
+    # Run a="x" with b free names x-*.csv, which holds a="x-y"'s files.
+    step = Step(out=(R / T(t"{a}-{b}.csv")).ensures(Exists))
+    with pytest.raises(ValueError, match="another key, as "):
+        Runs(step, key=["a"], open=["b"], replace=["out"])
+    with pytest.raises(ValueError, match="another key, as "):
+        Runs(naive, key=KEY, open=OPEN, replace=["out"])
+    # or the step's own summary, written beside its parts
+    step = Step(
+        out=(R / a / T(t"{b}.csv")).ensures(Exists),
+        total=(R / a / "total.csv").ensures(Exists),
+    )
+    with pytest.raises(ValueError, match="may name the step's total"):
+        Runs(step, key=["a"], open=["b"], replace=["out"])
+    with pytest.raises(ValueError, match="not open or optional"):
+        Runs(merge, key=OPEN, replace=["out"])
+    with pytest.raises(ValueError, match="no path"):
+        Runs(merge, key=OPEN, optional=["other"])
+    with pytest.raises(ValueError, match="no key"):
+        Runs(split, key=[], open=OPEN, replace=["out"])
+
+
+# -- a run of one step and a run of another -------------------------------------------
+
+
+def test_which_runs_of_another_step_a_run_waits_for():
+    splits, purges = Runs(split, key=KEY, open=OPEN), Runs(purge, key=KEY)
+    merges = Runs(merge, key=OPEN)
+    # purge and split name one raw file by one key: only one key's runs meet
+    assert between(splits, purges, Differ(*KEY)) == []
+    (c,) = between(splits, purges, Same(*KEY))
+    assert (c.kind, c.first, c.second, c.certainty) == (
+        "hazard",
+        "src",
+        "old",
+        "always",
+    )
+    # a split may write to any merge's directory, whatever its key
+    (c,) = between(splits, merges)
+    assert (c.kind, c.first, c.second) == ("dependency", "out", "src")
+    # but not to one of a month it found no trips of
+    assert between(splits, merges, Differ("year", "month")) == []

@@ -24,8 +24,10 @@ From that one declaration:
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import itertools
+import os
 import re
 from collections import deque
 from collections.abc import Generator, Iterable, Iterator, Mapping
@@ -35,7 +37,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from wend import _languages as L
-from wend._expr import REL, Field, PathExpr, Seg, _coerce, _make_env
+from wend._expr import REL, Field, P, PathExpr, Seg, _coerce, _make_env
 from wend._kinds import Checked, Confirmed
 from wend._params import Param
 from wend._relate import (
@@ -47,7 +49,7 @@ from wend._relate import (
     _tokens,
     relate,
 )
-from wend.conditions import Step
+from wend.conditions import Absent, Step
 from wend.effects import Dependency, EffectGraph, Hazard
 from wend.errors import MissingBindingError
 from wend.lineage import Ledger, tags
@@ -63,27 +65,61 @@ def differ(v: Any, w: Any) -> bool:
     return v != w and str(v) != str(w)
 
 
-def relate_runs(
-    a: Any,
-    b: Any,
-    *,
-    shared: Iterable[str] = (),
-    distinct: Iterable[str] = (),
-    thorough: bool = False,
-) -> Relation:
-    """How ``a``'s path in one run relates to ``b``'s in another.
+class _Names:
+    """A constraint on the bindings of two runs, by parameter name."""
 
-    A name in ``shared`` has one value in both runs. Any other name is bound
-    by each run for itself. ``distinct`` names those of which at least one
-    `differ`\\ s between the two runs; with none, the runs may be alike.
+    def __init__(self, *names: str) -> None:
+        for n in names:
+            if not isinstance(n, str):
+                raise TypeError(f"{type(self).__name__} takes names, not {n!r}")
+        self.names = frozenset(names)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Names) and (
+            (type(self), self.names) == (type(other), other.names)
+        )
+
+    def __hash__(self) -> int:
+        return hash((type(self), self.names))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({', '.join(map(repr, sorted(self.names)))})"
+
+
+class Same(_Names):
+    """Each of these names has one value in both runs."""
+
+
+class Differ(_Names):
+    """At least one of these names `differ`\\ s between the two runs."""
+
+    def __init__(self, *names: str) -> None:
+        super().__init__(*names)
+        if not names:
+            raise ValueError("Differ() of no names holds of no two runs")
+
+
+Constraint = Same | Differ
+
+
+def relate_runs(
+    a: Any, b: Any, *constraints: Constraint, thorough: bool = False
+) -> Relation:
+    """How ``a``'s path in one run relates to ``b``'s in another, over every
+    pair of runs that meets all the ``constraints``.
+
+    A name no constraint mentions is bound by each run for itself, so with no
+    constraint this is ``relate(a, b, shared=False)``, which also compares a
+    run with itself. `Same` ties names, and `Differ` rules out runs alike in
+    all of its names::
+
+        relate_runs(out, out, Same("root"), Differ("year", "month"))
 
     ``"never"`` is a proof for builtin values, ``"sometimes"`` comes with
     bindings of two such runs, rendered; anything else is ``"unknown"``.
     """
     a, b = _coerce(a, at_head=True), _coerce(b, at_head=True)
-    shared, distinct = frozenset(shared), frozenset(distinct)
-    if shared & distinct:
-        raise ValueError(f"both shared and distinct: {sorted(shared & distinct)}")
+    shared, apart = _parted(constraints)
     names = _fresh(a.param_names | b.param_names | shared, b.param_names - shared)
     back = {new: old for old, new in names.items()}
     plain = relate(a, _renamed(b, names), builtin_values=True, thorough=thorough)
@@ -94,15 +130,22 @@ def relate_runs(
         for ex in plain.examples
     }
     out: dict[How, Certainty] = {how: plain[how] for how in _HOWS}
-    if distinct:
+    if apart:
         proof = _Keys(a, b, shared)
-        if out["same"] != "never" and proof.settle(distinct):
+        if out["same"] != "never" and any(map(proof.settle, apart)):
             out["same"] = "never"
+        sides: tuple[tuple[How, PathExpr, PathExpr], ...]
+        sides = (("inside", a, b), ("contains", b, a))
+        for how, x, y in sides:
+            above = _ancestor(x, y, shared)
+            if above is not None and out[how] != "never":
+                if any(map(_Keys(above, y, shared).settle, apart)):
+                    out[how] = "never"
         for how in _HOWS:
             if out[how] == "never":
                 examples.pop(how, None)
                 continue
-            ex = _witness(a, b, how, shared, distinct, examples.get(how), proof)
+            ex = _witness(a, b, how, shared, apart, examples.get(how), proof)
             examples.pop(how, None)
             if ex is not None:
                 examples[how] = ex
@@ -116,6 +159,38 @@ def relate_runs(
         examples=tuple(examples[how] for how in _HOWS if how in examples),
         assumptions=plain.assumptions | {"builtin_values"},
     )
+
+
+def _ancestor(x: PathExpr, y: PathExpr, shared: frozenset[str]) -> PathExpr | None:
+    """The one directory above ``x`` that ``y`` can be, where both start in
+    one place and hold one segment for each part."""
+    head = PathExpr(x.head)
+    if x.head != y.head or not head.param_names <= shared:
+        return None
+    if not all(isinstance(p, Seg) for p in (*x.parts, *y.parts)):
+        return None
+    if len(x.parts) <= len(y.parts):
+        return None
+    return PathExpr(x.head, x.parts[: len(y.parts)])
+
+
+def _parted(
+    constraints: Iterable[Constraint],
+) -> tuple[frozenset[str], tuple[frozenset[str], ...]]:
+    """The names tied, and what is left of each `Differ` once they are."""
+    constraints = tuple(constraints)
+    for c in constraints:
+        if not isinstance(c, (Same, Differ)):
+            raise TypeError(f"a constraint is Same(...) or Differ(...), not {c!r}")
+    shared = frozenset(n for c in constraints if isinstance(c, Same) for n in c.names)
+    apart = []
+    for c in constraints:
+        if isinstance(c, Differ):
+            left = c.names - shared
+            if not left:
+                raise ValueError(f"no two runs meet {c}: Same ties all its names")
+            apart.append(left)
+    return shared, tuple(dict.fromkeys(apart))
 
 
 def _fresh(taken: Iterable[str], names: Iterable[str]) -> dict[str, str]:
@@ -408,7 +483,7 @@ def _witness(
     b: PathExpr,
     how: How,
     shared: frozenset[str],
-    distinct: frozenset[str],
+    apart: tuple[frozenset[str], ...],
     ex: Example | None,
     proof: _Keys,
 ) -> Example | None:
@@ -416,7 +491,7 @@ def _witness(
     pa, pb = a.params, b.params
     # A key a side's path does not use still has a value in that side's run.
     declared = {**pb, **pa}
-    keys = {n: declared.get(n, Param(n)) for n in sorted(distinct)}
+    keys = {n: declared.get(n, Param(n)) for n in sorted(frozenset().union(*apart))}
     base_a = {n: _pool(p)[0] for n, p in {**keys, **pa}.items() if _pool(p)}
     base_b = {n: _pool(p)[0] for n, p in {**keys, **pb}.items() if _pool(p)}
     base_b |= {n: base_a[n] for n in shared & base_a.keys()}
@@ -431,8 +506,9 @@ def _witness(
                     return None
             elif n in ea or n in eb:
                 ea[n] = eb[n] = eb[n] if n in pb else ea[n]
-        if not any(differ(ea[n], eb[n]) for n in keys if n in ea and n in eb):
-            return None
+        for names in apart:
+            if not any(differ(ea[n], eb[n]) for n in names if n in ea and n in eb):
+                return None
         try:
             x, y = a.render(ea), b.render(eb)
         except Exception:  # not two runs: a binding one side refuses
@@ -442,9 +518,15 @@ def _witness(
     found = show(dict(base_a), dict(base_b))
     if found is not None:
         return found
-    for n, p in keys.items():
-        for v, w in itertools.permutations(_pool(p), 2):
-            found = show({**base_a, n: v}, {**base_b, n: w})
+    # One name of each Differ told apart, by a few pairs of values.
+    for chosen in itertools.islice(itertools.product(*map(sorted, apart)), 64):
+        names = sorted(set(chosen))
+        pairs = (itertools.permutations(_pool(keys[n]), 2) for n in names)
+        for picks in itertools.islice(itertools.product(*pairs), 200):
+            ea, eb = dict(base_a), dict(base_b)
+            for n, (v, w) in zip(names, picks, strict=True):
+                ea[n], eb[n] = v, w
+            found = show(ea, eb)
             if found is not None:
                 return found
     if how != "same":
@@ -481,8 +563,8 @@ def _shows(x: str, y: str, how: How) -> bool:
 
 @dataclass(frozen=True)
 class Crossing:
-    """What two different runs of one step may do to each other: ``first``
-    and ``second`` name the step's paths, one in each run. A ``"conflict"``
+    """What two runs may do to each other: ``first`` and ``second`` name a
+    path of each. A ``"conflict"``
     is two changes of one path; in a ``"dependency"`` the second run reads
     what the first writes; in a ``"hazard"`` the second deletes what the
     first reads."""
@@ -504,58 +586,82 @@ class Runs:
     its ``open`` parameters for itself, once for each file it writes. Every
     other parameter is shared by all of them.
 
-    A path that uses an open parameter is an *open output*. It may only be
-    created or written: what a run reads must be known when it starts.
+    A path that uses an open parameter is an *open output*: a run writes any
+    number of files of it. A path in ``optional`` is written once or not at
+    all. Both may only be created or written: what a run reads must be known
+    when it starts.
+
+    A path in ``replace`` holds, once a run ends, the files that run wrote and
+    no others of its key: what an earlier run of the key left is deleted. That
+    is refused unless the key can be read back from the path, since the files
+    deleted could otherwise be another run's, and unless the path is never one
+    of the step's others. Of other steps' files it knows nothing: `between`
+    does.
     """
 
     def __init__(
-        self, step: Step, *, key: Iterable[str], open: Iterable[str] = ()
+        self,
+        step: Step,
+        *,
+        key: Iterable[str],
+        open: Iterable[str] = (),
+        optional: Iterable[str] = (),
+        replace: Iterable[str] = (),
     ) -> None:
         self.step = step
         self.key, self.open = frozenset(key), frozenset(open)
+        self.optional, self.replace = frozenset(optional), frozenset(replace)
         for what, names in (("key", self.key), ("open", self.open)):
             if unknown := names - step.param_names:
                 raise ValueError(f"{what}: {step} has no parameter {sorted(unknown)}")
         if both := self.key & self.open:
             raise ValueError(f"both key and open: {sorted(both)}")
+        if unknown := self.optional - step.paths.keys():
+            raise ValueError(f"optional: {step} has no path {sorted(unknown)}")
         self.shared = step.param_names - self.key - self.open
         self.outputs = {
-            k: e for k, e in step.paths.items() if e.param_names & self.open
+            k: e
+            for k, e in step.paths.items()
+            if e.param_names & self.open or k in self.optional
         }
         for k, e in self.outputs.items():
             d = e.declares
             if not d.verbs or d.verbs - {"create", "write"} or "exists" in d.requires:
                 raise ValueError(
-                    f"{k} uses open parameters {sorted(e.param_names & self.open)}, so"
-                    " it may only be created or written"
+                    f"{k} is open or optional, so it may only be created or written"
                 )
+        if unknown := self.replace - self.outputs.keys():
+            raise ValueError(f"replace: not open or optional: {sorted(unknown)}")
+        for k in sorted(self.replace):
+            e = self.outputs[k]
+            r = relate_runs(e, e, *self._apart())
+            if r.same != "never":
+                raise ValueError(
+                    f"cannot replace {k}: {e.pattern} may name a file of a run with"
+                    f" another key{''.join(f', as {ex.a_path}' for ex in r.examples[:1])}"
+                )
+            for other, o in step.paths.items():
+                # Any run's, this one's included: only what all runs share is tied.
+                if other != k and relate_runs(e, o, Same(*self.shared)).same != "never":
+                    raise ValueError(
+                        f"cannot replace {k}: {e.pattern} may name the step's {other}"
+                    )
 
     def __repr__(self) -> str:
         return f"Runs({self.step}, key={sorted(self.key)}, open={sorted(self.open)})"
 
-    def crossings(
-        self, *, existing: Iterable[Any] = (), thorough: bool = False
-    ) -> list[Crossing]:
-        """What two runs with different keys may do to each other's declared
-        paths. Empty: no run changes a path another run declares, for any keys
-        of builtin values, so they may run at once or in any order."""
+    def _apart(self) -> tuple[Constraint, ...]:
+        """What holds of any two different runs."""
         if not self.key:
             raise ValueError(f"{self} has no key: nothing tells its runs apart")
-        graph = _TwoRuns(self, existing=existing, thorough=thorough)
-        out: dict[Any, Crossing] = {}
-        for link in graph.links(*graph.steps):
-            if isinstance(link, Dependency):
-                kind, x, y = "dependency", link.producer.name, link.consumer.name
-                key: Any = (kind, x, y)
-            elif isinstance(link, Hazard):
-                kind, x, y = "hazard", link.reader.name, link.deleter.name
-                key = (kind, x, y)
-            else:
-                kind, x, y = "conflict", link.first.name, link.second.name
-                key = (kind, link.via, frozenset((x, y)))
-            # Each shows twice: either run may be the first.
-            out.setdefault(key, Crossing(kind, x, y, link.certainty, link.example()))
-        return list(out.values())
+        return Same(*self.shared), Differ(*self.key)
+
+    def crossings(self, **options: Any) -> list[Crossing]:
+        """What two runs with different keys may do to each other's declared
+        paths. Empty: no run changes a path another run declares, for any keys
+        of builtin values, so they may run at once or in any order. Otherwise
+        the caller must keep the runs apart, or in order."""
+        return _crossings(self, self, self._apart(), **options)
 
     @contextmanager
     def enter(
@@ -566,9 +672,10 @@ class Runs:
         Entering checks the preconditions of every path without an open
         parameter. In the body, ``run.outputs[name](**open)`` writes one file
         of an open output. Leaving without an exception checks the
-        postconditions of the other paths, then records what the run wrote in
-        ``ledger``. It says nothing of a file the body did not write through
-        ``run.outputs``: see `Output.unlisted`.
+        postconditions of the other paths, deletes what earlier runs left of
+        the outputs in ``replace``, then records what the run did in
+        ``ledger``. Of any other output it says nothing of a file the body did
+        not write through ``run.outputs``: see `Output.unlisted`.
         """
         env = _make_env(mapping, kw)
         if early := self.open & env.keys():
@@ -588,6 +695,8 @@ class Runs:
             for o in outputs.values():
                 o._over = True
         run.confirmed = {k: e.confirmed(env) for k, e in closed.items()}
+        for k in sorted(self.replace):
+            outputs[k]._clear()
         if ledger is not None:
             self._record(ledger, run, env)
 
@@ -600,9 +709,9 @@ class Runs:
             if not e.verbs & {"create", "write", "delete"}:
                 continue
             if e.name in run.outputs:
-                made = [
-                    (w.evidence.path, w.bindings) for w in run.outputs[e.name].written
-                ]
+                o = run.outputs[e.name]
+                made = [(w.evidence.path, w.bindings) for w in o.written]
+                made += [(c.path, {}) for c in o.cleared]
             else:
                 made = [(run.checked[e.name].path, {})]
             used = {k: v for k, v in env.items() if k in paths[e.name].param_names}
@@ -616,25 +725,66 @@ class Runs:
                 )
 
 
+def between(
+    x: Runs, y: Runs, *constraints: Constraint, **options: Any
+) -> list[Crossing]:
+    """What a run of ``x`` and a run of ``y`` may do to each other's declared
+    paths, over the pairs that meet ``constraints``. The parameters both share
+    are tied already.
+
+    Empty under ``Differ("day")`` means that runs of different days never
+    touch: a run of ``y`` has to wait only for the runs of ``x`` of its day."""
+    tied = Same(*(x.shared & y.shared))
+    return _crossings(x, y, (tied, *constraints), **options)
+
+
+def _crossings(
+    x: Runs, y: Runs, constraints: tuple[Constraint, ...], **options: Any
+) -> list[Crossing]:
+    graph = _TwoRuns(x.step, y.step, constraints, **options)
+    out: dict[Any, Crossing] = {}
+    for link in graph.links(*graph.steps):
+        if isinstance(link, Dependency):
+            kind, p, q = "dependency", link.producer, link.consumer
+        elif isinstance(link, Hazard):
+            kind, p, q = "hazard", link.reader, link.deleter
+        else:
+            kind, p, q = "conflict", link.first, link.second
+        names: tuple[Any, ...] = (p.name, q.name)
+        if x is not y:
+            names = (str(p), str(q))
+        elif kind == "conflict":
+            names = tuple(sorted(names))
+        # Of one step's runs each link shows twice: either may be the first.
+        key = (kind, getattr(link, "via", ""), names)
+        found = Crossing(kind, p.name, q.name, link.certainty, link.example())
+        out.setdefault(key, found)
+    return list(out.values())
+
+
 class _TwoRuns(EffectGraph):
-    """Two runs of one step with different keys, as the graph of two steps:
-    the second is the step with its key and open parameters renamed. A path
+    """A run of ``x`` and a run of ``y``, which meet ``constraints``, as the
+    graph of two steps: the second with the names not tied renamed. A path
     of one is related to a path of the other by `relate_runs`, so every rule
     of `EffectGraph` holds of what is left once the keys are read."""
 
-    def __init__(self, runs: Runs, **options: Any) -> None:
-        step = runs.step
-        other = _renamed_step(step, _fresh(step.param_names, runs.key | runs.open))
-        self._runs = runs
+    def __init__(
+        self, x: Step, y: Step, constraints: tuple[Constraint, ...], **options: Any
+    ) -> None:
+        tied, _ = _parted(constraints)
+        names = _fresh(x.param_names | y.param_names, y.param_names - tied)
+        # (rebuilt, so that no path object is on both sides)
+        first = Step({k: copy.copy(e) for k, e in x.paths.items()})
+        other = Step({k: _renamed(copy.copy(e), names) for k, e in y.paths.items()})
+        self._constraints = constraints
         self._side = {
             id(s.paths[k]): (i, e)
-            for i, s in enumerate((step, other))
-            for k, e in step.paths.items()
+            for i, (s, of) in enumerate(((first, x), (other, y)))
+            for k, e in of.paths.items()
         }
         self._crossed: dict[tuple[int, int], Any] = {}
-        super().__init__(
-            {"one run": step, "another": other}, builtin_values=True, **options
-        )
+        steps = {"one run": first, "another": other}
+        super().__init__(steps, builtin_values=True, **options)
 
     def _analysis(self, a: Any, b: Any) -> Any:
         x, y = self._side.get(id(a)), self._side.get(id(b))
@@ -642,15 +792,8 @@ class _TwoRuns(EffectGraph):
             return super()._analysis(a, b)
         at = (id(a), id(b))
         if at not in self._crossed:
-            runs = self._runs
             self._crossed[at] = _Answered(
-                relate_runs(
-                    x[1],
-                    y[1],
-                    shared=runs.shared,
-                    distinct=runs.key,
-                    thorough=self.thorough,
-                )
+                relate_runs(x[1], y[1], *self._constraints, thorough=self.thorough)
             )
         return self._crossed[at]
 
@@ -702,12 +845,14 @@ class Written:
 
 
 class Output:
-    """One open output within one run. ``written`` lists the files made
-    through it, each confirmed as it was made."""
+    """One open or optional output within one run. ``written`` lists the files
+    made through it, each confirmed as it was made, and ``cleared`` those an
+    earlier run left and this one deleted, each found absent after."""
 
     def __init__(self, name: str, expr: PathExpr, open: frozenset[str]) -> None:
         self.name, self.expr, self.open = name, expr, open
         self.written: list[Written] = []
+        self.cleared: list[Confirmed] = []
         self._taken: set[Path] = set()
         self._over = False
 
@@ -737,7 +882,16 @@ class Output:
         write through it: left by an earlier run of the same key, or written
         past it. Nothing else reports them."""
         mine = {w.evidence.path for w in self.written}
-        return sorted(p for m in self.expr.glob() if (p := Path(m.path)) not in mine)
+        if self.expr.param_names:
+            found = [Path(m.path) for m in self.expr.glob()]
+        else:
+            found = [p for p in [self.expr.resolve()] if os.path.lexists(p)]
+        return sorted(p for p in found if p not in mine)
+
+    def _clear(self) -> None:
+        for p in self.unlisted():
+            p.unlink()
+            self.cleared.append(P(p).ensures(Absent).confirmed())
 
 
 @dataclass
@@ -755,10 +909,13 @@ class Run:
 
 __all__ = [
     "Crossing",
+    "Differ",
     "Output",
     "Run",
     "Runs",
+    "Same",
     "Written",
+    "between",
     "differ",
     "kinds",
     "relate_runs",

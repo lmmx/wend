@@ -208,6 +208,22 @@ param_names: frozenset[str]
 pattern: str
 ```
 
+### bind
+
+```python
+bind(mapping: Any = None, /, **kw: Any) -> Step
+```
+
+This step with some parameters substituted: each path bound as `PathExpr.bind` binds it, under its own name, with its conditions and tags.
+
+Bindings are given as to `PathExpr.bind`: a mapping, an object's fields (see `wend.bindings`) and keywords, whose values may be symbolic. A name no path uses is ignored, and a parameter left unbound stays free, with its default. So one declaration gives a step for each run, which `wend.effects.EffectGraph` relates before any of them starts::
+
+```text
+runs = {day: convert.bind(root="/data", day=day) for day in days}
+```
+
+Nothing is checked on the filesystem. `step.bind(a)(b)` checks the paths that `step({**b, **a})` does, for concrete `a`. Its `repr` shows the bound paths, so a `wend.lineage.Ledger` records it as an operation of its own, and the values bound here are not among the record's `bindings`.
+
 ### check
 
 ```python

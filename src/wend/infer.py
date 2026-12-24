@@ -81,6 +81,16 @@ contains none of them, and *many* when some directory holds more than one of
 them directly (every such directory matches the pattern's parent prefix).
 Statistics record the values seen without constraining new ones.
 
+Families. With ``infer(..., factor=True)``, layouts that differ in small
+vocabularies become one: ``..._bold.json``, ``..._bold.nii.gz`` and
+``..._events.tsv`` are ``..._{part}`` *for each* of three texts. A layout then
+stands for one plain layout per combination of its ``each`` parameters'
+choices, kept in ``members``. The members are exactly the layouts found without
+``factor``, of one kind and one cardinality, and no path is an instance of two,
+so nothing above changes: coverage, kinds, counts, cardinality (which holds
+per member) and the number of readings of any path. What becomes a vocabulary
+is decided by description length (`wend._factor`).
+
 Field names follow the text before a run (``epoch_{epoch:03d}``), dates
 (``{year:04d}-{month:02d}-{day:02d}``, ``{date:08d}``, a bare four-digit
 ``{year:04d}`` directory, and times after a date) and token kinds
@@ -1355,6 +1365,10 @@ def infer(
     counts empty directories, which have no contents to compare);
     ``similarity`` is the Jaccard threshold on directory contents. Hidden
     entries are skipped unless ``include_hidden``.
+
+    ``factor=True`` writes layouts that differ in small vocabularies as one
+    layout with a parameter for each vocabulary (``Layout.each``). It stands
+    for exactly the layouts found without it (``Schema.expanded``).
 
     With ``fs`` (a `wend.fs.FileSystem`), ``source`` is a directory in that
     filesystem, such as the path `wend.fs.url_to_fs` gives for a bucket.

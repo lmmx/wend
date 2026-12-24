@@ -734,7 +734,10 @@ filters to the source's reading of `s`.
 A **schema** (`wend.schema.Tree`) names the entries of a layout. An entry is a
 relative expression `e` (a fragment; a leading parameter is a segment, or a
 splice for `SubPath`), a kind (file or directory) and a cardinality `[lo, hi]`
-with `lo ∈ {0, 1}` and `hi ∈ {1, ∞}` (exactly one by default). An entry may be
+with `lo ∈ {0, 1}` and `hi ∈ {1, ∞}` (exactly one by default). An entry may
+name parameters `each = {p₁, …, pₖ}` that declare choices. It then stands for
+the entries `bind(e, {p₁: c₁, …, pₖ: cₖ})`, one per combination of choices, each
+with its kind and cardinality. An entry may be
 built from another (`data / "raw"`). The relation is kept: in a bound schema,
 the second's base is the first.
 
@@ -753,7 +756,9 @@ entry, `bind(r / e, env)`. It requires the entry's kind (§10), and also
   looked at.
 
 An entry's matches are the observed paths of its kind that `glob(r / e)`
-finds. For every directory `d` that matches `parent(r / e)` (the one directory,
+finds. An entry with `each` is validated as the entries it stands for (for the
+`each` parameters that `env` leaves free), whose problems carry its name. For
+every directory `d` that matches `parent(r / e)` (the one directory,
 when the parent is literal), unless `d` is hidden or ignored as above:
 - some match must lie at or below `d` when `lo = 1`, otherwise it is a
   *missing* problem. For a fixed-depth entry this means directly in `d`. A
@@ -780,11 +785,28 @@ with `O_CREAT | O_EXCL`, so nothing is overwritten. An entry with unbound
 parameters is created once per combination of their declared `choices`, and
 skipped when one has none.
 
+**Factored layouts.** `infer(s, factor=True)` partitions the layouts of
+`infer(s)` into families. A family is a layout with `each` parameters, and:
+- its members, one per combination of choices, are layouts of `infer(s)`, up to
+  the names of fields. No combination is claimed that is not one;
+- its members have one kind and one cardinality, which are the family's, and
+  hold of each member, not of their union;
+- no path is read by two members of a family. So for every path and kind, the families
+  have as many readings as the layouts, and one family never makes ambiguous a
+  path that two layouts read (`{stem}.gz` and `{stem}.tar.gz` stay two);
+- parameters in `each` have one name for one set of choices across the schema.
+
+A family's declaration therefore reports the same problems as its members'.
+
 **Inference round trip.** `from_inferred(s)` makes one entry per layout:
 - the same pattern and kind;
 - the same cardinality: optional when the layout is, and many when the
   layout is (some observed directory holds more than one of its paths
   directly). A layout reports its cardinality with the type entries declare.
+  A `dir` layout is also declared many when some directory holds more than
+  one *directory* it matches: only empty (or listed) directories are observed
+  paths, but validation counts every directory an entry matches;
+- the same `each`.
 
 `hidden` is set as inference observed the tree. `Tree.source()` writes a schema
 as Python that rebuilds the same entries. An inferred schema's declaration

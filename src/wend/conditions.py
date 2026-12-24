@@ -89,16 +89,18 @@ class Condition(Generic[Pre, Post]):  # noqa: UP046 (variance is declared, not i
         optional: bool = False,
         many: bool = False,
         open: bool = False,
+        each: Any = (),
     ) -> Entry:
         """``File(path, ...)`` and ``Dir(path, ...)`` declare a schema entry
         (see `wend.schema`): a relative path that names a file or directory,
-        with its cardinality. Other conditions are not callable."""
+        with its cardinality, for each choice of the parameters ``each``
+        names. Other conditions are not callable."""
         if self.name not in ("File", "Dir"):
             raise TypeError(f"{self.name} is a condition, not a schema entry")
         from .schema import Entry
 
         kind = "file" if self.name == "File" else "dir"
-        return Entry(path, kind, optional=optional, many=many, open=open)
+        return Entry(path, kind, optional=optional, many=many, open=open, each=each)
 
     def __get_pydantic_core_schema__(self, source: Any, handler: Any) -> Any:
         """Pydantic's hook: ``Annotated[Path, File, Exists]`` checks each

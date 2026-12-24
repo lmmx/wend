@@ -588,7 +588,10 @@ project.validate()  # Report: missing, extra, misfiled, wrong-kind, too-many, al
 ```
 
 Cardinality is per directory: exactly one by default, `optional=True` for at most one,
-and `many=True` for any number. An inferred layout becomes a declaration with
+and `many=True` for any number. `each=` makes that hold for every choice of a parameter:
+with `ext = Param("ext", choices=["json", "nii.gz"])`,
+`File(T(t"{sub}/T1w.{ext}"), each=ext)` asks each subject for both files.
+An inferred layout becomes a declaration with
 `from_inferred(infer(root))`. `.source()` writes it out as Python to review and keep.
 The rules are in [SEMANTICS.md §12](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#12-schemas).
 
@@ -646,6 +649,27 @@ schema.check(["a/README", "apt/examples/", ("bc/examples", True)])  # (path, is_
 
 A path given without a kind (no trailing `/`, not a pair) matches layouts of either kind.
 
+A dataset's layouts often differ only in small vocabularies: file formats, sessions,
+assays. `factor=True` finds those, and writes the layouts as families over them. On 4,999
+paths of the 1000 Genomes bucket, 54 layouts become 11
+([`examples/factor_layout.py`](https://github.com/lmmx/wend/blob/master/examples/factor_layout.py)
+is a small model of it):
+
+```py
+infer(files, factor=True)
+# Schema(120 paths, 4 layouts for 18)
+#   30  file 1..*  data/HG{hg:05d}/alignment/HG{hg:05d}.chrom{chrom:02d}.ILLUMINA.bwa.low_coverage.{ext}
+#   30  file 1     data/HG{hg:05d}/alignment/HG{hg:05d}.{part}.ILLUMINA.bwa.low_coverage.{ext}
+#   ...
+#   each ext: bam, bam.bai, bam.bas
+#   each part: mapped, unmapped
+```
+
+A family claims only combinations that were all observed, with one kind and one
+cardinality, which holds *for each* of them: a sample missing one index is still reported.
+`schema.expanded()` gives the plain layouts back, and `from_inferred` declares a family
+with `each=`.
+
 ### Examples
 
 [`examples/`](https://github.com/lmmx/wend/tree/master/examples/) has runnable scripts:
@@ -658,7 +682,7 @@ A path given without a kind (no trailing `/`, not a pair) matches layouts of eit
 - log rotation and config fallbacks with unions;
 - a declared project schema, inferred, validated and scaffolded;
 - lineage, invalidation and a content-addressed cache;
-- layout inference;
+- layout inference, and factoring a layout into its vocabularies;
 - defaults, settings objects, counters, anchors and Pydantic fields.
 - a partitioned dataset in an object store (fsspec's memory filesystem, no network).
 

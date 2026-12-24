@@ -373,3 +373,48 @@ def test_a_recursive_entry_is_satisfied_below_a_directory(tmp_path):
         ("missing", "src/empty/{stem}.py"),
         ("extra", "src/empty"),  # nothing describes an empty directory either
     ]
+
+
+# -- round trips that failed ------------------------------------------------------
+
+
+def _make(root, paths):
+    _tree(
+        root,
+        [p for p in paths if p[-1] != "/"],
+        [p for p in paths if p[-1] == "/"],
+    )
+
+
+def test_source_keeps_one_name_declared_in_two_ways(tmp_path):
+    # {run} is a segment under run/ and a number under logs/
+    paths = [f"run/{d}/x.txt" for d in "abc"] + [f"logs/run_{i}.log" for i in (1, 2)]
+    _make(tmp_path, paths)
+    cls = from_inferred(infer(tmp_path))
+    ns: dict = {}
+    exec(cls.source(), ns)  # noqa: S102 - the source is generated above
+    again = ns["Inferred"]
+    assert again(tmp_path).validate().ok
+    for name, entry in cls.entries.items():
+        assert again.entries[name].expr == entry.expr
+
+
+def test_an_empty_directory_beside_full_ones_validates(tmp_path):
+    # p/{p} is a dir layout of one path, p/todo; p/a and p/b match it too
+    paths = [f"p/{d}/{f}.md" for d in "ab" for f in "xyz"] + ["p/todo/"]
+    _make(tmp_path, paths)
+    schema = infer(tmp_path)
+    [todo] = [lay for lay in schema.layouts if lay.kind == "dir"]
+    assert todo.count == 1 and todo.crowded and not todo.many
+    assert todo.cardinality is Cardinality.ONE
+    cls = from_inferred(schema)
+    assert cls.entries["p_p"].cardinality is Cardinality.AT_LEAST_ONE
+    assert cls(tmp_path).validate().ok
+
+
+def test_source_writes_braces_in_names_as_they_are(tmp_path):
+    paths = ["{a}/x.txt", "{a}/{n}/y.txt"]
+    _make(tmp_path, paths)
+    ns: dict = {}
+    exec(from_inferred(infer(tmp_path)).source(), ns)  # noqa: S102 - generated above
+    assert ns["Inferred"](tmp_path).validate().ok

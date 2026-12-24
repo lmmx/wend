@@ -240,7 +240,8 @@ exactly what Python's formatting produces. The template then differs from
 - `parent`, `with_suffix`, `with_name`, `with_stem`, `relative_to`, `name`,
   `stem` and `suffix` are the pathlib operations on the values of their
   operands. A `ValueError` from pathlib is an **operation error**. One result
-  of pathlib's is refused, so that no binding of a segment or a sub-path names a path `..` (§8):
+  of pathlib's is refused, so that no binding of a segment or a sub-path names a
+  path `..` (§8):
   - `with_stem` never names a path `..`. pathlib does so for the stem `..` of a
     name without a suffix, and for the stem `.` of a name whose suffix is `.`.
     That is an operation error, whether the stem is literal or bound;
@@ -370,8 +371,8 @@ wend's obligations, for every expression `e` and environment `env`:
 | every declared member of `choices` reads back as itself, and the fast path agrees with the full search | **tested** (Hypothesis, members of mixed types in every position) |
 | obligations 1–3 above (agreement, no spurious rejection, strictness) | **tested** (Hypothesis, independent reference evaluator). Random terms cover every term of §1, every parameter kind, nested format specs, text fields, parameters with defaults, and values whose `__format__` breaks their format type |
 | rendering with a default equals rendering with it bound explicitly, interpreted and compiled; `bind` leaves defaulted parameters free; every reading binds every parameter (§3.1) | **tested** (Hypothesis, random terms with defaulted parameters, and environments that leave them unbound) |
-| for a literal base `b` and a term `t` whose parameters are `AUTO`, `Segment` or `SubPath`, `b / t` renders `b` or a path inside it, whatever operations are applied within `t` | **tested** (Hypothesis, random terms) |
-| a `with_name`, `with_stem`, `with_suffix`, `sibling` or `parent` applied to `b / t` itself also renders `b` or a path inside it, except for a binding with which `b / t` renders `b` alone, as an empty `SubPath` does: the operation then changes `b`'s own name, or drops it. `Under(b)` (§10) refuses those | **tested** (Hypothesis, random terms) |
+| for a literal base `b` and a term `t` whose parameters are `AUTO`, `Segment` or `SubPath` and whose literal text, the names it gives included, is relative and has no `..`, `b / t` renders `b` or a path inside it, whatever operations are applied within `t` | **tested** (Hypothesis, random terms) |
+| for such a `b` and `t`, one `with_name`, `with_stem`, `with_suffix`, `sibling` or `parent` applied to `b / t` itself, its own literal text likewise without `..`, also renders `b` or a path inside it, except for a binding with which `b / t` renders `b` alone, as an empty `SubPath` does: the operation then changes `b`'s own name, or drops it. `Under(b)` (§10) refuses those | **tested** (Hypothesis, random terms) |
 | `rebase(old, new)` equals building the expression afresh with `new` in place of `old` (§9) | **tested** (Hypothesis, random terms and substitutions) |
 | a join equals its `base` joined with its `base_rel` | **tested** |
 | a path rendered with `Under(b)` declared is contained in `b`, and every contained rendering is returned unchanged (§10) | **by construction** (each render checks the rendered strings) and **tested** (Hypothesis, random terms and bases, interpreted and compiled) |

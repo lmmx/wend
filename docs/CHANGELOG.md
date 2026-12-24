@@ -53,9 +53,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 - **No binding of a segment or a sub-path names a path `..` through `with_stem` or
   `with_name`.** `(P("a") / p).with_stem(s) / "etc"` rendered `a/../etc` from `p="a."`
   and `s="."`, or from `s=".."`, which leads outside `a`; so did
-  `(P("a") / SubPath("d")).with_name(s) / "etc"` from `s=".."`. Both are now refused, in `render`, `bind`, compiled functions
-  and Polars. `with_stem("..")` of a literal name without a suffix is refused as well;
-  `with_name("..")`, written literally, is kept. 0.5.0 was affected.
+  `(P("a") / SubPath("d")).with_name(s) / "etc"` from `s=".."`. Both
+  are now refused, in `render`, `bind`, compiled functions and Polars. `with_stem("..")`
+  of a literal name without a suffix is refused as well; `with_name("..")`, written
+  literally, is kept. 0.5.0 was affected.
 - **The documentation says where an operation can leave a literal base.** It said that no
   binding of a segment or a sub-path leads outside one, whatever the operations. An
   empty `SubPath` leaves only the base, so `(P("/srv/static") / SubPath("d"))`'s `parent`

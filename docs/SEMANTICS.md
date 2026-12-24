@@ -377,6 +377,11 @@ wend's obligations, for every expression `e` and environment `env`:
     float that renders under an untyped spec that implies `str` or `int` is
     not read: `{u:05}` renders `5.0` as `005.0`, read as `"005.0"` and
     `"005."` only, and `{u:+}` renders it as `+5.0`, read as nothing.
+    An untyped parameter formatted in two ways may not be read back either:
+    each field reads its own type, and the values must agree.
+    `t"c_{n:04d}/{n}"` renders `c_0007/7` from `n=7`, and reads nothing from
+    it, `7` in one field being `"7"` in the other. Declare `type=int`, or
+    write `{n:d}`.
   - A declared type `T` other than `int`, `float`, `bool` and `str` is read as
     `T(text)`, so a type that does not take its own text is not read:
     `datetime.date`, an `Enum` whose values are not its texts (`Colour.RED`

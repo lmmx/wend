@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 
 import pytest
 from connectivity_test import _reachable
-from contract_test import build, envs, terms
+from contract_test import build, elimination_free, envs, terms
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
@@ -417,7 +417,20 @@ def test_running_a_bound_step_is_running_it_with_every_binding(pair, env, data):
     first = {k: v for k, v in env.items() if k in now}
     rest = {k: v for k, v in env.items() if k not in now}
     want = outcome(lambda: step.check(env))
+    if want is None and not all(map(elimination_free, pair)):
+        return  # an operation may discard the operand that failed (§6, 4)
     assert outcome(lambda: step.bind(first).check(rest)) == want
+
+
+def test_a_bound_absolute_path_drops_the_operands_before_it():
+    # SEMANTICS.md §6, 4: a value may be returned where only a discarded
+    # operand fails, so the bound step accepts what the step refuses.
+    step = Step(a=P("d") / name / rel)
+    with pytest.raises(InvalidBindingError):
+        step.check(name=b"bytes", rel="/x")
+    bound = step.bind(rel="/x")
+    assert bound.param_names == set()
+    assert str(bound.check(name=b"bytes")["a"]) == "/x"
 
 
 def test_effects_report_what_a_step_declares():

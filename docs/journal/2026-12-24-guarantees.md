@@ -85,7 +85,10 @@ compares ways to give evidence of each port:
 ensures. The expression already has its declarations in its type, so nothing is declared twice
 and today's `Step` works unchanged. Equality of paths ignores conditions, so the lookup compares
 the declarations too. Without that, `before[raw.ensures(Exists)]` would find the port `raw` and
-type it by the wrong key (`steps_test.py`). `Spec` stays the form for `Run`, whose ports also
+type it by the wrong key (`steps_test.py`). They are compared phase by phase: `Declarations.under`
+holds the bases of both, and a port that *ensures* `Under` must not answer a key that *requires* it.
+The review of this change found that hole here and in `Run.confirmation`; the generated pipelines
+now look ports up by such keys, and see it. `Spec` stays the form for `Run`, whose ports also
 choose a mechanism (hold, draft, commit).
 
 **[Measured] Evidence tied to one path.** The same file brands evidence with a type variable
@@ -108,10 +111,10 @@ branch, in containers, through generic helpers, narrowed, and made by hand. A va
 | | Pyright | ty |
 |---|---|---|
 | values that do not inhabit their type | **0** | **0** |
-| exact / weaker | 12,140 / 4,097 | 12,291 / 3,764 |
-| `Unknown`, in a known gap (§6) | 272 | 454 |
-| demands beyond the evidence, accepted | **0** of 24,801 | **0** of 24,801 |
-| demands within it, rejected | 0 of 4,464 | 0 of 4,464 |
+| exact / weaker | 11,900 / 4,078 | 11,993 / 3,759 |
+| `Unknown`, in a known gap (§6) | 230 | 456 |
+| demands beyond the evidence, accepted | **0** of 24,246 | **0** of 24,246 |
+| demands within it, rejected | 0 of 4,357 | 0 of 4,357 |
 
 `checked()` and `confirmed()` are exact every time. At seed 0, almost all that is weaker
 outside a chosen condition is the kind alone (`File` written after another condition, or a
@@ -122,13 +125,13 @@ different evidence.
 
 | | only the steps write | another writer deletes files |
 |---|---|---|
-| evidence no longer true at the end, its type unchanged | 3,000 of 8,312 (36%) | 2,156 of 5,176 (42%) |
-| atoms `obligations` settles, wrong at a step's entry | **0** of 2,072 | 204 of 1,406 |
+| evidence no longer true at the end, its type unchanged | 2,912 of 8,116 (36%) | 2,180 of 5,248 (42%) |
+| atoms `obligations` settles, wrong at a step's entry | **0** of 2,018 | 206 of 1,444 |
 
 The first row is why "still true" is in no type. The second is what the closed-world assumption
 is worth: the analysis is right under it, and wrong about one time in seven under this writer.
 
-**[Measured]** `mutants.py` breaks nine rules in a copy of the tree (the kind leaks, the phases
+**[Measured]** `mutants.py` breaks ten rules in a copy of the tree (the kind leaks, the phases
 swapped, a condition that adds an atom, covariant conditions, obligations that never forget).
 Each is caught by the harness named. The last survived until the generator made mistaken steps.
 `lake.py` states the same in a pipeline written by hand, 16 misuses in Pyright and 15 in ty.

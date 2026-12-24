@@ -1,10 +1,17 @@
-"""What wend says of a real pipeline's runs (`_wikidata_pq`), from the paths
+"""What wend says of a real pipeline's runs (``bench/wikidata_pq_steps.py``), from the paths
 alone. ``bench/runs_wikidata_pq.py`` holds the declarations against its code."""
 
+import sys
+from pathlib import Path
+
 import pytest
-from _wikidata_pq import COLLECT, KEEP, SETS, WRITE
 
 from wend._experimental.runs import Differ, Runs, Same, between
+
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "bench"))
+
+from wikidata_pq_steps import COLLECT, KEEP, SETS, WRITE  # noqa: E402
 
 
 CHUNK = Differ("chunk")

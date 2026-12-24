@@ -73,7 +73,7 @@ considered: `between` answers for those.
 
 ## 3. wikidata-pq's split
 
-`tests/_wikidata_pq.py` declares three steps, and `tests/runs_wikidata_pq_test.py` checks
+`bench/wikidata_pq_steps.py` declares three steps, and `tests/runs_wikidata_pq_test.py` checks
 the answers below.
 
 - `WRITE`: threads run `write_chunk` at once, one for each chunk. Scholarly works and the

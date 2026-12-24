@@ -4,7 +4,7 @@ Run with: uv run python bench/runs_wikidata_pq.py CHECKOUT
 
 CHECKOUT is https://github.com/lmmx/wikidata-pq (19d923e) after ``uv sync``;
 Linux, with strace. Everything is written under a temporary directory, from
-entities made up here. `tests/_wikidata_pq.py` holds the declarations.
+entities made up here. `bench/wikidata_pq_steps.py` holds the declarations.
 
 1. ``dump.split`` is run on five chunks, killed once all are written but only
    two are logged, then run again on a dump whose last three chunks changed.
@@ -25,15 +25,12 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+from wikidata_pq_steps import COLLECT, KEEP, SETS, WRITE
+
+from wend._experimental.runs import Differ, Same, between
+
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "tests"))
-
-from _wikidata_pq import COLLECT, KEEP, SETS, WRITE  # noqa: E402
-
-from wend._experimental.runs import Differ, Same, between  # noqa: E402
-
-
 RELEASE = "20260101"
 
 # Run by the checkout's own Python: argv is the checkout, wend's root, the job.
@@ -43,7 +40,7 @@ from pathlib import Path
 
 checkout, wend, job = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 sys.path[:0] = [str(checkout / "src"), str(checkout / "bench")]
-sys.path += [str(wend / "src"), str(wend / "tests")]
+sys.path += [str(wend / "src"), str(wend / "bench")]
 import orjson
 from dumpslice import entity_line
 from wikidata import dump
@@ -125,7 +122,7 @@ def report(what, before, theirs, ours, cleared):
 
 
 def rewrite(first, then):
-    from _wikidata_pq import SETS, WRITE
+    from wikidata_pq_steps import SETS, WRITE
 
     def write(root, kind):
         sets = [Path(e.render(root=root, release=R)) for e in SETS.values()]
@@ -154,7 +151,7 @@ def rewrite(first, then):
 
 
 def keep():
-    from _wikidata_pq import KEEP
+    from wikidata_pq_steps import KEEP
     from wikidata import compact
 
     old = {"en": ["chunk_0", "chunk_1", "part-0-of-2"], "fr": ["chunk_0"]}

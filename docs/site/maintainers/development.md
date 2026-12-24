@@ -12,6 +12,7 @@ description: "The repository's layout, how to set up and test wend, the semantic
 | `tests/` | the tests, one file per area, named `*_test.py` |
 | `examples/` | runnable scripts, each run by `tests/examples_test.py` |
 | `bench/bench.py` | the benchmarks |
+| `native/` | an experimental native batch matcher in Rust, a package of its own that wend does not need ([its README](https://github.com/lmmx/wend/blob/master/native/README.md)) |
 | `docs/SEMANTICS.md` | the contract: what every operation must compute |
 | `docs/MIGRATING.md` | the changes between releases |
 | `docs/CHANGELOG.md` | each release's notes, which its GitHub Release takes |
@@ -41,7 +42,9 @@ just pc-fix        # run every hook on every file
 ```
 
 CI runs the tests on every CPython version from 3.14 that uv provides, including
-pre-releases.
+pre-releases. None of this needs Rust. A second workflow builds `native/` and tests it
+against wend, also when `src/wend/` changes: it reads wend's private normal form, so a
+change to `_expr.py` or `_match.py` may need one there.
 
 ## The contract and its tests
 
@@ -66,6 +69,8 @@ construction and which are only tested.
 uv run python bench/bench.py --quick
 uv run python bench/bench.py matching discovery
 ```
+
+`match_columns` and `walk_columns` also time the native matcher, where it is installed.
 
 Each timing is the median of several repeats, in nanoseconds per item, next to
 baselines such as eager pathlib joins and hand-written regular expressions. Absolute

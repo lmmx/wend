@@ -54,6 +54,7 @@ These entries record the features built on the normal form, one entry per piece 
 | [Bindings](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-bindings-60.md) | defaults, bindings from objects, counters, anchors and Pydantic |
 | [Match gaps](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-match-gaps-61.md) | the last format-spec differences between `render` and `match` |
 | [Filesystem backends](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-fs-backends-62.md) | the filesystem protocol, fsspec and prefix listing |
+| [Native matcher](https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-24-native-37.md) | where native code could pay, the batch matcher built there, and the margin it missed |
 | [Documentation site](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-docs-site-78.md) | how this site is built, checked and published |
 
 The number at the end of each file name is the issue or pull request the entry belongs

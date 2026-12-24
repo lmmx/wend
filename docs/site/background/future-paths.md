@@ -162,8 +162,8 @@ parameter once for a whole set of expressions.
 implementation behind pyo3: an arena of nodes, an optimiser, and a slot-based executor,
 with `compile_path(expr).resolve(...)` from Python.
 
-**wend has no Rust backend.** Its goal, compiling once and resolving many times without
-walking the tree, is met in Python:
+**wend itself has no Rust backend.** The essay's goal, compiling once and resolving many
+times without walking the tree, is met in Python:
 
 - [`compile`][wend.PathExpr.compile] generates a specialised Python function per
   expression, with validation and formatting inlined;
@@ -172,16 +172,25 @@ walking the tree, is met in Python:
 
 The essay's API also differs: its `T("chunk_{idx}.parquet", ["idx"])` took formatting
 out of the template and had the caller format each value, which wend's t-string templates
-keep in place. Whether a native backend is worth building is open, to be decided on
-measurements: [issue #37](https://github.com/lmmx/wend/issues/37) tracks it, and the
-[journal](https://github.com/lmmx/wend/tree/master/docs/journal) records what a backend
-would need to beat.
+keep in place.
+
+The repository holds an experiment beside the package,
+[`native/`](https://github.com/lmmx/wend/tree/master/native): a compiled plan with typed
+slots, for the one boundary where measurements left room, matching many paths into typed
+columns. It is not released, and wend neither needs nor uses it. It keeps every format spec
+and gives what `match` gives, falling back to wend for what it cannot read exactly. With
+the same number of cores it is two to three times as fast as a verified Polars expression
+written by hand for one layout, but it missed the margin set for it beforehand, which was
+on one thread. The
+[journal entry](https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-24-native-37.md)
+has the measurements.
 
 ## What is still open
 
 - **Static checking.** Capabilities, containment and connectivity as types that a type
   checker verifies, rather than conditions checked at runtime.
-- **A native backend,** only where measurements justify one (#37).
+- **Whether to ship a native backend.** The batch matcher of Part 5 above is built and
+  measured, and not released (#37).
 - **Effects as data.** Parts 2 and 5 suggest reporting every filesystem effect a program
   can have. `Step.effects()` lists what each path of a step declares, but nothing
   collects them across a program.

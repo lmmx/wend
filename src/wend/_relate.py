@@ -56,6 +56,7 @@ from pathlib import PurePosixPath
 from typing import Any, Literal, TypeGuard
 
 from . import _overlap
+from ._alike import quietly
 from ._expr import (
     _NAME_OPS,
     REL,
@@ -906,6 +907,7 @@ class Analysis:
         ):
             self.assumptions.add("builtin_values")
 
+    @quietly
     def __call__(self, how: How) -> Certainty:
         """The certainty of one relation (``same``, ``inside`` or
         ``contains``)."""
@@ -914,6 +916,7 @@ class Analysis:
             self._answers[how] = self._combine(how, answers)
         return self._answers[how]
 
+    @quietly
     def example(self, how: How) -> Example | None:
         """Bindings showing ``how``, when it holds always or sometimes."""
         if self(how) not in ("always", "sometimes"):

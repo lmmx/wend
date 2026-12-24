@@ -17,6 +17,14 @@ class WendError(Exception):
     """Base class for all wend errors."""
 
 
+class WendWarning(FutureWarning):
+    """Something wend accepts today and a later release will refuse.
+
+    Turn it into an error to find such code:
+    ``warnings.filterwarnings("error", category=wend.WendWarning)``.
+    """
+
+
 class MissingBindingError(WendError, ValueError):
     """Resolution was attempted without values for some parameters."""
 
@@ -49,15 +57,18 @@ class NotInvertibleError(WendError):
 class AmbiguousMatchError(WendError, ValueError):
     """A concrete path matches the expression with more than one set of bindings."""
 
-    def __init__(self, path: str, candidates: Sequence[Mapping[str, Any]]) -> None:
+    def __init__(
+        self,
+        path: str,
+        candidates: Sequence[Mapping[str, Any]],
+        advice: str = "Bind a parameter, or constrain one with choices= or type=, to"
+        " pick one reading",
+    ) -> None:
         self.path = path
         self.candidates = list(candidates)
         shown = ", ".join(repr(c) for c in candidates[:3])
         more = "" if len(candidates) <= 3 else f" (+{len(candidates) - 3} more)"
-        super().__init__(
-            f"{path!r} matches ambiguously: {shown}{more}. Bind a parameter, or"
-            " constrain one with choices= or type=, to pick one reading"
-        )
+        super().__init__(f"{path!r} matches ambiguously: {shown}{more}. {advice}")
 
 
 class ParamConflictError(WendError, ValueError):

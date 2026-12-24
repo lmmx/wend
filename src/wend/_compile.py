@@ -144,6 +144,7 @@ class _Gen:
         ]
         t = self.tmp()
         self.lines.append(f"{t} = format({conv}, {f.static_spec!r})")
+        self.lines.append(f"if type({t}) is not str: raise _Bail")
         cond = [f"'/' in {t}", f"'\\x00' in {t}"]
         dot_free, non_empty = f.facts
         if dot_free:

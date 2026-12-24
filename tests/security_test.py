@@ -4,7 +4,16 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from wend import InvalidBindingError, P, Param, SubPath, T
+from wend import (
+    ContainmentError,
+    InvalidBindingError,
+    P,
+    Param,
+    PathOperationError,
+    SubPath,
+    T,
+    Under,
+)
 
 
 BASE = P("/srv/static")
@@ -91,3 +100,63 @@ def test_literal_strings_are_trusted_paths():
 
 def test_head_parameters_are_trusted_roots():
     assert (Param("root") / "x").render(root="../up") == "../up/x"
+
+
+# Names and stems given to a name only a binding knows (SEMANTICS.md §5, §8).
+DOTTED = [
+    (lambda: (P("a") / Param("p")).with_stem(Param("s")), {"p": "a.", "s": "."}),
+    (lambda: (P("a") / Param("p")).with_stem(Param("s")), {"p": "a", "s": ".."}),
+    (lambda: (P("a") / Param("p")).with_stem("."), {"p": "a."}),
+    (lambda: (P("a") / Param("p")).with_stem(".."), {"p": "a"}),
+    (lambda: P("a/b").with_stem(Param("s")), {"s": ".."}),
+    (lambda: P("a/b.").with_stem(Param("s")), {"s": "."}),
+    (lambda: (P("a") / SubPath("p")).with_stem(".."), {"p": "x/y"}),
+    (lambda: (P("a") / SubPath("p")).with_name(Param("s")), {"p": "x", "s": ".."}),
+    (lambda: (P("a") / Param("p")).with_name(Param("s")), {"p": "x", "s": ".."}),
+]
+
+
+@pytest.mark.parametrize("make, env", DOTTED)
+def test_no_binding_names_a_path_dotdot(make, env):
+    for e in (make(), make() / "etc", P(Param("root")) / make()):
+        full = {"root": "r", **env}
+        for attempt in (
+            lambda e=e: e.render(full),
+            lambda e=e: e.compile()(full),
+            lambda e=e: e.bind(full),
+            lambda e=e: e.bind({k: full[k] for k in list(env)[:1]}).render(full),
+            lambda e=e: e.bind({k: full[k] for k in list(env)[1:]}).render(full),
+        ):
+            with pytest.raises((InvalidBindingError, PathOperationError)):
+                attempt()
+
+
+def test_a_name_the_program_writes_may_be_dotdot():
+    # Literal text is trusted, as a literal ".." segment is (§4).
+    assert (P("a") / Param("p")).with_name("..").render(p="x") == "a/.."
+    below = (P("a") / SubPath("p")).with_name("..")
+    assert below.render(p="x/y") == below.bind(p="x/y").render() == "a/x/.."
+    # A stem is part of a name: none makes the whole of it "..".
+    for make in (
+        lambda: P("a/b").with_stem(".."),
+        lambda: P("a/b.").with_stem("."),
+        lambda: (P(Param("root")) / "b").with_stem(".."),
+    ):
+        with pytest.raises(PathOperationError):
+            make()
+    assert (P("a") / Param("p")).with_stem("..").render(p="x.csv") == "a/...csv"
+
+
+def test_an_empty_subpath_leaves_the_base_to_the_operation():
+    # As in pathlib. Under refuses it (SEMANTICS.md §8).
+    e = P("/srv/static") / SubPath("d")
+    for made, want in (
+        (e.parent, "/srv"),
+        (e.with_name(Param("s")), "/srv/secrets"),
+        (e.with_stem(Param("s")), "/srv/secrets"),
+        (e.with_suffix(".x"), "/srv/static.x"),
+    ):
+        env = {k: v for k, v in {"d": "", "s": "secrets"}.items() if k in made.params}
+        assert made.render(env) == want
+        with pytest.raises(ContainmentError):
+            made.requires(Under("/srv/static")).render(env)

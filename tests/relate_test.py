@@ -147,16 +147,14 @@ def test_a_changed_name_keeps_its_parent_and_what_the_change_fixes():
 
 
 def test_a_changed_name_may_be_dotdot():
-    # pathlib keeps the name ".." through with_suffix(""), and makes it from
-    # the stem "..", or the stem "." before the suffix ".": no relation may
-    # rule out a ".." the operation renders.
+    # pathlib keeps the name ".." through with_suffix(""): no relation may
+    # rule out a ".." the operation renders. A stem gives no such name (§5).
     d = Param("d")
-    a = (P(root) / T(t"{d}")).with_stem(".")
-    assert a.render(root="q", d="x.") == "q/.."
-    assert relate(a, P(root) / "..").same != "never"
-    a = (P(root) / T(t"{d}")).with_stem("..")
-    assert a.render(root="q", d="x") == "q/.."
-    assert relate(a, P(root) / "..").same != "never"
+    for stem in (".", "..", Param("s")):
+        a = (P("q") / T(t"{d}")).with_stem(stem)
+        assert relate(a, P("q") / "..").kind == "disjoint"
+    a = (P("q") / SubPath("r")).with_name("..")
+    assert relate(a, P("q") / "..").same == "sometimes"
     b = P(root).with_suffix("")
     assert (b / "..").render(root="a") == b.render(root="a/..") == "a/.."
     assert relate(b / "..", b, shared=False).same != "never"
@@ -880,7 +878,7 @@ def _dot_env(case, e, env):
 @given(e=dot_stems())
 def test_the_cases_of_a_dot_stem_render_all_it_renders(e):
     # On every binding, the stem "." or ".." renders what one of its cases
-    # renders: the stem, a dot and the suffix's text, or the name "..".
+    # renders: the stem, a dot and the suffix's text.
     cases = _cases(e, Memo())
     assert cases is not None
     names = sorted(e.param_names)
@@ -900,16 +898,17 @@ def test_dot_stems_hold_for_pooled_bindings(a, b):
 
 def test_a_dot_stem_is_written_out():
     x = Param("x")
-    # The stem ".." renders the name "..", where the name has no suffix, or
-    # ".." then the suffix: never a name without a leading dot.
+    # The stem ".." renders ".." then the suffix: never a name without a
+    # leading dot, nor "..", which a name without a suffix is refused for.
     a = (P("d") / T(t"{x}")).with_stem("..")
-    assert (a.render(x="q"), a.render(x="q.t")) == ("d/..", "d/...t")
+    assert a.render(x="q.t") == "d/...t"
     assert relate(a, P("d") / "a").kind == "disjoint"
-    assert relate(a, P("d") / "..").same == "sometimes"
+    assert relate(a, P("d") / "..").kind == "disjoint"
+    assert relate(a, P("d") / "...t").same != "never"
     # The stem "." renders "." then the suffix, which begins with a dot: two
     # dots at least.
     a = (P("d") / T(t"{x}")).with_stem(".")
-    assert (a.render(x="q."), a.render(x="q.t")) == ("d/..", "d/..t")
+    assert a.render(x="q.t") == "d/..t"
     assert relate(a, P("d") / ".a").kind == "disjoint"
     assert relate(a, P("d") / "..t").same != "never"
     # Below a SubPath, the changed name's cases are written out in turn: one
@@ -1075,15 +1074,9 @@ def test_thorough_settles_what_the_rules_leave_unknown():
     a = (P("data") / T(t"x{p}")).with_suffix("")
     assert relate(a, P("data") / "a").same == "unknown"
     assert relate(a, P("data") / "a", thorough=True).kind == "disjoint"
-    # The stem ".." gives "data" the name "..", which "../a" lies inside.
+    # No stem gives "data" the name "..", which "../a" would lie inside.
     b = P("data").with_stem(p)
-    assert relate(P("..") / "a", b).inside == "unknown"
-    r = relate(P("..") / "a", b, thorough=True)
-    assert r.inside == "sometimes"
-    check_examples(P("..") / "a", b, r)
-    assert [(ex.a_path, ex.b_path, ex.b_bindings) for ex in r.examples] == [
-        ("../a", "..", {"p": ".."})
-    ]
+    assert relate(P("..") / "a", b, thorough=True).kind == "disjoint"
 
 
 def test_thorough_counts_only_builtin_values_where_assumed():

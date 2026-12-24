@@ -45,6 +45,9 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
+- **`Step.bind`** (#138). `step.bind(root="/data", day="mon")` fixes some of a step's
+  parameters and gives another `Step`, with each path's conditions and tags kept. One
+  declaration then gives a step for each run, for `EffectGraph` to relate.
 
 ### Fixed
 

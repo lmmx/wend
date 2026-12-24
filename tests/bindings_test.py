@@ -192,6 +192,13 @@ def test_objects_bind_a_ledger_run(tmp_path):
         assert rec.bindings == want
 
 
+def test_objects_bind_a_step():
+    step = Step(out=shard)
+    run = Run("/mnt", "train")
+    assert repr(step.bind(run)) == repr(step.bind(root="/mnt", split="train", idx=7))
+    assert repr(step.bind(run, idx=8)) == f"Step(out={shard.render(run, idx=8)!r})"
+
+
 def test_a_pydantic_computed_field_can_render_from_its_own_model():
     """Part 1's PathVar example: the model supplies the bindings."""
     pydantic = pytest.importorskip("pydantic")

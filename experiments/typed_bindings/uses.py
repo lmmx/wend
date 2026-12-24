@@ -84,9 +84,9 @@ def with_effects() -> None:
 def steps() -> None:
     step = Step(src=raw, log=P(root) / "log" / T(t"{idx}.txt"))
     check_fields(Job, step)  # names and types, once, at run time
-    step.check(Job(Path("/d"), "train", 7))
-    step.check(Job(Path("/d"), "train"))  # E: idx is missing
-    step.check(root=Path("/d"), indx=7)  # the dynamic form: not checked
+    step.bind(Job(Path("/d"), "train", 7))
+    step.bind(Job(Path("/d"), "train"))  # E: idx is missing
+    step.bind(root=Path("/d"), indx=7)  # the dynamic form: not checked
 
 
 def not_seen() -> None:

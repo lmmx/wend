@@ -153,6 +153,11 @@ the split, and the Hub's uploads and deletions are not covered.
   `create`. It crosses no other run of the step, by the condition above. A step that reads the
   output should run after, as for any write, but `obligations` does not know that a file
   may go.
-- **[Open]** The public form. `relate` ties every name by default, and `relate_runs` frees
-  every name not mentioned. One function with both would give a name left out two
-  meanings.
+
+## 6. The public form
+
+**[Definition]** Settled by the maintainer: comparing two runs is a function of its own,
+`relate_runs(a, b, *constraints)`, beside `relate`. `relate` ties every name by default, and
+`relate_runs` frees every name not mentioned, so one function would give a name left out two
+meanings. `relate` keeps its signature and its modes. `relate_runs` stays experimental until
+it is moved to the public API. The public form of `Runs` is not settled.

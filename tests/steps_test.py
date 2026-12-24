@@ -225,6 +225,38 @@ def test_an_open_port_is_one_file_for_each_binding(tmp_path):
     assert after.get(built, table="links") is None
 
 
+def test_equal_values_that_name_two_files_are_two_files(tmp_path):
+    k = Param("k")
+    out = (P(root) / T(t"{k}.csv")).requires(Creatable).ensures(File, Exists)
+    run = entered(Step(out=out), {"root": tmp_path}, open=["k"])
+    for value in (1, 1.0, True):
+        run.at(out, k=value).path.write_text("x")
+    with pytest.raises(FileExistsError):
+        run.at(out, k="1")  # another value, one name
+    after = run.finish()
+    assert [e.path.name for _, e in after.all(out)] == ["1.csv", "1.0.csv", "True.csv"]
+    found = after.get(out, k=1.0)
+    assert found is not None and found.path.name == "1.0.csv"
+    (tmp_path / "1.0.csv").unlink()
+    with pytest.raises(ConditionError):
+        run.finish()
+
+
+def test_a_default_is_bound_for_the_whole_run(tmp_path):
+    year = Param("year", default="2026")
+    shards = (P(root) / year / T(t"{table}.csv")).requires(Creatable)
+    for y in ("2025", "2026"):
+        (tmp_path / y).mkdir()
+        (tmp_path / y / "old.csv").write_text("x")
+    run = entered(Step(shards=shards), {"root": tmp_path}, open=["table"])
+    # Another year's files are another run's.
+    assert run.unlisted(shards) == [tmp_path / "2026" / "old.csv"]
+    assert run.at(shards, table="new").path == tmp_path / "2026" / "new.csv"
+    env = {"root": tmp_path, "year": "2025"}
+    run = entered(Step(shards=shards), env, open=["table"])
+    assert run.unlisted(shards) == [tmp_path / "2025" / "old.csv"]
+
+
 def test_a_file_named_and_not_made_fails_the_exit(tmp_path):
     run = routed(tmp_path)
     run.at(built, table="claims")

@@ -56,8 +56,9 @@ from ..errors import MissingBindingError, PathOperationError
 __all__ = ["Entered", "Finished", "entered", "finished"]
 
 
-# One file of a step: the port's name and what the body bound of it.
-type _At = tuple[str, tuple[tuple[str, Any], ...]]
+# One file of a step: the port's name and the path rendered. Not the values
+# bound: 1, 1.0 and True are one key of a dict, and three names of a file.
+type _At = tuple[str, str]
 
 
 def _phases(e: PathExpr[Any, Any, Any]) -> tuple[frozenset[Any], frozenset[Any]]:
@@ -83,12 +84,17 @@ def _ends(ending: PathExpr[Any, Any, Any], port: PathExpr[Any, Any, Any]) -> boo
 
 
 class _Ports:
-    __slots__ = ("_evidence", "open", "step")
+    __slots__ = ("_bound", "_evidence", "open", "step")
 
     def __init__(
-        self, step: Step, evidence: Mapping[_At, Any], open: frozenset[str]
+        self,
+        step: Step,
+        bound: Step,
+        evidence: Mapping[_At, Any],
+        open: frozenset[str],
     ) -> None:
         self.step = step
+        self._bound = bound
         self.open = open
         self._evidence = dict(evidence)
 
@@ -112,7 +118,7 @@ class _Ports:
             raise TypeError(f"{name} has no open parameter {sorted(unknown)}")
         if missing := mine - bindings.keys():
             raise MissingBindingError(set(missing))
-        return name, tuple(sorted(bindings.items()))
+        return name, self._bound.paths[name].render(bindings)
 
     def __iter__(self) -> Iterator[str]:
         return iter(dict.fromkeys(name for name, _ in self._evidence))
@@ -125,19 +131,20 @@ class _Ports:
 class Entered(_Ports):
     """What a step's entry checks found, by port, while its body runs."""
 
-    __slots__ = ("_bound", "_endings", "_env", "_fs")
+    __slots__ = ("_bindings", "_endings", "_env", "_fs")
 
     def __init__(
         self,
         step: Step,
+        bound: Step,
         env: Mapping[str, Any],
         evidence: Mapping[_At, Checked],
         open: frozenset[str],
         fs: Any,
     ) -> None:
-        super().__init__(step, evidence, open)
+        super().__init__(step, bound, evidence, open)
         self._env, self._fs = dict(env), fs
-        self._bound = step.bind(self._env)
+        self._bindings: dict[_At, dict[str, Any]] = {at: {} for at in evidence}
         self._endings: dict[_At, PathExpr[Any, Any, Any]] = {}
 
     def __getitem__[A](self, port: PathExpr[A, Any, Any]) -> Checked[A]:
@@ -152,11 +159,10 @@ class Entered(_Ports):
         at = self._at(name, open)
         if not open:
             raise TypeError(f"{name} has no open parameter: entering checked it")
+        if at in self._evidence:
+            raise FileExistsError(f"{name}: this run already has {at[1]}")
         evidence = self._bound.paths[name].checked(open, fs=self._fs)
-        for (n, _), e in self._evidence.items():
-            if n == name and e.path == evidence.path:
-                raise FileExistsError(f"{name}: this run already has {e.path}")
-        self._evidence[at] = evidence
+        self._evidence[at], self._bindings[at] = evidence, open
         return cast("Checked[A]", evidence)
 
     def end(self, ending: PathExpr[Any, Any, Any], /, **open: Any) -> None:
@@ -191,25 +197,31 @@ class Entered(_Ports):
         ending ensures if `end` named one; raise the first that fails."""
         evidence, ended = {}, {}
         for at in self._evidence:
-            name, open = at
-            ended[at] = self._endings.get(at, self.step.paths[name])
-            evidence[at] = ended[at].bind(self._env).confirmed(dict(open), fs=self._fs)
-        return Finished(self.step, evidence, self.open, ended)
+            ended[at] = self._endings.get(at, self.step.paths[at[0]])
+            evidence[at] = (
+                ended[at].bind(self._env).confirmed(self._bindings[at], fs=self._fs)
+            )
+        return Finished(
+            self.step, self._bound, evidence, self.open, ended, self._bindings
+        )
 
 
 class Finished(_Ports):
     """What a step's exit check found, by port."""
 
-    __slots__ = ("_ended",)
+    __slots__ = ("_bindings", "_ended")
 
     def __init__(
         self,
         step: Step,
+        bound: Step,
         evidence: Mapping[_At, Confirmed],
         open: frozenset[str],
         ended: Mapping[_At, PathExpr[Any, Any, Any]],
+        bindings: Mapping[_At, dict[str, Any]],
     ) -> None:
-        super().__init__(step, evidence, open)
+        super().__init__(step, bound, evidence, open)
+        self._bindings = dict(bindings)
         self._ended = dict(ended)
 
     def get[A](
@@ -238,7 +250,7 @@ class Finished(_Ports):
         parameters the body bound, in the order it named them."""
         names = self._names(ending, ending=True)[:1]
         return tuple(
-            (dict(at[1]), cast("Confirmed[A]", e))
+            (dict(self._bindings[at]), cast("Confirmed[A]", e))
             for at, e in self._evidence.items()
             if at[0] in names and self._is(ending, at)
         )
@@ -260,24 +272,44 @@ def entered(
         raise ValueError(f"open: {step!r} has no parameter {sorted(unknown)}")
     if early := names & env.keys():
         raise ValueError(f"{sorted(early)} are open: bind them in the body")
-    bound = step.bind(env)
+    bound = _bound(step, env, names)
     evidence: dict[_At, Checked] = {}
     for name, e in bound.paths.items():
-        left = {n for n, p in e.params.items() if not p.has_default} - names
-        if left:
-            raise MissingBindingError(left)
-        if not step.paths[name].param_names & names:
-            evidence[name, ()] = e.checked(fs=fs)
-    return Entered(step, env, evidence, names, fs)
+        if left := e.param_names - names:
+            raise MissingBindingError(set(left))
+        if not e.param_names:
+            evidence[name, e.render()] = e.checked(fs=fs)
+    return Entered(step, bound, env, evidence, names, fs)
 
 
 def finished(step: Step, env: Mapping[str, Any], *, fs: Any = None) -> Finished:
     """Check what every port ensures, as `Step.confirm` does, for a step that
     was not `entered` here."""
-    evidence: dict[_At, Confirmed] = {
-        (n, ()): e.confirmed(env, fs=fs) for n, e in step.paths.items()
-    }
-    ended: dict[_At, PathExpr[Any, Any, Any]] = {
-        (n, ()): e for n, e in step.paths.items()
-    }
-    return Finished(step, evidence, frozenset(), ended)
+    bound = _bound(step, env, frozenset())
+    evidence: dict[_At, Confirmed] = {}
+    ended: dict[_At, PathExpr[Any, Any, Any]] = {}
+    for name, e in bound.paths.items():
+        if e.param_names:
+            raise MissingBindingError(set(e.param_names))
+        at = name, e.render()
+        evidence[at], ended[at] = e.confirmed(fs=fs), step.paths[name]
+    bindings: dict[_At, dict[str, Any]] = {at: {} for at in evidence}
+    return Finished(step, bound, evidence, frozenset(), ended, bindings)
+
+
+def _bound(step: Step, env: Mapping[str, Any], open: frozenset[str]) -> Step:
+    """``step`` with all a run knows bound: ``env``, and each port's defaults
+    for the rest, which a glob of the port would otherwise leave free."""
+    ports = step.bind(env).paths
+    return Step(
+        {
+            name: e.bind(
+                {
+                    n: p.default
+                    for n, p in e.params.items()
+                    if p.has_default and n not in open
+                }
+            )
+            for name, e in ports.items()
+        }
+    )

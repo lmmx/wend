@@ -850,6 +850,42 @@ disjoint: bool
 
 Whether the two rendered paths never meet nor nest, as strings: no path is both, nor one inside the other. Two spellings of one file (a symlink, `..`, a relative and an absolute path) are not seen.
 
+### wend.relate\_runs
+
+```python
+relate_runs(
+    a: Any, b: Any, *constraints: Constraint, thorough: bool = False
+) -> Relation
+```
+
+How `a`'s path in one run relates to `b`'s in another, over every pair of runs that meets all the `constraints`.
+
+`Same` ties names, and `Differ` rules out runs alike in all of its names. A name no constraint mentions is free: each run binds it for itself. (In `relate` a name both sides use is tied, as within one run.)
+
+`a` and `b` are expressions, unions or path strings. Values are assumed to be of builtin types. `"never"` is then a proof that no two such runs meet, and every `"sometimes"` comes with an example of two that do. What is neither is `"unknown"`, so only `"never"` says that runs are apart. `thorough=True` is `relate`'s. The rules are in docs/SEMANTICS.md §15.7.
+
+> > > from wend import Differ, P, Param, Same, T, relate\_runs root, day, part = Param("root"), Param("day"), Param("part") out = P(root) / T(t"{day}.csv") relate\_runs(out, out, Same("root"), Differ("day")).same 'never' out = P(root) / T(t"{day}-{part}.csv") relate\_runs(out, out, Same("root"), Differ("day", "part")).same 'sometimes'
+
+### wend.Same
+
+```python
+Same(*names: str)
+```
+
+Bases: `_Names`
+
+Each of these names has one value in both runs (`relate_runs`).
+
+### wend.Differ
+
+```python
+Differ(*names: str)
+```
+
+Bases: `_Names`
+
+At least one of these names has two values in the two runs, unequal and of unequal text: `1` and `"1"` name one run (`relate_runs`). Several `Differ` constraints must each hold.
+
 ## Parameters
 
 ### wend.Param

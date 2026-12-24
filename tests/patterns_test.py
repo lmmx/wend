@@ -109,13 +109,35 @@ def test_the_principal_expression_renders_what_the_expression_renders(term, env)
     assert parse(e.pattern).render(effective(e, env)) == s
 
 
+def reformatted(e) -> bool:
+    """Whether a parameter with a type or choices is formatted in two ways in
+    ``e``. Which value both texts are of (0007 and 7) may depend on what it was
+    declared as, which printing forgets."""
+    seen: dict = {}
+    for n in _nodes(e):
+        if isinstance(n, Field) and isinstance(n.source, Param):
+            if n.source.type is None and n.source.choices is None:
+                continue
+            seen.setdefault(n.source.name, set()).add((n.conversion, n.spec))
+    return any(len(ways) > 1 for ways in seen.values())
+
+
+def test_a_parameter_formatted_twice_is_read_by_its_type():
+    n = Param("n", type=int)
+    e = P(T(t"c_{n:04d}")) / T(t"{n}")
+    assert [m["n"] for m in e.match_all("c_0007/7")] == [7]
+    assert parse(e.pattern, e.params).match_all("c_0007/7")
+    assert parse(e.pattern).match_all("c_0007/7") == []
+
+
 @SETTINGS
 @given(terms, envs)
 def test_the_principal_expression_matches_what_the_expression_matches(term, env):
     # Its readings carry undeclared values ('7' where e reads 7), so the
-    # claim is coverage: every path e reads, it reads too.
+    # claim is coverage: every path e reads, it reads too, unless two formats
+    # of one parameter have to agree.
     e = built(term)
-    assume(not ambiguous(e))
+    assume(not ambiguous(e) and not reformatted(e))
     try:
         s = e.render(env)
         readings = e.match_all(s, limit=4)

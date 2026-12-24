@@ -408,6 +408,8 @@ DEFERRED = {
     "with_stem literal": (root / sub).with_stem("s"),
     "with_stem field": (P("/b") / sub).with_stem(nm),
     "with_stem padded": (root / sub).with_stem(T(t"{nm:_^6}").name),
+    "with_stem dot": (root / sub).with_stem("."),
+    "with_stem dots": (P("/b") / sub).with_stem(".."),
     "with_stem slash": (root / sub).with_stem("a/b"),
     "with_stem then join": (root / sub).with_stem(nm) / "z",
     "name": P("/o") / T(t"{(root / sub).name}"),
@@ -441,8 +443,10 @@ def test_deferred_operations_on_nice_rows(key):
             "nm": ["new", "n.e", "z", ".dot"],
         }
     )
-    # pathlib refuses a stem containing a separator on every row.
-    assert agrees(DEFERRED[key], df) is (key != "with_stem slash"), key
+    # A stem containing a separator is refused on every row, and the stems "."
+    # and ".." on the names without a suffix.
+    refused = ("with_stem slash", "with_stem dot", "with_stem dots")
+    assert agrees(DEFERRED[key], df) is (key not in refused), key
 
 
 @pytest.mark.parametrize("key", sorted(DEFERRED))

@@ -48,6 +48,21 @@ description: "The wend package: building, resolving, matching and discovering pa
       show_root_heading: true
       heading_level: 3
 
+::: wend.relate_runs
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: wend.Same
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: wend.Differ
+    options:
+      show_root_heading: true
+      heading_level: 3
+
 
 ## Parameters
 

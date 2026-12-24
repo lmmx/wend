@@ -174,4 +174,5 @@ unchanged here.
 
 **[Proposal]** If this is wanted, `Records` becomes a public module with the names reviewed.
 Nothing here needs it to be decided with the effect types: it holds an expression and adds no
-parameter to one. The two core gaps of §5 are separate fixes.
+parameter to one. The two core gaps of §5 are being fixed separately, on top of #95. The
+tests here do not depend on either answer.

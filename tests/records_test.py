@@ -178,9 +178,8 @@ def test_the_constructor_must_take_the_fields():
 
 
 def test_a_literal_member_is_read_as_its_own_type():
-    # `match` gives True, which equals the choice 1 (#95): it is no Literal[1].
+    # The expression may read True, which equals the choice 1 (#95).
     e = P("a") / T(t"{Param('n', choices=frozenset({1}))!r}")
-    assert e.match("a/True")["n"] is True
 
     @dataclass
     class One:
@@ -190,11 +189,7 @@ def test_a_literal_member_is_read_as_its_own_type():
     assert Records(One, e).match("a/1") == One(1)
 
 
-def test_values_the_core_does_not_read_back():
-    # A path class at a head, and an IntEnum: rendered, never matched.
-    assert P(Param("root", type=Path)).match("/d") is None
-    assert (P("a") / Param("n", type=Level)).match("a/1") is None
-
+def test_path_classes_and_enumerations_read_back():
     @dataclass
     class Both:
         root: Path

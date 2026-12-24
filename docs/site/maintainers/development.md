@@ -49,6 +49,7 @@ uv run python experiments/typed_core/check.py            # accepted uses, marked
 uv run python experiments/typed_core/soundness.py 400 1  # generated expressions
 uv run python experiments/typed_core/pipelines.py 60 0   # generated pipelines, on disk
 uv run python experiments/typed_core/mutants.py          # each broken rule is caught
+uv run python experiments/typed_bindings/soundness.py 150 0  # generated classes and bindings
 ```
 
 Set `WEND_CHECKERS=latest`, or run the Test workflow by hand with `checkers` set to

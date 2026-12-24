@@ -3,6 +3,12 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
+## Unreleased
+
+| change | 0.5 | now | why |
+|---|---|---|---|
+| `bind` of a parameter inside a format spec, as `wid` in `t"{n:0{wid}d}"`, to a value its declaration refuses | accepted, and formatted into the path | `InvalidBindingError`, as `render` raises | `bind` and `render` accept the same values (#138) |
+
 ## From 0.2 to 0.3
 
 | change | 0.2 | now | why |

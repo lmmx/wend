@@ -558,20 +558,22 @@ class Tree:
     def source(cls, name: str | None = None) -> str:
         """The schema as Python source: parameter declarations, then a class."""
         name = name or cls.__name__
-        params: dict[str, Param] = {}
-        for entry in cls.entries.values():
-            params.update(entry.expr.params)
+        # Entries may declare one name differently (``run`` a number in one, a
+        # segment in another): each declaration has its own variable.
+        params = dict.fromkeys(
+            p for entry in cls.entries.values() for p in entry.expr.params.values()
+        )
         # Variables for the parameters, not shadowed by entries in the class body.
-        taken = set(cls.entries) | {"Tree", "T", "File", "Dir"}
-        var: dict[str, str] = {}
+        taken = set(cls.entries) | _SOURCE_NAMES
+        var: dict[Param, str] = {}
         used: set[str] = set()
         decls = []
-        for p in sorted(params.values(), key=lambda p: p.name):
+        for p in sorted(params, key=lambda p: (p.name, repr(p))):
             v = _ident(p.name)
             while v in taken:
                 v += "_"
             taken.add(v)
-            var[p.name] = v
+            var[p] = v
             src, names = _param_source(p)
             used |= names
             decls.append(f"{v} = {src}")
@@ -606,6 +608,14 @@ class Tree:
         if not cls.entries:
             lines.append("    pass")
         return "\n".join(lines) + "\n"
+
+
+# The names a schema's source may import.
+_SOURCE_NAMES = {"Tree", "T", "File", "Dir", "Param", "Kind", "Segment"} | {
+    "SubPath",
+    "AnyPath",
+    "Absolute",
+}
 
 
 def owners_of(owners: Mapping[str, list[str]], name: str) -> Iterator[str]:
@@ -689,7 +699,7 @@ def from_inferred(
             lay.expr,
             "dir" if lay.kind == "dir" else "file",
             optional=lay.optional,
-            many=lay.many,
+            many=lay.many or lay.crowded,
         )
     return type(name, (Tree,), attrs)
 
@@ -745,14 +755,14 @@ def _param_source(p: Param) -> tuple[str, set[str]]:
     return f"{maker}({', '.join(args)})", used
 
 
-def _expr_source(e: PathExpr, var: Mapping[str, str]) -> str:
+def _expr_source(e: PathExpr, var: Mapping[Param, str]) -> str:
     """``e`` (relative, without deferred operations) as a str or a T(t"...")."""
     if not e.param_names:
-        return repr(e.pattern)
+        return repr(e.render())  # the pattern would double its braces
     parts: list[str] = []
     for part in e.parts:
         if isinstance(part, Splice):
-            parts.append("{" + var[part.param.name] + "}")
+            parts.append("{" + var[part.param] + "}")
             continue
         text = []
         for piece in part.pieces:
@@ -764,7 +774,7 @@ def _expr_source(e: PathExpr, var: Mapping[str, str]) -> str:
                 if spec is None:
                     raise ValueError(f"{e.pattern!r} has a dynamic format spec")
                 spec = f":{spec}" if spec else ""
-                text.append("{" + var[piece.source.name] + conv + spec + "}")
+                text.append("{" + var[piece.source] + conv + spec + "}")
             else:
                 raise ValueError(f"Cannot write {e.pattern!r} as source")
         parts.append("".join(text))

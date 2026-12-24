@@ -553,6 +553,12 @@ class Layout:
     ``many`` is true when some observed directory holds more than one of them
     directly. ``cardinality`` combines the two, as the `wend.schema.Cardinality`
     a schema entry declares.
+
+    ``crowded`` is true when some directory holds more than one *directory*
+    that a ``dir`` layout matches, though only the observed ones among them
+    (empty, or listed) are its paths and count for ``many``. Validation counts
+    every directory an entry matches, so `wend.schema.from_inferred` declares
+    a crowded layout many.
     """
 
     expr: PathExpr
@@ -561,6 +567,7 @@ class Layout:
     fields: dict[str, FieldStats]
     optional: bool
     many: bool = False
+    crowded: bool = False
 
     @property
     def cardinality(self) -> Cardinality:
@@ -589,9 +596,7 @@ class Layout:
             names.get(k, k): replace(v, name=names.get(k, k))
             for k, v in self.fields.items()
         }
-        return Layout(
-            self.expr.bind(env), self.kind, self.count, fields, self.optional, self.many
-        )
+        return replace(self, expr=self.expr.bind(env), fields=fields)
 
 
 @dataclass
@@ -1181,14 +1186,15 @@ def _mark_cardinality(
         assert isinstance(last, Seg)  # inferred layouts end in a segment
         want_file = lay.kind == "file"
         hits: set[tuple[str, ...]] = set()
+        crowd: Counter[tuple[str, ...]] = Counter()  # observed paths or not
         for at, env, node in frontier(parts[:-1]):
             for name, found in _step(last, node, env):
-                if (node[name] is None) != want_file or not (
-                    want_file or "/".join((*at, name)) in listed
-                ):
+                if (node[name] is None) != want_file:
                     continue
                 if verified(lay.expr, (*at, name), found):
-                    hits.add((*at, name))
+                    crowd[at] += 1
+                    if want_file or "/".join((*at, name)) in listed:
+                        hits.add((*at, name))
         holders = {h[:i] for h in hits for i in range(len(h))}
         lay.optional = any(
             at not in holders
@@ -1196,6 +1202,7 @@ def _mark_cardinality(
             for at, _, _ in frontier(parts[:j])
         )
         lay.many = any(c > 1 for c in Counter(h[:-1] for h in hits).values())
+        lay.crowded = any(c > 1 for c in crowd.values())
 
 
 def _observe(

@@ -11,6 +11,7 @@ import attrs
 import pytest
 
 from wend import (
+    InvalidBindingError,
     Lens,
     MissingBindingError,
     P,
@@ -222,3 +223,18 @@ def test_a_pydantic_computed_field_can_render_from_its_own_model():
         "Extra", __config__=pydantic.ConfigDict(extra="allow"), root=(str, ...)
     )(root="/r", split="s")
     assert bindings(extra) == {"root": "/r", "split": "s"}
+
+
+def test_bind_checks_a_parameter_inside_a_format_spec_as_render_does():
+    n, wid = Param("n", type=int), Param("wid", type=int)
+    e = P(T(t"c{n:0{wid}d}"))
+    with pytest.raises(InvalidBindingError):
+        e.render(n=0, wid="3")
+    with pytest.raises(InvalidBindingError):
+        e.bind(wid="3")
+    assert e.bind(wid=3).render(n=0) == e.render(n=0, wid=3) == "c000"
+    # another parameter is checked once it is bound itself
+    w = Param("w", type=int)
+    with pytest.raises(InvalidBindingError):
+        e.bind(wid=w).bind(w="3")
+    assert e.bind(wid=w).render(n=0, w=3) == "c000"

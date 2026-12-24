@@ -203,7 +203,7 @@ def routes(e, name, v):
     """Every way of rendering ``e``, which has one parameter."""
     env = {name: v}
     yield "render", lambda: e.render(env)
-    yield "resolve", lambda: str(e.resolve(env))
+    yield "resolve", lambda: e.resolve(env).as_posix()
     yield "bind", lambda: e.bind(env).render()
     yield "rename, bind", lambda: e.bind({name: name_as(e, name)}).bind(q=v).render()
     yield "compile", lambda: e.compile().render(env)

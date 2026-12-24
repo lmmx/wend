@@ -430,7 +430,7 @@ def test_a_bound_absolute_path_drops_the_operands_before_it():
         step.check(name=b"bytes", rel="/x")
     bound = step.bind(rel="/x")
     assert bound.param_names == set()
-    assert str(bound.check(name=b"bytes")["a"]) == "/x"
+    assert bound.check(name=b"bytes")["a"].as_posix() == "/x"
 
 
 def test_effects_report_what_a_step_declares():

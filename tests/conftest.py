@@ -82,6 +82,7 @@ POSIX_HOST = {
     "runs_test.py::test_preconditions_of_an_open_output_are_checked_for_each_file",
     "security_test.py::test_literal_strings_are_trusted_paths",
     "steps_test.py::test_a_base_of_the_other_phase_is_not_evidence",
+    "types_read_back_test.py::test_a_path_type_keeps_its_kind_and_choices",
     "union_test.py::test_difference_drops_what_another_pattern_matches",
     "union_test.py::test_first_is_the_first_alternative_that_exists",
     "union_test.py::test_query_match_applies_every_filter",

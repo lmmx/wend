@@ -93,12 +93,13 @@ import os
 import posixpath
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Any
 
 from ._expr import REL, Field, P, PathExpr, Seg, Splice, _norm, _pieces_pattern
+from ._factor import factor as _factor
 from ._match import Match, _match_seg, _seg_fast, seg_plan
 from ._params import Kind, Param, SubPath
 from .errors import AmbiguousMatchError, WendError
@@ -559,6 +560,11 @@ class Layout:
     (empty, or listed) are its paths and count for ``many``. Validation counts
     every directory an entry matches, so `wend.schema.from_inferred` declares
     a crowded layout many.
+
+    A layout factored from several (``infer(..., factor=True)``) names in
+    ``each`` the parameters that range over their ``choices``, and keeps in
+    ``members`` one plain layout per combination of them. ``optional``,
+    ``many`` and ``cardinality`` hold of *each* member, not of their union.
     """
 
     expr: PathExpr
@@ -568,15 +574,18 @@ class Layout:
     optional: bool
     many: bool = False
     crowded: bool = False
+    each: tuple[str, ...] = ()
+    members: tuple[Layout, ...] = ()
 
     @property
     def cardinality(self) -> Cardinality:
         return Cardinality.of(optional=self.optional, many=self.many)
 
     def __repr__(self) -> str:
+        each = f" for each {', '.join(self.each)}" if self.each else ""
         return (
             f"Layout({self.expr.pattern!r}, {self.kind}, {self.count} paths, "
-            f"{self.cardinality.value})"
+            f"{self.cardinality.value}{each})"
         )
 
     def match(self, path: Any) -> Match | None:
@@ -591,12 +600,28 @@ class Layout:
         env = {}
         for old, new in names.items():
             p = self.expr.params[old]
-            env[old] = Param(new, p.kind, p.type)
-        fields = {
-            names.get(k, k): replace(v, name=names.get(k, k))
-            for k, v in self.fields.items()
-        }
-        return replace(self, expr=self.expr.bind(env), fields=fields)
+            env[old] = Param(new, p.kind, p.type, p.choices)
+        # A member has no slot, but every other field of its family.
+        own = {k: v for k, v in names.items() if k not in self.each}
+        return replace(
+            self,
+            expr=self.expr.bind(env),
+            fields=_renamed(self.fields, names),
+            each=tuple(names.get(k, k) for k in self.each),
+            members=tuple(m.rename(**own) for m in self.members),
+        )
+
+    def expanded(self) -> tuple[Layout, ...]:
+        """The plain layouts this one stands for: its members, or itself."""
+        return self.members or (self,)
+
+
+def _renamed(
+    fields: Mapping[str, FieldStats], names: Mapping[str, str]
+) -> dict[str, FieldStats]:
+    return {
+        names.get(k, k): replace(v, name=names.get(k, k)) for k, v in fields.items()
+    }
 
 
 @dataclass
@@ -612,13 +637,31 @@ class Schema:
     total: int
 
     def __repr__(self) -> str:
-        lines = [f"Schema({self.total} paths, {len(self.layouts)} layouts)"]
+        n, plain = len(self.layouts), sum(len(x.expanded()) for x in self.layouts)
+        factored = f" for {plain}" if plain > n else ""
+        lines = [f"Schema({self.total} paths, {n} layouts{factored})"]
+        slots: dict[str, Param] = {}
         for lay in self.layouts:
             card = lay.cardinality.value
             lines.append(
                 f"  {lay.count:>6}  {lay.kind:<4} {card:<4}  {lay.expr.pattern}"
             )
+            slots.update((k, lay.expr.params[k]) for k in lay.each)
+        for name, p in slots.items():
+            texts = sorted(p.choices or ())
+            more = f", ... {len(texts) - 12} more" if len(texts) > 12 else ""
+            lines.append(f"  each {name}: {', '.join(texts[:12])}{more}")
         return "\n".join(lines)
+
+    def expanded(self) -> Schema:
+        """The schema with each factored layout as its plain members.
+
+        It is the schema `infer` gives without ``factor``, up to the names
+        of fields.
+        """
+        return Schema(
+            _ordered(m for x in self.layouts for m in x.expanded()), self.total
+        )
 
     def match(self, path: Any, kind: str | None = None) -> list[tuple[Layout, Match]]:
         """Every layout of ``kind`` that matches ``path``, with its bindings.
@@ -787,8 +830,9 @@ def _seen(expr: PathExpr, paths: list[str], names: list[str]) -> dict[str, list[
     return seen
 
 
-# A layout with the observed paths it was inferred from.
-type _Item = tuple[Layout, list[str]]
+# A layout with the observed paths it was inferred from, and each field's
+# values over them.
+type _Item = tuple[Layout, list[str], dict[str, list[Any]]]
 
 
 def _flatten(
@@ -844,7 +888,7 @@ def _leaf(
         stats = [st for st in stats if st[0] not in same]
         seen = _seen(expr, paths, [n for n, _, _ in stats])
     fields = {n: _stats(n, t, seen[n]) for n, t, _ in stats}
-    return Layout(expr, kind, len(paths), fields, False), paths
+    return Layout(expr, kind, len(paths), fields, False), paths, seen
 
 
 def _shape_key(segs: tuple[Seg, ...]) -> tuple[str, ...]:
@@ -878,10 +922,12 @@ def _fold_subpaths(
     it replaces extend A and end, path by path, in an instance of T.
     """
     # Flattened layouts hold segments only.
-    segs = [tuple(p for p in lay.expr.parts if isinstance(p, Seg)) for lay, _ in items]
+    segs = [
+        tuple(p for p in lay.expr.parts if isinstance(p, Seg)) for lay, _, _ in items
+    ]
     pats = [tuple(_pieces_pattern(s.pieces) for s in ss) for ss in segs]
     cands: dict[tuple[Any, ...], tuple[tuple[Seg, ...], tuple[Seg, ...]]] = {}
-    for idx, (lay, _) in enumerate(items):
+    for idx, (lay, _, _) in enumerate(items):
         parts = segs[idx]
         n = len(parts)
         if lay.count < 2:
@@ -902,7 +948,7 @@ def _fold_subpaths(
         if tk not in tails:
             tails[tk] = tail, PathExpr(REL, tail)
     keys: dict[tuple[int, int], tuple[str, ...]] = {}
-    last = [paths[0].rpartition("/")[2] for _, paths in items]
+    last = [paths[0].rpartition("/")[2] for _, paths, _ in items]
 
     def ends_in(tk: Any, idx: int) -> bool:
         """Every path of layout ``idx`` ends in an instance of tail ``tk``."""
@@ -928,7 +974,7 @@ def _fold_subpaths(
             t = len(tails[tk][0])
             ends[tk] = [
                 idx
-                for idx, (lay, _) in enumerate(items)
+                for idx, (lay, _, _) in enumerate(items)
                 if lay.kind == tk[0] and len(segs[idx]) >= t and ends_in(tk, idx)
             ]
         return ends[tk]
@@ -1077,7 +1123,7 @@ def _folded(
     if renames:
         end = end.bind(renames)
     expr = PathExpr(REL, (*prefix, Splice(SubPath(rel)), *end.parts))
-    paths = [p for _, ps in members for p in ps]
+    paths = [p for _, ps, _ in members for p in ps]
     params = expr.params
     seen: dict[str, list[Any]] = {n: [] for n in params}
     # The prefix and the tail have fixed lengths and no parameter in common,
@@ -1100,7 +1146,7 @@ def _folded(
     fields = {
         n: _stats(n, int if p.type is int else str, seen[n]) for n, p in params.items()
     }
-    return Layout(expr, kind, len(paths), fields, False), paths
+    return Layout(expr, kind, len(paths), fields, False), paths, seen
 
 
 def _step(
@@ -1205,6 +1251,60 @@ def _mark_cardinality(
         lay.crowded = any(c > 1 for c in crowd.values())
 
 
+def _ordered(layouts: Iterable[Layout]) -> list[Layout]:
+    return sorted(layouts, key=lambda lay: (-lay.count, lay.expr.pattern, lay.kind))
+
+
+def _factored(items: list[_Item]) -> list[Layout]:
+    """The layouts, with those that differ in small vocabularies as one.
+
+    Only layouts of one kind and one cardinality become one, and the family
+    keeps each as a member (`wend._factor`).
+    """
+    layouts = [lay for lay, _, _ in items]
+    out = []
+    for f in _factor(
+        [lay.expr for lay in layouts],
+        [(lay.kind, lay.optional, lay.many, lay.crowded) for lay in layouts],
+        [lay.kind for lay in layouts],
+    ):
+        first = layouts[min(f.members.values())]
+        if not f.slots:
+            out.append(first)
+            continue
+        params = f.expr.params
+        names = [n for n in params if n not in f.slots]
+        seen: dict[str, list[Any]] = {n: [] for n in params}
+        members = []
+        for values, i in f.members.items():
+            lay, paths, own = items[i]
+            named = dict(zip(lay.expr.params, names, strict=True))
+            env = dict(zip(f.slots, values, strict=True))
+            fields = _renamed(lay.fields, named)
+            members.append(replace(lay, expr=f.expr.bind(env), fields=fields))
+            for old, new in named.items():
+                seen[new] += own[old]
+            for slot, text in env.items():
+                seen[slot] += [text] * len(paths)
+        fields = {
+            n: _stats(n, int if p.type is int else str, seen[n])
+            for n, p in params.items()
+        }
+        count = sum(m.count for m in members)
+        # The members agree on the rest: the kind and the cardinality.
+        out.append(
+            replace(
+                first,
+                expr=f.expr,
+                count=count,
+                fields=fields,
+                each=f.slots,
+                members=tuple(members),
+            )
+        )
+    return out
+
+
 def _observe(
     source: Any, include_hidden: bool, fs: FileSystem | None = None
 ) -> list[tuple[str, bool]]:
@@ -1242,6 +1342,7 @@ def infer(
     min_files: int = 3,
     similarity: float = 0.5,
     include_hidden: bool = False,
+    factor: bool = False,
     fs: FileSystem | None = None,
 ) -> Schema:
     """Infer layouts from a directory (walked) or an iterable of relative paths.
@@ -1310,14 +1411,15 @@ def infer(
     # of that kind, and `_leaf` and `_folded` verify that they match), and the
     # counts per kind partition the observed paths of that kind.
     counted: Counter[str] = Counter()
-    for lay, paths in items:
+    for lay, paths, _ in items:
         counted[lay.kind] += len(paths)
     if counted != Counter(file=files, dir=len(listed)):  # pragma: no cover
         raise AssertionError(
             f"inferred layouts count {dict(counted)} observed paths, "
             f"not {files} files and {len(listed)} directories"
         )
-    layouts = [lay for lay, _ in items]
-    _mark_cardinality(layouts, tree, listed)
-    layouts.sort(key=lambda lay: (-lay.count, lay.expr.pattern, lay.kind))
-    return Schema(layouts, files + len(listed))
+    _mark_cardinality([lay for lay, _, _ in items], tree, listed)
+    # In order, so that what is factored depends on the paths alone.
+    items.sort(key=lambda it: (-it[0].count, it[0].expr.pattern, it[0].kind))
+    layouts = _factored(items) if factor else [lay for lay, _, _ in items]
+    return Schema(_ordered(layouts), files + len(listed))

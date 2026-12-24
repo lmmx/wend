@@ -27,6 +27,15 @@ most one, ``many=True`` for any number, both for "zero or more". Entries are
 expressions, so one can be built from another (``data / "raw"``) and the
 relation is kept: a bound schema's ``raw`` has ``data`` as its base.
 
+``each=`` names parameters with ``choices``, and the entry then stands for one
+entry per combination of them, each with that cardinality::
+
+    ext = Param("ext", choices=["json", "nii.gz"])
+    scan = File(T(t"sub-{sub:02d}/anat/sub-{sub:02d}_T1w.{ext}"), each=ext)
+
+declares that every subject has both files. Without ``each``, it would declare
+that every subject has one file, either of them.
+
 `from_inferred` turns an inferred `wend.infer.Schema` into a schema class, and
 `Tree.source` prints a schema as Python, so a layout can be inferred from a
 tree, reviewed, edited and kept as code. See docs/SEMANTICS.md §12.
@@ -39,7 +48,7 @@ import keyword
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
@@ -96,6 +105,7 @@ class Entry:
         optional: bool = False,
         many: bool = False,
         open: bool = False,
+        each: Any = (),
     ) -> None:
         expr = path.expr if isinstance(path, Entry) else _coerce(path, at_head=True)
         h = expr.head
@@ -121,6 +131,7 @@ class Entry:
         self.optional = optional
         self.many = many
         self.open = open
+        self.each = _each(each, expr)
         self.name = ""
 
     def __set_name__(self, owner: type, name: str) -> None:
@@ -153,7 +164,23 @@ class Entry:
             "" if self.cardinality is Cardinality.ONE else f", {self.cardinality.value}"
         )
         opened = ", open" if self.open else ""
-        return f"{self.condition!r}({self.expr.pattern!r}{extra}{opened})"
+        each = f", each {', '.join(self.each)}" if self.each else ""
+        return f"{self.condition!r}({self.expr.pattern!r}{extra}{opened}{each})"
+
+
+def _each(each: Any, expr: PathExpr) -> tuple[str, ...]:
+    """The names of the parameters an entry ranges over, checked."""
+    names: list[str] = []
+    for x in (each,) if isinstance(each, (str, Param)) else each:
+        name = x.name if isinstance(x, Param) else x
+        p = expr.params.get(name)
+        if p is None or (isinstance(x, Param) and x != p):
+            raise ValueError(f"each={x!r} is not a parameter of {expr.pattern!r}")
+        if not p.choices:
+            raise ValueError(f"each={name!r} needs a parameter with choices")
+        if name not in names:
+            names.append(name)
+    return tuple(names)
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +341,7 @@ class Tree:
         """
         root = self.root.render(self.bindings)
         problems: list[Problem] = []
+        parents: dict[PathExpr, list[str]] = {}
         matches: dict[str, list[Any]] = {}
         owners: dict[str, list[str]] = defaultdict(list)
         if not os.path.isdir(root):
@@ -341,12 +369,12 @@ class Tree:
         strays = self._extra(root, owners, ignored)
         occupied = {p.path for p in strays if p.kind == "wrong-kind"}
         for name, entry in self.entries.items():
-            e = self._unconditioned(entry)
-            problems += [
-                p
-                for p in self._count(name, entry, e, matches[name], looked_at)
-                if p.path not in occupied
-            ]
+            for e, found in self._members(entry, matches[name]):
+                problems += [
+                    p
+                    for p in self._count(name, entry, e, found, looked_at, parents)
+                    if p.path not in occupied
+                ]
         problems += strays
         return Report(root, problems, matches, overlaps)
 
@@ -354,6 +382,23 @@ class Tree:
         e = self._bare(entry.expr)
         names = e.param_names & self.bindings.keys()
         return e.bind({k: self.bindings[k] for k in names}) if names else e
+
+    def _members(
+        self, entry: Entry, found: list[Any]
+    ) -> Iterator[tuple[PathExpr, list[Any]]]:
+        """The expression of each entry that ``entry`` stands for (one per
+        combination of the ``each`` parameters left free), and its share of
+        the matches ``found``."""
+        e = self._unconditioned(entry)
+        names = [n for n in entry.each if n in e.param_names]
+        if not names:
+            yield e, found
+            return
+        shares: dict[tuple[Any, ...], list[Any]] = defaultdict(list)
+        for m in found:
+            shares[tuple(m[n] for n in names)].append(m)
+        for env in _choice_envs([e.params[n] for n in names]):
+            yield e.bind(env), shares.get(tuple(env.values()), [])
 
     def _ignored(self, root: str) -> list[str]:
         out: list[str] = []
@@ -372,17 +417,24 @@ class Tree:
         e: PathExpr,
         found: list[Any],
         looked_at: Callable[[str], bool],
+        parents: dict[PathExpr, list[str]],
     ) -> list[Problem]:
+        """The missing and too-many problems of one entry, ``e`` under the
+        root. ``parents`` keeps the directories found for each parent, which
+        entries (and the members of one) share."""
         lo = 0 if entry.optional else 1
         hi = None if entry.many else 1
         parent = e.parent
         # Hidden and ignored directories are not looked at, so they hold no
         # matches and are owed none.
-        if parent.param_names:
+        if parent in parents:
+            dirs = parents[parent]
+        elif parent.param_names:
             dirs = [m.path for m in parent.glob(kind="dir") if looked_at(m.path)]
         else:
             p = parent.render()
             dirs = [p] if os.path.isdir(p) and looked_at(p) else []
+        parents[parent] = dirs
         counts = Counter(os.path.dirname(m.path) or "." for m in found)
         # The lower bound asks for a match at or below each parent directory:
         # the same as directly in it when the entry has a fixed depth, and the
@@ -417,11 +469,10 @@ class Tree:
         for path in owners:
             expected.update(_ancestors(path, root))
         for entry in self.entries.values():
-            prefix = self._static_prefix(entry)
-            if (
-                prefix is not None
-            ):  # its directories are expected, even when it is missing
-                expected.update(_ancestors(prefix, root))
+            for e, _ in self._members(entry, []):
+                if not e.param_names:
+                    # Its directories are expected, even when it is missing.
+                    expected.update(_ancestors(e.render(), root))
         open_dirs = {
             m
             for name, entry in self.entries.items()
@@ -498,13 +549,6 @@ class Tree:
         above = _nearest(parent, dir_entries)
         return Problem("extra", path, above)
 
-    def _static_prefix(self, entry: Entry) -> str | None:
-        """The rendered literal path of an entry with no parameters."""
-        e = self._unconditioned(entry)
-        if e.param_names:
-            return None
-        return e.render()
-
     # -- scaffolding ----------------------------------------------------------
 
     def scaffold(self, *, files: bool = False, dry_run: bool = False) -> list[Path]:
@@ -533,7 +577,7 @@ class Tree:
 
         for entry in self.entries.values():
             e = self._unconditioned(entry)
-            for env in _choice_envs(e):
+            for env in _choice_envs(e.params.values()):
                 p = e.render(env)
                 if entry.kind == "dir":
                     make_dir(p)
@@ -588,6 +632,9 @@ class Tree:
                 args.append("many=True")
             if entry.open:
                 args.append("open=True")
+            if entry.each:
+                each = [var[entry.expr.params[n]] for n in entry.each]
+                args.append(f"each={each[0] if len(each) == 1 else _tuple(each)}")
             used.add(repr(entry.condition))
             body.append(f"    {ename} = {entry.condition!r}({', '.join(args)})")
         lines = [
@@ -616,6 +663,10 @@ _SOURCE_NAMES = {"Tree", "T", "File", "Dir", "Param", "Kind", "Segment"} | {
     "AnyPath",
     "Absolute",
 }
+
+
+def _tuple(items: list[str]) -> str:
+    return f"({', '.join(items)})"
 
 
 def owners_of(owners: Mapping[str, list[str]], name: str) -> Iterator[str]:
@@ -654,10 +705,10 @@ def _nearest(parent: str, dir_entries: Mapping[str, str]) -> str | None:
     return None
 
 
-def _choice_envs(e: PathExpr) -> list[dict[str, Any]]:
-    """Every combination of the declared choices of ``e``'s parameters, or
-    none if one of them has no choices."""
-    params = list(e.params.values())
+def _choice_envs(of: Iterable[Param]) -> list[dict[str, Any]]:
+    """Every combination of the declared choices of the parameters, or none
+    if one of them has no choices."""
+    params = list(of)
     if any(p.choices is None for p in params):
         return []
     names = [p.name for p in params]
@@ -688,8 +739,9 @@ def from_inferred(
     """A schema class with one entry per layout of an inferred schema.
 
     Each entry keeps its layout's kind, pattern and cardinality (the
-    layout's observed ``optional`` and ``many``), so the class validates the
-    tree it was inferred from. ``hidden`` should match the ``include_hidden``
+    layout's observed ``optional`` and ``many``, for ``each`` value of a
+    factored layout's vocabularies), so the class validates the tree it was
+    inferred from. ``hidden`` should match the ``include_hidden``
     the schema was inferred with.
     """
     attrs: dict[str, Any] = {"hidden": hidden}
@@ -700,6 +752,7 @@ def from_inferred(
             "dir" if lay.kind == "dir" else "file",
             optional=lay.optional,
             many=lay.many or lay.crowded,
+            each=lay.each,
         )
     return type(name, (Tree,), attrs)
 

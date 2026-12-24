@@ -49,6 +49,15 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   parameters and gives another `Step`, with each path's conditions and tags kept. One
   declaration then gives a step for each run, for `EffectGraph` to relate.
 
+- **`WendWarning`: values that render unlike their declaration** (#95). `choices` accepts
+  what equals a choice and `type` what is an instance, so `1.0` for `choices={1}` rendered
+  `x/1.0` and `True` for `type=int` rendered `x/True`, which nothing reads back. Paths do
+  not change, but such a binding now warns, on every route that renders or binds, and a
+  later release will refuse it. A value that renders as its choice does (`Split.TRAIN`
+  for `"train"`, `True` in `{n:d}`) is fine. Listing equal choices of different types,
+  such as `[1, True]`, warns too. [MIGRATING.md](MIGRATING.md) says how to find and fix
+  them.
+
 ### Fixed
 
 - **Evidence at entry no longer says that a path is a file because its step will make
@@ -80,6 +89,14 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 - **`bind` checks a parameter inside a format spec** (#138). With
   `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
   `bind` and refused by `render`. Both now raise `InvalidBindingError`.
+
+- **A `Decimal` or `float` choice under a spec for numbers reads back** (#95).
+  `choices=[Decimal("1.5")]` in `{c:+}` rendered `+1.5` and did not match it: the
+  matcher looked for the characters of an integer alone.
+
+- **An ambiguity between two choices says so** (#95). Where `choices=["1", 1]` make a path
+  ambiguous, `AmbiguousMatchError` advised constraining the parameter with `choices=`. It
+  now names the choices that render alike.
 
 ### Research, in the repository but not the wheel
 

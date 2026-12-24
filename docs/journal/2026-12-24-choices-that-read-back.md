@@ -116,3 +116,20 @@ read `choices` as exhaustive without `builtin_values=True`, which today it may n
   `{x!r}` field prints one line for each.
 
 The measurements are `docs/journal/scripts/2026-12-24-choices-transition.py`.
+
+## 7. Types that name their values
+
+**[Fact]** Two declared types rendered and never read back, found again by the typed-bindings
+work: an `Enum` class whose `T(text)` fails (`Colour("Colour.RED")`, `One("1")`), and
+`type=Path` at a head, which was read as `str` alone and then refused by its own type.
+
+**[Definition]** An `Enum` class is a finite declaration, as `choices` are, so its members
+are read by their texts in the same way. A head or `SubPath` whose type takes no plain
+`str` is read as `T(text)`, as a field is.
+
+**[Fact]** Both only add readings. Where a type beside the `Enum` already reads an equal
+value (`type=int | One` reads `1`), that reading stands alone, or paths that match today
+would become ambiguous. `match` can newly raise only where a spec renders two members alike.
+
+**[Limit]** A type whose constructor refuses its own text, such as `datetime.date`, is still
+not read. `choices` read its values.

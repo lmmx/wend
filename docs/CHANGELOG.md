@@ -94,6 +94,13 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   `choices=[Decimal("1.5")]` in `{c:+}` rendered `+1.5` and did not match it: the
   matcher looked for the characters of an integer alone.
 
+- **Values of an `Enum` or `Path` type read back** (#95). `Param("c", type=Colour)` and an
+  `IntEnum` type rendered paths that `match` and `glob` never found, as did a head declared
+  `type=Path`. An `Enum` type's members are now read as choices are, and a head or `SubPath`
+  as its declared type. No reading there was before changes, but a spec that renders two
+  members alike (`{split:.1}` for `train` and `t`) is now ambiguous where `t` alone was
+  read.
+
 - **An ambiguity between two choices says so** (#95). Where `choices=["1", 1]` make a path
   ambiguous, `AmbiguousMatchError` advised constraining the parameter with `choices=`. It
   now names the choices that render alike.

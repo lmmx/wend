@@ -130,6 +130,16 @@ class Param:
         return only if only in (str, int, bool) else None
 
     @cached_property
+    def _named(self) -> frozenset[Any] | None:
+        """The values the declaration names one by one, which `match` reads by
+        their texts (§7): the choices, or the members of each declared `Enum`
+        class. None if it names none."""
+        if self.choices is not None:
+            return self.choices
+        enums = [t for t in _types(self) if isinstance(t, enum.EnumType)]
+        return frozenset(m for t in enums for m in t) if enums else None
+
+    @cached_property
     def _members(self) -> dict[Any, Any]:
         return {m: m for m in self.choices or ()}
 

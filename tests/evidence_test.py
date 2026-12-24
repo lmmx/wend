@@ -169,3 +169,32 @@ def test_check_and_confirm_still_return_plain_paths(tree):
     (tree / "out").mkdir()
     (tree / "out" / "a.csv").write_text("made")
     assert type(out.confirm(root=tree, name="a")) is type(Path())
+
+
+def test_evidence_of_another_filesystem_is_not_of_a_local_path(tree):
+    # The subject is a path on a filesystem. The same text on the local disk
+    # is another file (or none), which nothing checked.
+    fsspec = pytest.importorskip("fsspec")
+    from wend.fs import FsspecFS, LocalFS
+
+    memory = fsspec.filesystem("memory")
+    where = str(tree / "raw" / "a.csv")
+    memory.pipe(where, b"theirs")
+    try:
+        c = raw.checked(root=tree, name="a", fs=FsspecFS(memory))
+    finally:
+        memory.rm(where)
+    assert c.fs is not None and "FsspecFS" in repr(c)
+    with pytest.raises(TypeError, match="not about a path of the local disk"):
+        open(c)  # would have read the local file, b"a"
+    assert c.path == Path(where)
+    here = raw.checked(root=tree, name="a", fs=LocalFS())
+    assert here.fs is None and os.fspath(here) == where
+
+
+def test_joinpath_below_a_file_is_refused_as_a_join_is():
+    from wend.errors import PathOperationError
+
+    assert raw.joinpath() is raw  # nothing is joined
+    with pytest.raises(PathOperationError):
+        raw.joinpath("x")

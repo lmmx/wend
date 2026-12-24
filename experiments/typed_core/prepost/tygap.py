@@ -6,7 +6,10 @@ for ``E[Literal["exists", "read"]]`` it fixes each condition's atom to the
 whole union, then an invariant ``Cond[Literal["exists"]]`` no longer fits.
 A covariant condition fits, but then an expected type naming more atoms
 than were declared is satisfied too. Lines marked E are errors in both
-checkers; E-ty in ty only; E-pyright in Pyright only."""
+checkers; E-ty in ty only; E-pyright in Pyright only.
+
+ty 1.5.0 (measured 2026-12-24) accepts the valid declaration, so the gap is
+closed, and widens the covariant one, so the condition stays invariant."""
 
 from typing import Generic, Literal, Never, TypeVar
 
@@ -39,11 +42,11 @@ rdc: CondCo[Literal["read"]] = CondCo()
 e: E = E()
 
 # invariant condition, no overloads, expected multi-atom type
-a: E[Literal["exists", "read"]] = e.req2(ex, rd)  # E-ty: precise, but rejected
+a: E[Literal["exists", "read"]] = e.req2(ex, rd)  # ty 0.0.90 rejected this
 # covariant condition: precise?
 b: E[Literal["exists", "read"]] = e.req2co(exc, rdc)
 # covariant: does it widen (unsound) — demand read, declare only exists twice
-c: E[Literal["read"]] = e.req2co(exc, exc)  # E: an atom not declared
+c: E[Literal["read"]] = e.req2co(exc, exc)  # E-pyright: ty 1.5.0 accepts
 d: E[Literal["read"]] = e.req2(ex, ex)  # E: an atom not declared
 
 

@@ -684,9 +684,11 @@ A path given without a kind (no trailing `/`, not a pair) matches layouts of eit
 - The XDG anchors follow the XDG specification on every POSIX platform, macOS
   included. For `~/Library/...` conventions, bind the anchor to a value from a
   library such as platformdirs.
-- Conditions are checked at runtime, at the moment `check` runs; type checkers see a
-  plain `PathExpr`. [The conditions journal entry](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-conditions-49.md)
-  records what static checking could add.
+- Conditions are checked at runtime, at the moment `check` runs. A type checker sees which
+  conditions an expression declares, and which ones a check covered (`checked`,
+  `confirmed`), but not whether they still hold, nor of which path.
+  [SEMANTICS.md §10.3](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#103-what-carries-each-guarantee)
+  says what carries each guarantee.
 - An expression's head is never a URL: bind the path that `wend.fs.url_to_fs` gives.
 - On an object store, `check(..., fs=)` cannot tell whether a write would succeed:
   `Writable` and `Creatable` raise `IndeterminateError` there (a refusal on read-only

@@ -14,10 +14,12 @@ Hypothesis 6.170.1 (as `uv.lock` pins), run unchanged: under shared bindings the
 leave 1,173 relations `"unknown"` and `thorough` leaves 228 of them, against #136's 1,210
 and 213. The bench is derandomized, yet it drew other pairs here: #136 does not record
 its Python or Hypothesis version, and what a derandomized run draws depends on both. So
-the 213 themselves are not recoverable; the 228 are this entry's set, recorded by wrapping the oracle without changing the bench (as #135's
-`record_bench.py` did).
+the 213 themselves are not recoverable. The 228 are this entry's set, recorded by wrapping
+`relate` without changing the bench (`docs/journal/scripts/2026-12-24-word-equations.py
+record`, as #135's `record_bench.py` did).
 
-**[Measured]** A second set, drawn by a script of the same strategies with its own seed:
+**[Measured]** A second set, drawn from the same strategies by a function of its own (the
+script's `sample`), so with its own seed:
 186 relations of 150 pairs that `thorough` left `"unknown"`. Its pairs are not the bench's
 (Hypothesis derives a derandomized seed from the source of the function it runs), so the
 two sets are two samples of one population. Every figure below is given for both.
@@ -244,13 +246,42 @@ Most of it is the reading of relations it does not decide, which runs to its cap
   read in the interleaving that holds it closest, which the joint reading's policy, led by
   the pair furthest apart, need not choose.
 
+**[Measured]** `bench/relate_words.py 1500` on #119's three samples, both binding modes: each
+relation the rules leave `"unknown"`, decided by the oracle with uses read apart (this
+entry's reading and split counts removed, typed heads kept) and then together:
+
+| | shared | independent |
+|---|---|---|
+| decided apart | 1,019 | 3,556 |
+| undecided apart | 197 | 139 |
+| → `"never"` together | 89 | 25 |
+| → a witness together | 24 | 18 |
+| → still undecided | 83 | 90 |
+| → out of budget | 1 | 6 |
+| decided apart, answered otherwise together | 0 | 0 |
+| a `"never"` the small domain or the pool refutes | 0 | 0 |
+| a witness that does not render | 0 | 0 |
+| oracle seconds, apart → together | 253.5 → 2,122.1 | 460.9 → 3,687.4 |
+| steps a pair, median, apart → together | 20,438 → 26,749 | 16,561 → 16,427 |
+| steps a pair, 95th percentile | 483,545 → 4,271,939 | 388,766 → 3,684,809 |
+| steps a pair, greatest | 4,283,768 → 10,434,403 | 3,979,993 → 9,904,173 |
+
+Under shared bindings the reading settles 113 of the 197 (57%); under independent
+bindings, where it reads only names used twice on one side, 43 of 139 (31%). The 7 out of
+budget were undecided apart, and `relate` answers `"unknown"` for both; they run out of
+the oracle's own count, since the reading's exhaustion is caught; what spends it more than
+before (the split marks' larger automata, or substitution now run after the reading) was
+not isolated. The median pair costs what it did;
+the tail, relations the reading reads to its cap without deciding, costs eight to nine
+times more.
+
 WHOLE BENCH
 
 ## 6. What is left
 
 **[Measured]** Each relation still undecided, by what the reading of all pairs does with a
-larger limit (200,000 states, 40,000,000 steps: `diag3.py`, the reading as the oracle
-builds it, run past the oracle's limits), by the shape of the expressions, and whether the
+larger limit (200,000 states, 40,000,000 steps: the script's `classify`, the reading as
+the oracle builds it, run past the oracle's limits), by the shape of the expressions, and whether the
 small domain (its first 40,000 bindings) relates it:
 
 | the reading of all pairs | bench set | own sample |
@@ -342,4 +373,6 @@ every time. The check stays, and `relate` renders every example again before usi
 - `tests/small_domain_test.py`: the exhaustive control.
 - `bench/relate_words.py`: the reading's ablation on #119's samples, with both controls on
   every answer it changes.
+- `docs/journal/scripts/2026-12-24-word-equations.py`: the two sets recorded, probed,
+  compared and classified (§1, §5, §6).
 - `docs/SEMANTICS.md` §15.3, 7 and 8.

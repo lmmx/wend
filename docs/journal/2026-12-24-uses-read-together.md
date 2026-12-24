@@ -275,7 +275,20 @@ not isolated. The median pair costs what it did;
 the tail, relations the reading reads to its cap without deciding, costs eight to nine
 times more.
 
-WHOLE BENCH
+**[Measured]** `bench/relate_thorough.py 1500`, shared bindings without builtin values (the
+mode #136 reported), with this PR, here: of the 1,173 relations the rules leave
+`"unknown"`, `thorough` settles 1,086 (92.6%): 296 `"never"`, 787 `"sometimes"`, 3
+`"always"`. That leaves 87, against 228 before the PR on the same pairs. No answer fails to
+refine the rules', and every example renders. `thorough` spends 2,205 s on the 4,500
+pairs, about half a second a pair (#136 reported a twentieth, on its own machine). 232 pairs take over 2 s, 192 of
+them `under_one_head`, and the oracle's budget runs out on 2. The other three modes ran
+under the full suite's property tests, not this bench, so no table is given for them.
+
+| sample | unknown | → never | → sometimes | → always | → unknown | seconds |
+|---|---|---|---|---|---|---|
+| pairs | 285 | 55 | 219 | 2 | 9 | 105.8 |
+| renamed | 398 | 92 | 294 | 0 | 12 | 178.9 |
+| under_one_head | 490 | 149 | 274 | 1 | 66 | 1,920.5 |
 
 ## 6. What is left
 

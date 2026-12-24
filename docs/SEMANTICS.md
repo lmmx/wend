@@ -1258,9 +1258,9 @@ parameter of either expression.
    declared a type that can be subclassed may render any text, through a value of a
    type of its own with `__fspath__`; one declared a type that can be neither
    subclassed nor a path (`bool`) renders nothing, so every relation is vacuously
-   `"never"` (15.1). On #119's samples, under shared bindings, it settles 997 of the 1,210
-   relations the rules leave `"unknown"` (bench/relate_thorough.py), at about a
-   twentieth of a second a pair.
+   `"never"` (15.1). On #119's samples, under shared bindings, with (8), it settles 1,086 of the
+   1,173 relations the rules leave `"unknown"` (bench/relate_thorough.py), at about
+   half a second a pair.
 
 8. **Uses read together.** Where a name is used more than once, reading its uses
    apart leaves word equations: `with_suffix(/{p}{q}, "")/a` against

@@ -45,6 +45,14 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
+- **`thorough=True` reads a name's uses together** (#160). Where a name is used more than
+  once, its uses render one text, and the oracle now reads them in step, holding what one
+  has emitted ahead of the other. Two splits of one base's name (`with_suffix` and
+  `with_stem` of one path) have stems, suffixes and names of equal length. A head or
+  `SubPath` declared a type that can be subclassed renders any text, and one declared
+  `bool` renders nothing. On #119's samples, under shared bindings, `thorough` now leaves
+  87 of the rules' 1,173 `"unknown"` relations unsettled, against 228, at about half a
+  second a pair (#136 reported a twentieth).
 
 ### Fixed
 

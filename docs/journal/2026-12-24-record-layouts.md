@@ -70,6 +70,12 @@ one instance, so a class that refused that instance was hardly tried. Now:
   that the class always refuses. `Records(cls, layout, samples=[...])` takes instances that
   answer for it.
 
+Two declarations are refused for what they allow, and the message does not say what to do:
+- `Literal["a/b", "c"]` placed as one segment. Called on an instance, the layout writes two
+  segments, and a segment parameter refuses the value. `Annotated[Literal["a/b", "c"],
+  Kind.SUBPATH]` says what is meant.
+- `{s.n:05d}` where `n` is `int | None`, since `None` has no such format. Declare it `int`.
+
 **What is left.** The sample check is a test and not a proof. **[Measured]** In 4,500 random
 classes of one to seven fields, with a layout that goes another way for one value of one field,
 or of two or three at once, those of one field were all noticed (2,294), and those of two and
@@ -91,8 +97,8 @@ each other, since both use the one expression.
 | a `NamedTuple` | 2.5 | 7.6 | |
 | a Pydantic model | 3.4 | 8.5 | |
 
-Making a `Records` takes about 2 ms, once, and up to 17 for eight optional fields, which have
-the most combinations to try.
+Making a `Records` takes about 2 ms, once. More fields give more combinations to try: 17 ms for
+eight `int | None` fields, 36 for twelve, and 200 for the slowest of the reviewer's random classes.
 
 - **Checks** of each field are generated for the class, exact type first. `render` is faster than
   the dynamic one because it goes straight to the compiled function, as `compile()` would.

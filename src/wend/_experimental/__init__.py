@@ -17,4 +17,6 @@ investigates and what it has not established.
 - `wend._experimental.lang_oracle`: a decision procedure for `wend.relate`,
   exact where it answers, built from the interpreter alone. Now the private
   `wend._languages`, behind ``relate(..., thorough=True)``.
+- `wend._experimental.runs`: the runs of one step, told apart by a key: whether
+  two may collide, and outputs whose paths only the data decides.
 """

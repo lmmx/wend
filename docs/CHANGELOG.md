@@ -46,7 +46,7 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
 
-- **`infer(..., factor=True)` finds the vocabularies a layout is built from.** Layouts
+- **`infer(..., factor=True)` finds the vocabularies a layout is built from** (#137). Layouts
   that differ in one stretch of text become one layout with a parameter over those
   texts, wherever all the combinations were observed with one kind and cardinality, and
   no path could be two of them. Which to merge is decided by description length, a
@@ -55,13 +55,13 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   source is 42% shorter; coverage, kinds, counts, cardinalities, readings and validation
   problems are the same. `Schema.expanded()` gives the plain layouts back. Without
   `factor`, the inferred layouts do not change.
-- **`each=` on schema entries.** `File(T(t"{sub}/T1w.{ext}"), each=ext)` makes the
+- **`each=` on schema entries** (#137). `File(T(t"{sub}/T1w.{ext}"), each=ext)` makes the
   cardinality hold for every choice of `ext`, so a subject missing one of its files is
   reported. It is how `from_inferred` declares a factored layout.
 
 ### Fixed
 
-- **An inferred schema validates its own tree in three more cases.** An empty directory
+- **An inferred schema validates its own tree in three more cases** (#137). An empty directory
   beside full ones (`p/todo/` beside `p/a/*.md`) was declared as exactly one directory, while
   validation counts every directory the pattern matches. `Tree.source()` kept one variable
   for a name that two entries declare differently (`run/{run}` and `logs/run_{run:d}.log`),

@@ -23,6 +23,7 @@ from wend import (
     Param,
     Readable,
     T,
+    Under,
 )
 from wend._experimental.events import Held, Holds, Run, Spec, Uses, seal
 from wend._experimental.publish import Inconsistent
@@ -271,3 +272,25 @@ def test_a_confirmation_is_of_what_the_port_ensures(tree):
     assert r.confirmation(Convert.dst, env).atoms == {"file", "exists"}
     with pytest.raises(KeyError, match="read"):  # one path, more asked of it
         r.confirmation(out.ensures(Readable), env)
+
+
+def test_a_confirmation_is_under_the_bases_the_port_ensures(tree):
+    env = {"root": str(tree), "name": "a"}
+    inside = out.ensures(Under(P(root)))
+
+    class Contained(Spec):
+        src = Holds(raw)
+        dst = Uses(inside)
+
+    for spec, bases in ((Convert, ()), (Contained, (tree,))):
+        r = Run(str(tree))
+        with r.enter(spec, env) as s:
+            (tree / "out").mkdir(exist_ok=True)
+            Path(s.dst.path).write_bytes(s.src.read())
+        assert r.confirmation(out, env).bases == bases
+        if bases:
+            assert r.confirmation(inside, env).bases == bases
+        else:
+            with pytest.raises(KeyError, match="under"):
+                r.confirmation(inside, env)
+        Path(s.dst.path).unlink()

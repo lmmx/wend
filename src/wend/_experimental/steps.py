@@ -32,6 +32,15 @@ from ..conditions import Step
 __all__ = ["Entered", "Finished", "entered", "finished"]
 
 
+def _phases(e: PathExpr[Any, Any, Any]) -> tuple[frozenset[Any], frozenset[Any]]:
+    """What ``e`` declares in each phase. `Declarations` holds the bases of
+    both phases as one, and evidence of one phase says nothing of the other."""
+    c = e.conditions
+    if c is None:
+        return frozenset(), frozenset()
+    return frozenset(c.requires), frozenset(c.ensures)
+
+
 class _Ports:
     __slots__ = ("_evidence", "step")
 
@@ -42,9 +51,9 @@ class _Ports:
     def _of(self, port: PathExpr[Any, Any, Any]) -> Any:
         """The evidence of the port declared as ``port``. Equality of paths
         ignores their conditions (SEMANTICS.md §10), and the type of the
-        result comes from ``port``, so the declarations are compared too."""
+        result comes from ``port``, so what each phase declares is compared too."""
         for name, e in self.step.paths.items():
-            if e == port and e.declares == port.declares:
+            if e == port and _phases(e) == _phases(port):
                 return self._evidence[name]
         raise KeyError(
             f"{port.pattern!r}, declaring what it does here, is not a port of"

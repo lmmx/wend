@@ -284,6 +284,10 @@ class Run:
         missing = port.declares.ensures - event.atoms
         if missing:
             raise KeyError(f"{rel}: {sorted(missing)} was not confirmed of it")
+        outside = set(port._bases(env, {}, 1)) - set(event.bases)
+        if outside:
+            bases = sorted(map(str, outside))
+            raise KeyError(f"{rel}: it was not confirmed to be under {bases}")
         return event
 
     def _forget(self, mutated: str) -> None:

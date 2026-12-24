@@ -11,6 +11,30 @@ the behaviour it changed, and why. Newest first.
 | The type of `e.checked()` where `File` is only ensured, and of `e.confirmed()` where it is only required | `Checked[..., IsFile]`, `Confirmed[..., IsFile]` | `Checked[..., Unspecified]`, `Confirmed[..., Unspecified]` | that phase found no file |
 | `Checked(path)` and `Confirmed(path)` where a parameterised type is expected | accepted by type checkers | rejected | no check was made |
 | `bind` of a parameter inside a format spec, as `wid` in `t"{n:0{wid}d}"`, to a value its declaration refuses | accepted, and formatted into the path | `InvalidBindingError`, as `render` raises | `bind` and `render` accept the same values (#138) |
+| a value that renders unlike the choice it equals (`1.0` or `True` for `choices={1}`) or unlike the declared `int`, `float` or `str` it is an instance of (`True` for `type=int` in `{n}`) | accepted silently; most such paths never matched again | the same path, with a `WendWarning` | the declaration names no value that renders that path; a later release will refuse it (#95) |
+| `choices=[1, True]`: listed choices that are equal but differ in type or `repr` | the first kept, silently | the same, with a `WendWarning` | the other was declared and lost; a later release will refuse it (#95) |
+
+### Finding and fixing `WendWarning`s
+
+No path changes in this release. To find what a later release will refuse, run the
+program or its tests with the warnings as errors:
+
+```py
+warnings.filterwarnings("error", category=wend.WendWarning)
+```
+
+What usually causes them, and what to do:
+
+| cause | fix |
+|---|---|
+| pandas reads an integer column with missing values as `float64`, so a code `1` arrives as `1.0` and renders `1.0` | read it with a nullable type (`dtype_backend="pyarrow"`, or `astype("Int64")`), or bind `int(v)` |
+| a `bool` bound to a `type=int` parameter | bind `int(flag)`, use `{flag:d}`, or declare `type=bool` to keep `True` and `False` |
+| a NumPy scalar or an enum member in an `{x!r}` field | use `{x}` or `{x!s}`, or bind `x.item()` or `x.value` |
+| choices that list one value twice, as `["train", Split.TRAIN]` | list the one `match` should return |
+
+Paths already written under the old text (`trips/1.0`) are not found by the corrected
+binding (`trips/1`): rename them, or declare the value that renders them
+(`choices=[1.0, 2.0]`), which reads them back.
 
 ## From 0.2 to 0.3
 

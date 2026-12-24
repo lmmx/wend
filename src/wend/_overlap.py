@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
+from ._alike import quietly
 from ._expr import (
     REL,
     Const,
@@ -732,6 +733,7 @@ def _deferred_shapes(d: Deferred, assumed: _Assumed) -> list[Shape]:
     return [TOP]  # join (an AnyPath operand) and relative_to
 
 
+@quietly
 def shapes(
     e: PathExpr, *, builtin_values: bool = False
 ) -> tuple[list[Shape], frozenset[str]]:
@@ -996,6 +998,7 @@ def _build_render_index(e: PathExpr) -> dict[str, list[dict[str, Any]]] | None:
     return index
 
 
+@quietly
 def overlaps(
     a: Any,
     b: Any,

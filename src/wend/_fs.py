@@ -27,10 +27,12 @@ from ._expr import (
 )
 from ._match import (
     Match,
+    _ambiguous,
     _match_seg,
     _path_readings,
     _seg_fast,
     _unify,
+    _verified,
     match_all,
     seg_plan,
 )
@@ -38,7 +40,6 @@ from .errors import (
     AmbiguousMatchError,
     NotInvertibleError,
     NotStaticError,
-    WendError,
     _ambiguity_handler,
     _check_option_keywords,
 )
@@ -392,7 +393,6 @@ def _discover(
                 pass
         yield from splice(d, [], frozenset() if top is None else frozenset({top}))
 
-    render = e._compiled.render
     found: dict[str, dict[str, Any]] = {}
     clashes: dict[str, list[dict[str, Any]]] = {}
     walked = ends(base, start, {}) if on_entry else walk(base, start, {})
@@ -400,10 +400,7 @@ def _discover(
         # Unless links are followed, a link is neither a file nor a directory.
         if kind is not None and kind_of(path, follow_symlinks=follow_symlinks) != kind:
             continue
-        try:
-            if render(env) != path:
-                continue
-        except WendError, ValueError:
+        if not _verified(e, env, path):
             continue
         prev = found.setdefault(path, env)
         if prev is not env and not _same(prev, env):
@@ -428,7 +425,7 @@ def _discover(
                 pass
     for path in sorted(clashes):
         del found[path]
-        error = AmbiguousMatchError(path, [{**keep, **r} for r in clashes[path]])
+        error = _ambiguous(e, path, [{**keep, **r} for r in clashes[path]])
         if on_ambiguous is None:
             raise error
         on_ambiguous(error)

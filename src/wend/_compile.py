@@ -19,10 +19,12 @@ fast path once, and is converted to its bindings and rendered again.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
 from . import _expr as X
+from ._alike import alike
 from ._params import NO_DEFAULT, Kind, Param
 
 
@@ -127,13 +129,15 @@ class _Gen:
                 return v
             t = self.tmp()
             self.lines.append(f"{t} = _seg_value({self.const(src)}, {v})")
+            self.alike(src, v, t, partial(X._segment_text, src.name))
             self.memo[key] = t
             return t
         if src.choices is not None:
             self.lines.append(f"{self.const(src)}.check({v})")
         elif src.type is not None:
+            exact = f"type({v}) is not {src._exact.__name__} and " if src._exact else ""
             self.lines.append(
-                f"if not isinstance({v}, {self.const(src.type)}): raise _Bail"
+                f"if {exact}not isinstance({v}, {self.const(src.type)}): raise _Bail"
             )
         conv = {None: v, "r": f"repr({v})", "s": f"str({v})", "a": f"ascii({v})"}[
             f.conversion
@@ -147,8 +151,19 @@ class _Gen:
         if non_empty:
             cond.append(f"not {t}")
         self.lines.append(f"if {' or '.join(cond)}: raise _Bail")
+        self.alike(src, v, t, partial(X.format_field, f, spec=f.static_spec))
         self.memo[key] = t
         return t
+
+    def alike(self, p: Param, v: str, text: str, render: Any) -> None:
+        """Leave a value that renders unlike what it stands for (§3.3) to the
+        interpreter, which reports it."""
+        if p._promises:
+            exact = f"type({v}) is not {p._exact.__name__} and " if p._exact else ""
+            self.lines.append(
+                f"if {exact}not _alike({self.const(p)}, {v}, {text},"
+                f" {self.const(render)}): raise _Bail"
+            )
 
     def _memo(self, key: Any, code: str) -> str:
         """A temporary holding ``code``, evaluated once per key."""
@@ -197,6 +212,7 @@ class _Gen:
                     )
                 else:
                     self.lines.append(f"{head} = _head_value({self.const(p)}, {v})")
+                    self.alike(p, v, head, partial(X._path_text, p))
                 self.memo[key] = head
             return self.memo[key], ""
         return self._memo(
@@ -213,10 +229,14 @@ class _Gen:
                 if isinstance(part, X.Seg):
                     self.lines.append(f"{segs}.append({self.seg(part)})")
                 else:
+                    p = part.param
+                    known = ("splice", p) in self.memo
                     split = self._memo(
-                        ("splice", part.param),
-                        f"_splice_value({self.const(part.param)}, {self.var(part.param)})",
+                        ("splice", p), f"_splice_value({self.const(p)}, {self.var(p)})"
                     )
+                    if not known:
+                        text = f"('/'.join({split}) or '.')"
+                        self.alike(p, self.var(p), text, partial(X._path_text, p))
                     self.lines.append(f"{segs}.extend({split})")
             tail = f"'/'.join({segs})"
             if head is None:
@@ -293,6 +313,7 @@ def compile_expr(expr: X.PathExpr) -> CompiledPath:
 
     ns: dict[str, Any] = {
         "_Bail": _Bail,
+        "_alike": alike,
         "_default": _default,
         "_slow": slow,
         "_seg_value": X.seg_value,
@@ -380,6 +401,7 @@ def compile_many(exprs: Mapping[str, X.PathExpr] | Iterable[X.PathExpr]) -> Comp
 
     ns: dict[str, Any] = {
         "_Bail": _Bail,
+        "_alike": alike,
         "_default": _default,
         "_slow": slow,
         "_seg_value": X.seg_value,

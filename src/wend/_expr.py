@@ -31,8 +31,8 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
-from functools import cached_property
+from dataclasses import dataclass, field, fields
+from functools import cached_property, partial
 from pathlib import Path, PurePosixPath
 from string.templatelib import Interpolation, Template
 from types import MappingProxyType
@@ -49,6 +49,7 @@ from typing import (
 )
 
 from . import _spec
+from ._alike import compare
 from ._kinds import (
     X1,
     X2,
@@ -112,6 +113,9 @@ class Const:
     """A concrete value whose formatting waits on a dynamic format spec."""
 
     value: Any
+    # The parameter `bind` gave the value to, if any: it renders later, and is
+    # then held to its declaration as `render` holds it (§3.3).
+    param: Param | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -1963,6 +1967,53 @@ def spec_text(p: Param, v: Any) -> str:
         ) from None
 
 
+# -- values that render unlike what they stand for (§3.3, `wend._alike`) --------
+#
+# ``type(v) is not p._exact`` first: it settles nearly every value.
+
+
+def _checked_spec_text(p: Param, v: Any) -> str:
+    s = spec_text(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(spec_text, p), f"the format spec {{{p.name}}}")
+    return s
+
+
+def _checked_field(f: Field, p: Param | None, v: Any, spec: str) -> str:
+    """`format_field` for the value ``v`` of ``p`` (None: no parameter's)."""
+    s = format_field(f, v, spec)
+    if p is not None and p._promises and type(v) is not p._exact:
+        where = Field(p, f.conversion, (spec,) if spec else ()).pattern
+        compare(p, v, s, lambda o: format_field(f, o, spec), where)
+    return s
+
+
+def _checked_seg(p: Param, v: Any) -> str:
+    s = seg_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(_segment_text, p.name), f"{{{p.name}}}")
+    return s
+
+
+def _path_text(p: Param, v: Any) -> str:
+    return canonical(_fspath_str(p.name, v))
+
+
+def _checked_head(p: Param, v: Any) -> str:
+    s = head_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        compare(p, v, s, partial(_path_text, p), f"{{{p.name}}}")
+    return s
+
+
+def _checked_splice(p: Param, v: Any) -> list[str]:
+    parts = splice_value(p, v)
+    if p._promises and type(v) is not p._exact:
+        text = "/".join(parts) or "."
+        compare(p, v, text, partial(_path_text, p), f"{{{p.name}...}}")
+    return parts
+
+
 def check_seg(s: str) -> str:
     if s in ("", ".", ".."):
         raise InvalidBindingError(
@@ -2033,27 +2084,29 @@ def _render_spec(spec: tuple[str | Param, ...], env: Mapping[str, Any]) -> str:
         else:
             v = env[s.name]
             s.check(v)
-            out.append(spec_text(s, v))
+            out.append(_checked_spec_text(s, v))
     return "".join(out)
 
 
 def _render_field(f: Field, env: Mapping[str, Any]) -> str:
     src = f.source
+    p: Param | None = None
     if isinstance(src, Param):
+        p = src
         v = env[src.name]
         if f.role == "segment":
-            return seg_value(src, v)
+            return _checked_seg(src, v)
         src.check(v)
     elif isinstance(src, Text):
         v = _render_pieces(src.pieces, env)
     elif isinstance(src, TextOp):
         v = _render_textop(src, env)
     else:
-        v = src.value
+        v, p = src.value, src.param
     spec = f.static_spec
     if spec is None:
         spec = _render_spec(f.spec, env)
-    return format_field(f, v, spec)
+    return _checked_field(f, p, v, spec)
 
 
 def _render_pieces(pieces: tuple[Piece, ...], env: Mapping[str, Any]) -> str:
@@ -2095,7 +2148,7 @@ def _render_expr(e: PathExpr, env: Mapping[str, Any]) -> str:
     elif isinstance(h, Root):
         base = h.anchor
     elif isinstance(h, HeadParam):
-        base = head_value(h.param, env[h.param.name])
+        base = _checked_head(h.param, env[h.param.name])
     else:
         base = _render_deferred(h, env)
     segs: list[str] = []
@@ -2108,7 +2161,7 @@ def _render_expr(e: PathExpr, env: Mapping[str, Any]) -> str:
                 s = _render_pieces(part.pieces, env)
                 segs.append(check_seg(s) if part.needs_check else s)
         else:
-            segs.extend(splice_value(part.param, env[part.param.name]))
+            segs.extend(_checked_splice(part.param, env[part.param.name]))
     return _combine(base, segs)
 
 
@@ -2128,7 +2181,7 @@ def _bind_spec(
                 out.append(v)
             else:
                 s.check(v)  # as `_render_spec` does: they accept the same values
-                out.append(spec_text(s, v))
+                out.append(_checked_spec_text(s, v))
         else:
             out.append(s)
     merged: list[str | Param] = []
@@ -2150,7 +2203,8 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
         # Validate against the original field's guarantees so that bind and
         # render accept exactly the same values.
         if concrete and spec_str is not None:
-            return [format_field(f, value, spec_str)]
+            p = value_source.param if isinstance(value_source, Const) else None
+            return [_checked_field(f, p, value, spec_str)]
         return [Field(value_source, f.conversion, spec, f.role)]
 
     if isinstance(src, Param):
@@ -2176,7 +2230,7 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
                 )
             if isinstance(v, Text):
                 return list(_text_as_segment(v).pieces)
-            return [seg_value(src, v)]
+            return [_checked_seg(src, v)]
         if isinstance(v, Param):
             return [Field(v, f.conversion, spec)]
         if isinstance(v, Text):
@@ -2186,7 +2240,7 @@ def _bind_field(f: Field, env: Mapping[str, Any]) -> list[Piece]:
         if isinstance(v, (PathExpr, Template)):
             raise InvalidBindingError(f"Cannot bind field {f.pattern} to a path")
         src.check(v)
-        return finish(Const(v), True, v)
+        return finish(Const(v, src), True, v)
     if isinstance(src, Text):
         t = Text(_bind_pieces(src.pieces, env))
         if f.conversion is None and not spec:
@@ -2232,7 +2286,7 @@ def _bind_head(h: Head, env: Mapping[str, Any]) -> PathExpr:
             return v
         if isinstance(v, Text):
             raise InvalidBindingError(f"Cannot bind path {p.name!r} to text")
-        return _literal_expr(head_value(p, v))
+        return _literal_expr(_checked_head(p, v))
     base = _bind_expr(h.base, env)
     arg: Any = h.arg
     if isinstance(arg, PathExpr):
@@ -2282,7 +2336,7 @@ def _bound_parts(part: Part, env: Mapping[str, Any]) -> tuple[Part, ...]:
                 f"{p.name!r} must be bound to a relative path, got {v!r}"
             )
         return v.parts
-    return tuple(Seg((s,)) for s in splice_value(p, v))
+    return tuple(Seg((s,)) for s in _checked_splice(p, v))
 
 
 def _bind_expr(e: PathExpr, env: Mapping[str, Any]) -> PathExpr:

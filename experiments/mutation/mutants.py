@@ -67,6 +67,8 @@ CONSISTENCY = "tests/consistency_test.py"
 EVENTS_TEST = "tests/events_test.py"
 FAMILIES_SRC = "src/wend/_experimental/families.py"
 FAMILIES = "tests/families_test.py"
+COMPOSE_SRC = "src/wend/_experimental/compose.py"
+COMPOSE = "tests/compose_test.py"
 
 
 @dataclass(frozen=True)
@@ -747,6 +749,528 @@ MUTANTS = [
         "            data = os.pread(fd, fp.size, 0)\n",
         (CONSISTENCY,),
         killed_by=("test_a_collect_observes_the_bytes_it_copies",),
+    ),
+    Mutant(
+        "compose: keys are not renamed apart",
+        COMPOSE_SRC,
+        ("        if not u.keys:\n            return u\n"),
+        "        return u\n",
+        (f"{COMPOSE}::test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+        killed_by=("test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+    ),
+    Mutant(
+        "compose: keys told apart whatever the values' types",
+        COMPOSE_SRC,
+        (
+            "        if not distinct or not self.options.builtin_values:\n"
+            "            return None\n"
+            "        key"
+        ),
+        ("        if not distinct:\n            return None\n        key"),
+        (
+            f"{COMPOSE}::test_each_key_goes_its_own_way_only_where_the_path_tells_keys_apart",
+        ),
+        killed_by=(
+            "test_each_key_goes_its_own_way_only_where_the_path_tells_keys_apart",
+        ),
+    ),
+    Mutant(
+        "compose: a path that may contain another is strictly inside it",
+        COMPOSE_SRC,
+        'return self.rel(a, b, "same") == "never" == self.rel(a, b, "contains")',
+        'return self.rel(a, b, "same") == "never"',
+        (f"{COMPOSE}::test_a_sibling_may_undo_what_removed_a_clash",),
+        killed_by=("test_a_sibling_may_undo_what_removed_a_clash",),
+    ),
+    Mutant(
+        "compose: a path that may be another is strictly inside it",
+        COMPOSE_SRC,
+        'return self.rel(a, b, "same") == "never" == self.rel(a, b, "contains")',
+        'return self.rel(a, b, "contains") == "never"',
+        (f"{COMPOSE}::test_what_a_block_no_longer_needs_it_still_touches",),
+        killed_by=("test_what_a_block_no_longer_needs_it_still_touches",),
+    ),
+    Mutant(
+        "compose: absence outlasts what is made inside",
+        COMPOSE_SRC,
+        '        if atom in ("exists", "dir", "read", "list"):\n',
+        '        if atom in ("exists", "dir", "read", "list", "absent"):\n',
+        (f"{COMPOSE}::test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+        killed_by=("test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+    ),
+    Mutant(
+        "compose: being a file outlasts what is made inside",
+        COMPOSE_SRC,
+        '        if atom in ("exists", "dir", "read", "list"):\n',
+        '        if atom in ("exists", "dir", "read", "list", "file"):\n',
+        (f"{COMPOSE}::test_every_pair_of_roles_does_what_its_summary_says",),
+        killed_by=("test_every_pair_of_roles_does_what_its_summary_says",),
+    ),
+    Mutant(
+        "compose: absence outlasts creation",
+        COMPOSE_SRC,
+        "return m.deletes and not m.supplies and atom in",
+        "return m.deletes or atom in",
+        (f"{COMPOSE}::test_a_substitution_neither_captures_a_key_nor_is_captured",),
+        killed_by=("test_a_substitution_neither_captures_a_key_nor_is_captured",),
+    ),
+    Mutant(
+        "compose: absence outlasts a step that also creates",
+        COMPOSE_SRC,
+        "return m.deletes and not m.supplies and atom in",
+        "return m.deletes and atom in",
+        (f"{COMPOSE}::test_every_pair_of_roles_does_what_its_summary_says",),
+        killed_by=("test_every_pair_of_roles_does_what_its_summary_says",),
+    ),
+    Mutant(
+        "compose: existence outlasts deletion",
+        COMPOSE_SRC,
+        'atom in ("absent", "file", "dir")\n',
+        'atom in ("absent", "file", "dir", "exists")\n',
+        (f"{COMPOSE}::test_layers_rely_on_no_directory_a_part_removes",),
+        killed_by=("test_layers_rely_on_no_directory_a_part_removes",),
+    ),
+    Mutant(
+        "compose: a fact over an empty index holds",
+        COMPOSE_SRC,
+        "            return False  # a fact of every key of an empty index says nothing\n",
+        "            pass\n",
+        (f"{COMPOSE}::test_an_empty_each_establishes_nothing",),
+        killed_by=("test_an_empty_each_establishes_nothing",),
+    ),
+    Mutant(
+        "compose: a parent of what is absent is absent",
+        COMPOSE_SRC,
+        'return self.rel(e, f.expr, "inside") == "always"',
+        'return self.rel(e, f.expr, "contains") == "always"',
+        (f"{COMPOSE}::test_what_a_fact_implied_may_outlast_it",),
+        killed_by=("test_what_a_fact_implied_may_outlast_it",),
+    ),
+    Mutant(
+        "compose: what is inside what exists exists",
+        COMPOSE_SRC,
+        (
+            '            if self.rel(e, f.expr, "contains") == "always":\n'
+            "                return True\n"
+            '        if atom == "absent"'
+        ),
+        (
+            '            if self.rel(e, f.expr, "inside") == "always":\n'
+            "                return True\n"
+            '        if atom == "absent"'
+        ),
+        (f"{COMPOSE}::test_an_empty_each_establishes_nothing",),
+        killed_by=("test_an_empty_each_establishes_nothing",),
+    ),
+    Mutant(
+        "compose: a fact holds of a path that may be the one",
+        COMPOSE_SRC,
+        '            if self.rel(e, f.expr, "same") == "always":',
+        '            if self.rel(e, f.expr, "same") != "never":',
+        (f"{COMPOSE}::test_every_pair_of_roles_does_what_its_summary_says",),
+        killed_by=("test_every_pair_of_roles_does_what_its_summary_says",),
+    ),
+    Mutant(
+        "compose: a reader does not clash with a changer",
+        COMPOSE_SRC,
+        "if not (x.changes or y.changes):",
+        "if not (x.changes and y.changes):",
+        (f"{COMPOSE}::test_a_clash_may_change_kind_when_bound",),
+        killed_by=("test_a_clash_may_change_kind_when_bound",),
+    ),
+    Mutant(
+        "compose: a port of unknown effect changes nothing",
+        COMPOSE_SRC,
+        "return self.supplies or self.deletes or not (self.verbs or self.observes)",
+        "return self.supplies or self.deletes",
+        (f"{COMPOSE}::test_a_missing_parent_matters_to_all_who_may_make_it",),
+        killed_by=("test_a_missing_parent_matters_to_all_who_may_make_it",),
+    ),
+    Mutant(
+        "compose: a directory watched and made is no clash",
+        COMPOSE_SRC,
+        '                    return self._unless(w.expr, x, y, "watch", distinct)\n',
+        "                    return None\n",
+        (f"{COMPOSE}::test_a_clash_may_change_kind_when_bound",),
+        killed_by=("test_a_clash_may_change_kind_when_bound",),
+    ),
+    Mutant(
+        "compose: a watch clash where the paths may be one",
+        COMPOSE_SRC,
+        "                    and self.strictly_inside(m.expr, w.expr)\n",
+        "",
+        (f"{COMPOSE}::test_a_clash_may_change_kind_when_bound",),
+        killed_by=("test_a_clash_may_change_kind_when_bound",),
+    ),
+    Mutant(
+        "compose: a shown clash of one key with itself is shown of two",
+        COMPOSE_SRC,
+        (
+            '            if certainty == "sometimes" and distinct:\n'
+            '                certainty = "unknown"  # shown, perhaps, by equal keys alone\n'
+        ),
+        "",
+        (f"{COMPOSE}::test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+        killed_by=("test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+    ),
+    Mutant(
+        "compose: only suppliers make parents",
+        COMPOSE_SRC,
+        "        if not (x.makes and y.makes):\n",
+        "        if not (x.supplies and y.supplies):\n",
+        (f"{COMPOSE}::test_a_missing_parent_matters_to_all_who_may_make_it",),
+        killed_by=("test_a_missing_parent_matters_to_all_who_may_make_it",),
+    ),
+    Mutant(
+        "compose: no parent clash",
+        COMPOSE_SRC,
+        ("        if not (x.makes and y.makes):\n            return None\n"),
+        "        return None\n",
+        (f"{COMPOSE}::test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+        killed_by=("test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+    ),
+    Mutant(
+        "compose: open parents whatever makes them",
+        COMPOSE_SRC,
+        "if self.options.open_parents and x.supplies and y.supplies:",
+        "if self.options.open_parents:",
+        (f"{COMPOSE}::test_a_missing_parent_matters_to_all_who_may_make_it",),
+        killed_by=("test_a_missing_parent_matters_to_all_who_may_make_it",),
+    ),
+    Mutant(
+        "compose: a step that requires anything near makes no parent",
+        COMPOSE_SRC,
+        '            self.rel(parent, e, "contains") == "always"\n',
+        '            self.rel(parent, e, "contains") != "never"\n',
+        (f"{COMPOSE}::test_a_step_makes_no_parent_of_what_it_requires",),
+        killed_by=("test_a_step_makes_no_parent_of_what_it_requires",),
+    ),
+    Mutant(
+        "compose: a step that requires the directory's parent makes nothing",
+        COMPOSE_SRC,
+        '            self.rel(parent, e, "contains") == "always"\n',
+        '            self.rel(parent, e, "inside") == "always"\n',
+        (f"{COMPOSE}::test_a_step_makes_no_parent_of_what_it_requires",),
+        killed_by=("test_a_step_makes_no_parent_of_what_it_requires",),
+    ),
+    Mutant(
+        "compose: a clash's directory keeps the primed keys",
+        COMPOSE_SRC,
+        "        d = _rename(d, {k + _PRIME: k for k in keys})\n",
+        "",
+        (f"{COMPOSE}::test_a_clash_names_the_directory_of_every_key",),
+        killed_by=("test_a_clash_names_the_directory_of_every_key",),
+    ),
+    Mutant(
+        "compose: the parent's parent is enough",
+        COMPOSE_SRC,
+        "                return PathExpr(va.head, va.parts[:k])",
+        "                return PathExpr(va.head, va.parts[: max(k - 1, 0)])",
+        (f"{COMPOSE}::test_a_step_makes_no_parent_of_what_it_requires",),
+        killed_by=("test_a_step_makes_no_parent_of_what_it_requires",),
+    ),
+    Mutant(
+        "compose: the parent's parent is enough, where the common part is unknown",
+        COMPOSE_SRC,
+        "                return PathExpr(v.head, v.parts[:-1])",
+        "                return PathExpr(v.head, v.parts[:-2])",
+        (f"{COMPOSE}::test_every_pair_of_roles_does_what_its_summary_says",),
+        killed_by=("test_every_pair_of_roles_does_what_its_summary_says",),
+    ),
+    Mutant(
+        "compose: an integer has no sign",
+        COMPOSE_SRC,
+        'held = set("0123456789" if leading else "-0123456789")',
+        'held = set("0123456789")',
+        (
+            f"{COMPOSE}::test_keys_that_differ_do_collide_where_the_summary_says_they_may",
+        ),
+        killed_by=("test_keys_that_differ_do_collide_where_the_summary_says_they_may",),
+    ),
+    Mutant(
+        "compose: any text stops at a separator",
+        COMPOSE_SRC,
+        ('        return False\n    held = set("".join(choices))'),
+        ('        return True\n    held = set("".join(choices))'),
+        (
+            f"{COMPOSE}::test_keys_that_differ_do_collide_where_the_summary_says_they_may",
+        ),
+        killed_by=("test_keys_that_differ_do_collide_where_the_summary_says_they_may",),
+    ),
+    Mutant(
+        "compose: every field is injective",
+        COMPOSE_SRC,
+        ("    if _plain_field(f) or _integer(f):\n        return True\n    spec"),
+        ("    return True\n    spec"),
+        (f"{COMPOSE}::test_a_number_beside_a_text_is_read_off_from_its_own_end",),
+        killed_by=("test_a_number_beside_a_text_is_read_off_from_its_own_end",),
+    ),
+    Mutant(
+        "compose: every field is read",
+        COMPOSE_SRC,
+        "    known = varying if left + right >= n - 1 else varying[:left] + varying[n - right :]\n",
+        "    known = varying\n",
+        (
+            f"{COMPOSE}::test_keys_that_differ_do_collide_where_the_summary_says_they_may",
+        ),
+        killed_by=("test_keys_that_differ_do_collide_where_the_summary_says_they_may",),
+    ),
+    Mutant(
+        "compose: one key component told apart is enough",
+        COMPOSE_SRC,
+        "            if told >= distinct:\n",
+        "            if told & distinct:\n",
+        (f"{COMPOSE}::test_a_number_beside_a_text_is_read_off_from_its_own_end",),
+        killed_by=("test_a_number_beside_a_text_is_read_off_from_its_own_end",),
+    ),
+    Mutant(
+        "compose: what follows a splice is aligned",
+        COMPOSE_SRC,
+        "            return None  # what follows is not aligned\n",
+        "            continue\n",
+        (f"{COMPOSE}::test_a_splice_that_varies_leaves_what_follows_unaligned",),
+        killed_by=("test_a_splice_that_varies_leaves_what_follows_unaligned",),
+    ),
+    Mutant(
+        "compose: a step's own changes spare its facts",
+        COMPOSE_SRC,
+        "        if all(paths.preserves(m, f.atom, f.expr) for m in uses if m.changes)\n",
+        "",
+        (f"{COMPOSE}::test_a_substitution_neither_captures_a_key_nor_is_captured",),
+        killed_by=("test_a_substitution_neither_captures_a_key_nor_is_captured",),
+    ),
+    Mutant(
+        "compose: what lasts to the step is not asked",
+        COMPOSE_SRC,
+        ("        if atom not in n.lasting:\n            return None\n"),
+        "",
+        (
+            f"{COMPOSE}::test_what_came_first_does_not_outlast_a_change_inside_the_block",
+        ),
+        killed_by=("test_what_came_first_does_not_outlast_a_change_inside_the_block",),
+    ),
+    Mutant(
+        "compose: a fact outlasts all since it ended",
+        COMPOSE_SRC,
+        (
+            "            if paths.holds(f, atom, n.expr, n.keys) and all(\n"
+            "                paths.preserves(m, atom, n.expr) for m in since\n"
+            "            ):"
+        ),
+        "            if paths.holds(f, atom, n.expr, n.keys):",
+        (f"{COMPOSE}::test_a_missing_path_is_no_file_that_refutes_a_directory",),
+        killed_by=("test_a_missing_path_is_no_file_that_refutes_a_directory",),
+    ),
+    Mutant(
+        "compose: a file refutes a directory that may be missing",
+        COMPOSE_SRC,
+        (
+            "        if there is not None and other is not None:\n"
+            '            return replace(n, status="refuted", by=other[0].by, rely=there + other)'
+        ),
+        (
+            "        if other is not None:\n"
+            '            return replace(n, status="refuted", by=other[0].by, rely=other)'
+        ),
+        (f"{COMPOSE}::test_a_missing_path_is_no_file_that_refutes_a_directory",),
+        killed_by=("test_a_missing_path_is_no_file_that_refutes_a_directory",),
+    ),
+    Mutant(
+        "compose: a sibling's changes spare an answer",
+        COMPOSE_SRC,
+        "            if not all(paths.preserves(m, f.atom, f.expr, distinct) for f in n.rely):",
+        "            if False:",
+        (f"{COMPOSE}::test_what_a_block_no_longer_needs_it_still_touches",),
+        killed_by=("test_what_a_block_no_longer_needs_it_still_touches",),
+    ),
+    Mutant(
+        "compose: nothing before puts a need at risk",
+        COMPOSE_SRC,
+        '            n = replace(n, status="at risk", by=str(m))',
+        "            pass",
+        (f"{COMPOSE}::test_what_a_block_no_longer_needs_it_still_touches",),
+        killed_by=("test_what_a_block_no_longer_needs_it_still_touches",),
+    ),
+    Mutant(
+        "compose: facts outlast the next part",
+        COMPOSE_SRC,
+        "            if all(paths.preserves(m, f.atom, f.expr) for m in later):",
+        "            if True:",
+        (f"{COMPOSE}::test_a_missing_path_is_no_file_that_refutes_a_directory",),
+        killed_by=("test_a_missing_path_is_no_file_that_refutes_a_directory",),
+    ),
+    Mutant(
+        "compose: facts outlast a sibling",
+        COMPOSE_SRC,
+        (
+            "        return all(paths.preserves(m, f.atom, f.expr, distinct) for m in changes)\n"
+            "\n"
+            "    return replace("
+        ),
+        ("        return True\n\n    return replace("),
+        (f"{COMPOSE}::test_a_sibling_may_undo_what_removed_a_clash",),
+        killed_by=("test_a_sibling_may_undo_what_removed_a_clash",),
+    ),
+    Mutant(
+        "compose: what ended outlasts a sibling",
+        COMPOSE_SRC,
+        "        ended=tuple((f, since) for f, since in s.ended if lasts(f)),",
+        "        ended=s.ended,",
+        (f"{COMPOSE}::test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+        killed_by=("test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+    ),
+    Mutant(
+        "compose: what ended forgets the next part's changes",
+        COMPOSE_SRC,
+        "                *((f, since + changed) for f, since in done.ended),",
+        "                *done.ended,",
+        (f"{COMPOSE}::test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+        killed_by=("test_what_a_fact_implied_ends_with_a_later_change_or_a_sibling",),
+    ),
+    Mutant(
+        "compose: two instances of one port never clash",
+        COMPOSE_SRC,
+        "        for y in closed.uses[i:]\n",
+        "        for y in closed.uses[i + 1 :]\n",
+        (f"{COMPOSE}::test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+        killed_by=("test_a_clash_two_equal_keys_show_is_not_shown_of_two",),
+    ),
+    Mutant(
+        "compose: a clash's need is not moved after the left",
+        COMPOSE_SRC,
+        (
+            "                replace(c, needs=moved(c.needs)) if c.needs is not None else c\n"
+            "                for c in right.all_clashes"
+        ),
+        ("                c\n                for c in right.all_clashes"),
+        (f"{COMPOSE}::test_a_missing_parent_matters_to_all_who_may_make_it",),
+        killed_by=("test_a_missing_parent_matters_to_all_who_may_make_it",),
+    ),
+    Mutant(
+        "compose: a clash's need is not moved beside a sibling",
+        COMPOSE_SRC,
+        (
+            "            replace(c, needs=moved(c.needs)) if c.needs is not None else c\n"
+            "            for c in s.all_clashes"
+        ),
+        ("            c\n            for c in s.all_clashes"),
+        (f"{COMPOSE}::test_a_sibling_may_undo_what_removed_a_clash",),
+        killed_by=("test_a_sibling_may_undo_what_removed_a_clash",),
+    ),
+    Mutant(
+        "compose: a substitution may widen",
+        COMPOSE_SRC,
+        "    def refuse(why: str) -> WideningError:",
+        ("    return\n\n    def refuse(why: str) -> WideningError:"),
+        (f"{COMPOSE}::test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+        killed_by=("test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+    ),
+    Mutant(
+        "compose: a substitution may climb",
+        COMPOSE_SRC,
+        "        if p.kind is Kind.SUBPATH and (",
+        "        if False and (",
+        (f"{COMPOSE}::test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+        killed_by=("test_a_substitution_may_not_widen_what_a_proof_rests_on",),
+    ),
+    Mutant(
+        "compose: a condition proved lets go of a refuted need",
+        COMPOSE_SRC,
+        'if any(n is None or n.status != "entry" for n in needs):',
+        "if any(n is None for n in needs):",
+        (
+            f"{COMPOSE}::test_a_directory_made_first_removes_the_clash_of_those_who_fill_it",
+        ),
+        killed_by=(
+            "test_a_directory_made_first_removes_the_clash_of_those_who_fill_it",
+        ),
+    ),
+    Mutant(
+        "compose: what is given is not told of its keys",
+        COMPOSE_SRC,
+        'return Fact(_plain(e), "exists", "given", self._keys(e))',
+        'return Fact(_plain(e), "exists", "given")',
+        (f"{COMPOSE}::test_an_empty_each_establishes_nothing",),
+        killed_by=("test_an_empty_each_establishes_nothing",),
+    ),
+    Mutant(
+        "compose: a bound clash found anew is dropped if it was conditional",
+        COMPOSE_SRC,
+        ("            if again is None:\n                continue\n"),
+        (
+            "            if again is None or c.via != again.via:\n"
+            "                continue\n"
+        ),
+        (f"{COMPOSE}::test_a_clash_may_change_kind_when_bound",),
+        killed_by=("test_a_clash_may_change_kind_when_bound",),
+    ),
+    Mutant(
+        "compose: layers rely on what a part may remove",
+        COMPOSE_SRC,
+        (
+            '        if all(paths.preserves(m, "exists", _plain(e)) for m in changes)\n'
+            "    )\n"
+            "    layer"
+        ),
+        ("    )\n    layer"),
+        (f"{COMPOSE}::test_layers_rely_on_no_directory_a_part_removes",),
+        killed_by=("test_layers_rely_on_no_directory_a_part_removes",),
+    ),
+    Mutant(
+        "compose: a layer follows only the part before",
+        COMPOSE_SRC,
+        "after = [layer[m] for m in layer if",
+        "after = [layer[m] for m in list(layer)[-1:] if",
+        (f"{COMPOSE}::test_layers_and_fusion",),
+        killed_by=("test_layers_and_fusion",),
+    ),
+    Mutant(
+        "compose: fusion takes the keys to be the same",
+        COMPOSE_SRC,
+        "return _between(a, b, tuple(given), first.index.keys)",
+        "return _between(a, b, tuple(given), frozenset())",
+        (f"{COMPOSE}::test_layers_and_fusion",),
+        killed_by=("test_layers_and_fusion",),
+    ),
+    Mutant(
+        "compose: summaries of two options compose",
+        COMPOSE_SRC,
+        "    if len({s.options for s in out}) > 1:",
+        "    if False:",
+        (f"{COMPOSE}::test_only_summaries_that_agree_compose",),
+        killed_by=("test_only_summaries_that_agree_compose",),
+    ),
+    Mutant(
+        "compose: two indexes share a name",
+        COMPOSE_SRC,
+        "            if known.setdefault(i.name, i) != i:",
+        "            if False:",
+        (f"{COMPOSE}::test_only_summaries_that_agree_compose",),
+        killed_by=("test_only_summaries_that_agree_compose",),
+    ),
+    Mutant(
+        "compose: a repeated index",
+        COMPOSE_SRC,
+        "    if any(i.name == index.name for i in body.indexes):",
+        "    if False:",
+        (f"{COMPOSE}::test_a_substitution_neither_captures_a_key_nor_is_captured",),
+        killed_by=("test_a_substitution_neither_captures_a_key_nor_is_captured",),
+    ),
+    Mutant(
+        "compose: fusion forgets shown clashes of a path",
+        COMPOSE_SRC,
+        "            if c is not None and not c.cleared:\n",
+        '            if c is not None and not c.cleared and c.via == "path":\n',
+        (f"{COMPOSE}::test_layers_rely_on_no_directory_a_part_removes",),
+        killed_by=("test_layers_rely_on_no_directory_a_part_removes",),
+    ),
+    Mutant(
+        "compose: a key's own name is not kept apart",
+        COMPOSE_SRC,
+        '            raise ValueError(f"{n!r} is kept for an index\'s keys")',
+        "            pass",
+        (f"{COMPOSE}::test_a_parameter_may_not_take_a_keys_name",),
+        killed_by=("test_a_parameter_may_not_take_a_keys_name",),
     ),
 ]
 

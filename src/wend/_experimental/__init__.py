@@ -17,4 +17,10 @@ investigates and what it has not established.
 - `wend._experimental.lang_oracle`: a decision procedure for `wend.relate`,
   exact where it answers, built from the interpreter alone. Now the private
   `wend._languages`, behind ``relate(..., thorough=True)``.
+- `wend._experimental.compose`: summaries of nested and parameterised
+  pipelines (steps in sequence, at once, and once per key), composed from
+  their parts' before any binding: requirements met inside, effects that may
+  interfere, and steps that may be reordered.
+- `wend._experimental.small_world`: the independent evaluator that checks
+  those summaries against every interleaving in small worlds.
 """

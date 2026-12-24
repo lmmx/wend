@@ -56,6 +56,7 @@ from pathlib import PurePosixPath
 from typing import Any, Literal, TypeGuard
 
 from . import _overlap
+from ._alike import quietly
 from ._expr import (
     _NAME_OPS,
     REL,
@@ -389,7 +390,9 @@ def _depth(e: PathExpr) -> tuple[int, list[tuple[int, Any]]] | None:
     - A name changed by ``with_name``, ``with_suffix`` or ``with_stem`` keeps
       its base's count: pathlib replaces the last segment, and refuses where
       there is none.
-    - A parent has one fewer, where its base renders a segment of its own.
+    - A parent has one fewer, where its base renders a segment on every
+      binding: not one made relative to a path of unknown count, which may
+      be all of it.
     - A path made relative to another has the difference of their counts:
       pathlib refuses unless the other is a prefix, and drops it.
     - A join onto a relative path has the sum of their counts."""
@@ -397,8 +400,10 @@ def _depth(e: PathExpr) -> tuple[int, list[tuple[int, Any]]] | None:
     n, atoms = 0, list[tuple[int, Any]]()
     if isinstance(h, Deferred) and h.op in (*_NAME_OPS, "parent"):
         base = _depth(h.base)
-        if base is None or (h.op == "parent" and base[0] < 1):
+        if base is None:
             return None
+        if h.op == "parent" and (base[0] < 1 or any(c < 0 for c, _ in base[1])):
+            return None  # the base may render ".", whose parent is itself
         n = base[0] - (h.op == "parent")
         atoms.extend(base[1])
     elif (
@@ -902,6 +907,7 @@ class Analysis:
         ):
             self.assumptions.add("builtin_values")
 
+    @quietly
     def __call__(self, how: How) -> Certainty:
         """The certainty of one relation (``same``, ``inside`` or
         ``contains``)."""
@@ -910,6 +916,7 @@ class Analysis:
             self._answers[how] = self._combine(how, answers)
         return self._answers[how]
 
+    @quietly
     def example(self, how: How) -> Example | None:
         """Bindings showing ``how``, when it holds always or sometimes."""
         if self(how) not in ("always", "sometimes"):

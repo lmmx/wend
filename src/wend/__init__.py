@@ -48,6 +48,7 @@ from .errors import (
     PathExistsError,
     PathOperationError,
     WendError,
+    WendWarning,
     WrongKindError,
 )
 from .query import Query
@@ -105,6 +106,7 @@ __all__ = [
     "Under",
     "Unspecified",
     "WendError",
+    "WendWarning",
     "Writable",
     "WrongKindError",
     "bindings",

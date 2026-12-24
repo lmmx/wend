@@ -18,5 +18,6 @@ investigates and what it has not established.
   exact where it answers, built from the interpreter alone. Now the private
   `wend._languages`, behind ``relate(..., thorough=True)``.
 - `wend._experimental.runs`: the runs of one step, told apart by a key: whether
-  two may collide, and outputs whose paths only the data decides.
+  two may collide under given constraints, and outputs whose paths only the data
+  decides, a run may skip, or replace what an earlier run left.
 """

@@ -1,5 +1,5 @@
 ---
-description: "Build, render, match and find Windows paths with flavour=\"windows\", what it refuses, and what it does not cover."
+description: "Make expressions that follow Windows path rules on any host, check values by those rules, match and find paths, and know what is not supported."
 ---
 
 # Windows paths

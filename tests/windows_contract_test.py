@@ -219,13 +219,7 @@ def test_windows_contract(term, env):
     for route, got in routes.items():
         if ref[0] == "ok":
             assert got == ("ok", str(ref[1])), (route, expr, env, got, ref[1])
-        # `bind` does not check a parameter nested in a format spec against its
-        # type, under either flavour: `{n:0{w}d}` binds w="3", which `render`
-        # refuses.
-        lax = route == "bind" and not all(
-            type(env.get(w, 0)) is int for w in ("wid", "dw")
-        )
-        if elimination_free(term, WINDOWS) and not lax:
+        if elimination_free(term, WINDOWS):
             assert (got[0] == "ok") == (ref[0] == "ok"), (route, expr, env, got, ref)
         assert got[0] != "missing"
     assert routes["render"] == routes["compile"] or routes["render"][0] != "ok"

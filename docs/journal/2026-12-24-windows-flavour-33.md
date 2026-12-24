@@ -140,20 +140,20 @@ once. Of the eight that survived:
 
 ## 5. Found on the way, not changed
 
-Three defects of POSIX expressions, on master before this change. Correcting them changes
-what POSIX expressions accept, so they are left for issues of their own.
+Defects of POSIX expressions, on master before this change. Correcting them changes what
+POSIX expressions accept, so they are left for issues of their own.
 
 **[Measured]**
-- `bind` does not check a parameter nested in a format spec. With `w` declared `int`,
-  `T(t"c{n:0{w}d}").bind(n=0, w="3")` gives `c000`, where `render` raises
-  `InvalidBindingError`. §4 says each is checked.
+- `bind` did not check a parameter nested in a format spec, where `render` does. The Windows
+  contract found it, and #138 had corrected it on master by the time this was merged.
 - `oracle_test.py::test_partial_binding_commutes` can fail:
   `((root.with_stem("")) / sub).parent` with `sub="."` raises when rendered at once, and gives
   `/mnt` when `sub` is bound first.
 - `relate_test.py::test_a_depth_counts_the_segments_rendered` can fail:
   `P("a").relative_to(p).parent` with `p="a"`.
 
-The last two are found by some random seeds only: one run of the unmodified suite showed both.
+The last two were open at the time of writing. Some random seeds only find them: one run of
+the unmodified suite showed both.
 
 ## 6. Missing
 

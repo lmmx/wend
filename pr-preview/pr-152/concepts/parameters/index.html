@@ -2109,7 +2109,8 @@ An absolute parameter rejects a relative value:</p>
 </code></pre></div>
 <ul>
 <li><code>type=</code> is checked with <code>isinstance</code> when a value is bound. It also tells
-  <a class="autorefs autorefs-internal" title="            match" href="../../reference/api/wend/#wend.PathExpr.match"><code>match</code></a> how to read text back, so <code>idx</code> matches as an <code>int</code>.
+  <a class="autorefs autorefs-internal" title="            match" href="../../reference/api/wend/#wend.PathExpr.match"><code>match</code></a> how to read text back, so <code>idx</code> matches as an <code>int</code>, an
+  <code>Enum</code> class as its members, and <code>type=Path</code> at the head as a <code>Path</code>.
   <code>Param</code> and <code>Segment</code> take <code>type=</code>. <code>SubPath</code>, <code>AnyPath</code> and <code>Absolute</code> bind paths, so
   they do not.</li>
 <li><code>choices=</code> lists the accepted values. <code>match</code> reads only those values, which can make a
@@ -2183,9 +2184,20 @@ not <code>""</code>, <code>.</code> or <code>..</code>. Each of those would chan
 to a segment parameter always names one entry of the directory before it. A sub-path
 parameter has the same property: its value is relative and contains no <code>..</code>.</p>
 <p>So untrusted input, such as a file name from a request, can be bound to a <code>Param</code> after
-the head, a <code>Segment</code> or a <code>SubPath</code>: no value bound to it takes the rendered path
-outside a literal base before it. <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested">SEMANTICS.md §8</a>
+the head, a <code>Segment</code> or a <code>SubPath</code>: no value joined below a literal base takes the
+rendered path outside it. <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested">SEMANTICS.md §8</a>
 records that this is tested with random expressions and operations.</p>
+<p>A sub-path may be empty, and then the path is the base itself. An operation on the whole
+path, such as <code>parent</code>, <code>with_name</code> or <code>with_suffix</code>, then changes the base's own name, as
+in pathlib:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"/srv/static"</span><span class="p">)</span> <span class="o">/</span> <span class="n">SubPath</span><span class="p">(</span><span class="s2">"page"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">page</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".html"</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="s2">"docs/intro"</span><span class="p">)</span>
+<span class="go">'/srv/static/docs/intro.html'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">page</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".html"</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+<span class="go">'/srv/static.html'</span>
+</code></pre></div>
+<p>Where that matters, declare <code>Under</code> on the result, as below, or use a segment, which is
+never empty.</p>
 <p>A <code>Param</code> at the head and an <code>AnyPath</code> accept any path, and an <code>Absolute</code> accepts any
 absolute path. A value bound to one of them can lead anywhere. To keep such a path below a base,
 declare <a class="autorefs autorefs-internal" title="            Under

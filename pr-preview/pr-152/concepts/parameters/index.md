@@ -80,7 +80,7 @@ total = Param("total", type=int, default=100)
 shard = P("data") / split / T(t"chunk_{idx:04d}-of-{total:04d}.parquet")
 ```
 
-- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
+- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`, an `Enum` class as its members, and `type=Path` at the head as a `Path`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
 - `choices=` lists the accepted values. `match` reads only those values, which can make a path that would otherwise be ambiguous readable in one way ([Rendering and matching](<https://lmmx.github.io/wend/pr-preview/pr-152/concepts/matching/#ambiguity-is-an-error>)).
 - `default=` is the value used when a path is rendered without a binding for the name.
 
@@ -144,7 +144,19 @@ Two different declarations under one name in one expression raise `ParamConflict
 
 A segment parameter's value must be exactly one segment: it contains no `/`, and it is not `""`, `.` or `..`. Each of those would change the path's structure, so a value bound to a segment parameter always names one entry of the directory before it. A sub-path parameter has the same property: its value is relative and contains no `..`.
 
-So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value bound to it takes the rendered path outside a literal base before it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value joined below a literal base takes the rendered path outside it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+
+A sub-path may be empty, and then the path is the base itself. An operation on the whole path, such as `parent`, `with_name` or `with_suffix`, then changes the base's own name, as in pathlib:
+
+```pycon
+>>> page = P("/srv/static") / SubPath("page")
+>>> page.with_suffix(".html").render(page="docs/intro")
+'/srv/static/docs/intro.html'
+>>> page.with_suffix(".html").render(page="")
+'/srv/static.html'
+```
+
+Where that matters, declare `Under` on the result, as below, or use a segment, which is never empty.
 
 A `Param` at the head and an `AnyPath` accept any path, and an `Absolute` accepts any absolute path. A value bound to one of them can lead anywhere. To keep such a path below a base, declare `Under` on it ([Effects](<https://lmmx.github.io/wend/pr-preview/pr-152/concepts/effects/#conditions-that-need-no-filesystem>)).
 

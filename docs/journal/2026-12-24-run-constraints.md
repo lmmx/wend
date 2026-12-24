@@ -62,6 +62,12 @@ made to differ in every clause already.
 `a` is refused, with the file two runs share as the reason. Another step's files are not
 considered: `between` answers for those.
 
+**[Fact]** That proof is of runs whose key is bound. In a first version a key left to its
+default stayed free in the output, which then named every run's files, and `replace` deleted
+another run's (found in review). A run now binds each default it relies on as it starts,
+refuses a name with two defaults, and deletes nothing while any name but an open one is
+free.
+
 **[Fact]** Four things are kept apart here, as SEMANTICS §10 and §15 keep them:
 
 | | what it says | when |

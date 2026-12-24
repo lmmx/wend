@@ -665,6 +665,20 @@ class Runs:
         the caller must keep the runs apart, or in order."""
         return _crossings(self, self, self._apart(), **options)
 
+    def _defaults(self, env: Mapping[str, Any]) -> dict[str, Any]:
+        """The default of each name ``env`` leaves out and the run must know."""
+        out: dict[str, Any] = {}
+        for e in self.step.paths.values():
+            for n, p in e.params.items():
+                if n in env or n in self.open or not p.has_default:
+                    continue
+                if n in out and differ(out[n], p.default):
+                    raise ValueError(
+                        f"{n!r} has two defaults, {out[n]!r} and {p.default!r}: bind it"
+                    )
+                out[n] = p.default
+        return out
+
     @contextmanager
     def enter(
         self, mapping: Any = None, /, *, ledger: Ledger | None = None, **kw: Any
@@ -682,11 +696,13 @@ class Runs:
         env = _make_env(mapping, kw)
         if early := self.open & env.keys():
             raise ValueError(f"{sorted(early)} are open: bind them in the run")
+        # Defaults are values of this run too: left out, a key would stay free
+        # in its outputs, which would then name every run's files.
+        env = {**self._defaults(env), **env}
         outputs = {}
         for k, e in self.outputs.items():
             bound = e.bind(env)
-            missing = {n for n, p in bound.params.items() if not p.has_default}
-            if missing := missing - self.open:
+            if missing := bound.param_names - self.open:
                 raise MissingBindingError(missing)
             outputs[k] = Output(k, bound, self.open)
         closed = {k: e for k, e in self.step.paths.items() if k not in outputs}
@@ -891,6 +907,8 @@ class Output:
         return sorted(p for p in found if p not in mine)
 
     def _clear(self) -> None:
+        if free := self.expr.param_names - self.open:
+            raise RuntimeError(f"{self.name}: {sorted(free)} not bound, so not cleared")
         for p in self.unlisted():
             p.unlink()
             self.cleared.append(P(p).ensures(Absent).confirmed())

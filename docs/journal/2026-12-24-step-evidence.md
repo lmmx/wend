@@ -83,10 +83,10 @@ their evidence in order.
 
 **[Measured] Generated pipelines.** `pipelines.py` now also makes steps that write a file or
 leave none, and steps that write one file or two. Over 180 pipelines (seeds 0 to 2), in Pyright
-and ty alike: no value outside its type, 0 of 24,539 demands beyond the evidence accepted, 0 of
-3,682 within it rejected. With only the steps writing, 0 of 1,647 obligations judged were wrong at
-entry; with another writer, 185 of 1,186 were. Two new mutants (an ending reported whatever the
-body said, and `at` typed as exit evidence) are caught, with the nine before. `lake.py` states 6
+and ty alike: no value outside its type, 0 of 24,873 demands beyond the evidence accepted, 0 of
+3,839 within it rejected. With only the steps writing, 0 of 1,741 obligations judged were wrong at
+entry; with another writer, 196 of 1,282 were. Two new mutants (an ending reported whatever the
+body said, and `at` typed as exit evidence) are caught, with the ten before. `lake.py` states 6
 more misuses.
 
 ## 4. What stays conditional

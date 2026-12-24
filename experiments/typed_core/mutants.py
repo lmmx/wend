@@ -83,6 +83,13 @@ MUTANTS = [
         PIPELINES,
     ),
     (
+        "a port is found by a key with its base in the other phase",
+        STEPS,
+        "return e == port and _phases(e) == _phases(port)",
+        "return e == port and e.declares == port.declares",
+        PIPELINES,
+    ),
+    (
         "two conditions declare a third",
         EXPR,
         ") -> PathExpr[C | X1 | X2, K, Q]: ...",

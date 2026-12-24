@@ -60,22 +60,26 @@ __all__ = ["Entered", "Finished", "entered", "finished"]
 type _At = tuple[str, tuple[tuple[str, Any], ...]]
 
 
+def _phases(e: PathExpr[Any, Any, Any]) -> tuple[frozenset[Any], frozenset[Any]]:
+    """What ``e`` declares in each phase. `Declarations` holds the bases of
+    both phases as one, and evidence of one phase says nothing of the other."""
+    c = e.conditions
+    if c is None:
+        return frozenset(), frozenset()
+    return frozenset(c.requires), frozenset(c.ensures)
+
+
 def _same(e: PathExpr[Any, Any, Any], port: PathExpr[Any, Any, Any]) -> bool:
     """Equality of paths ignores their conditions (SEMANTICS.md §10), and the
-    type of a lookup's result comes from its key, so the declarations are
-    compared too."""
-    return e == port and e.declares == port.declares
+    type of a lookup's result comes from its key, so what each phase
+    declares is compared too."""
+    return e == port and _phases(e) == _phases(port)
 
 
 def _ends(ending: PathExpr[Any, Any, Any], port: PathExpr[Any, Any, Any]) -> bool:
     """Whether ``ending`` is ``port`` with nothing changed but more ensured."""
-    a, b = ending.declares, port.declares
-    return (
-        ending == port
-        and a.requires == b.requires
-        and a.ensures >= b.ensures
-        and set(a.under) >= set(b.under)
-    )
+    (before, after), (requires, ensures) = _phases(ending), _phases(port)
+    return ending == port and before == requires and after >= ensures
 
 
 class _Ports:

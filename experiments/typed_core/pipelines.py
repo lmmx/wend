@@ -5,9 +5,11 @@ generates whole pipelines of the shapes data pipelines take (a landing step,
 partitions, a compaction that lists them, a report, a purge), runs each on a
 real directory, and has Pyright and ty reveal the type of every expression and
 every piece of evidence on the way: evidence of a step by port
-(`_experimental.steps`), of one path (`checked`, `confirmed`), joined over a
-branch, of an ending the data chose (a file made, or none left) and of each
-file of an open port, kept in containers, passed through generic helpers, narrowed, and made
+(`_experimental.steps`; a key that declares something else must be refused, or
+its type is judged like any other), of an ending the data chose (a file made, or
+none left) and of each file of an open port, of one path (`checked`, `confirmed`),
+joined over a branch, kept in containers, passed through generic helpers, narrowed,
+and made
 by hand.
 
 **Static.** The runtime value has to *inhabit* the revealed type: its class is
@@ -37,6 +39,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -131,7 +134,8 @@ def role(rng: random.Random, made: list[str]) -> list[tuple[str, str, str]]:
 
     def makes(f: str) -> tuple[str, str, str]:
         pre = ["Absent", "Creatable"] + ([UNDER] if rng.random() < 0.3 else [])
-        return declared(rng, f, pre, ["File", "Exists"]), "make", "out"
+        post = ["File", "Exists"] + ([UNDER] if rng.random() < 0.3 else [])
+        return declared(rng, f, pre, post), "make", "out"
 
     new = [f for f in FILES if f not in made]
     if new and rng.random() < 0.2:  # only the data says whether a file is left
@@ -237,6 +241,7 @@ class Program:
                     self.add(f"if {how}{s}_is is not None:")
                     self.reveal(f"{how}{s}_is", "ended", indent=8)
             for k, name in enumerate(names):
+                self.other_key(s, k, ports[k][0])
                 self.add(f"d{s}_{k} = o{s}[{name}]")
                 self.reveal(f"d{s}_{k}", "finished by port")
                 self.reveal(f"{name}.confirmed(env)", "confirmed")
@@ -277,6 +282,22 @@ class Program:
         self.add(f"d{s}_0 = o{s}.all({name})[0][1]")
         self.reveal(f"d{s}_0", "one of all")
         have.append(f"d{s}_0")
+
+    def other_key(self, s: int, k: int, decl: str) -> None:
+        """Look a port up by the same path with its base declared of the other
+        phase, whose type then says what no check of this one found."""
+        m = re.search(rf"\.(requires|ensures)\([^.]*{re.escape(UNDER)}", decl)
+        if m is None:
+            return
+        rest = decl.replace(f", {UNDER}", "").replace(f"{UNDER}, ", "")
+        other = "ensures" if m[1] == "requires" else "requires"
+        key = f"{rest.replace(UNDER, '')}.{other}({UNDER})"
+        for side in "io":
+            self.add("try:")
+            self.add(f"    x{s}_{k} = {side}{s}[{key}]")
+            self.reveal(f"x{s}_{k}", "another key", indent=8)
+            self.add("except KeyError:")
+            self.add("    pass")
 
     def add(self, line: str) -> None:
         self.lines.append("    " + line)
@@ -582,6 +603,7 @@ def main() -> int:
     print("reached: " + "  ".join(f"{k}={ran[k]}" for k in sorted(ran)))
     failed = False
     never = {f for p in programs for f in p.form.values()} - set(ran)
+    never.discard("another key")  # refused, every time
     never |= {*FORMS, "chosen condition"} - set(ran)
     if never:
         print("NEVER REACHED:", sorted(never))

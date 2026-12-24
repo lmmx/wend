@@ -21,10 +21,16 @@ from wend import (
     Segment,
     Step,
     T,
+    Under,
 )
 from wend._experimental.steps import entered, finished
 from wend.effects import EffectGraph
-from wend.errors import ConditionError, MissingBindingError, PathOperationError
+from wend.errors import (
+    ConditionError,
+    ContainmentError,
+    MissingBindingError,
+    PathOperationError,
+)
 
 
 root, name = Param("root"), Param("name")
@@ -70,6 +76,33 @@ def test_a_port_is_looked_up_with_its_declarations(env):
     for key in (more, layout, raw.bind(name="a"), layout.requires(Exists)):
         with pytest.raises(KeyError):
             before[key]
+
+
+def test_a_base_of_the_other_phase_is_not_evidence(tmp_path):
+    # `declares.under` is of both phases together.
+    (tmp_path / "root").mkdir()
+    (tmp_path / "away.csv").write_text("a")
+    (tmp_path / "root" / "a.csv").symlink_to(tmp_path / "away.csv")
+    env = {"root": tmp_path / "root", "name": "a"}
+    late = layout.requires(Exists).ensures(Under(P(root)))
+    early = layout.requires(Exists, Under(P(root)))
+    assert late.declares.under == early.declares.under
+    with pytest.raises(ContainmentError):
+        early.checked(env)
+    before = entered(Step(x=late), env)
+    assert before[late].bases == ()
+    with pytest.raises(KeyError):
+        before[early]
+    both = layout.requires(Exists).ensures(Exists)
+    after = finished(Step(x=both.requires(Under(P(root)))), env)
+    with pytest.raises(KeyError):
+        after[both.ensures(Under(P(root)))]
+
+
+def test_the_order_of_declarations_does_not_matter(env):
+    again = layout.requires(Readable, Exists).requires(File)
+    before = entered(convert, env)
+    assert before[again] is before[raw]
 
 
 def test_one_path_in_two_roles_gives_each_its_own(env):
@@ -151,6 +184,16 @@ def test_an_ending_is_the_port_ensuring_more(tmp_path):
             run.finish().get(other)
     with pytest.raises(KeyError):
         run.end(tables, table="a")  # ensures less than the port does
+
+
+def test_an_ending_moves_no_base_between_the_phases(tmp_path):
+    run = routed(tmp_path)
+    inside = (P(root) / T(t"chunk_{chunk}.txt")).requires(Creatable, Under(P(root)))
+    with pytest.raises(KeyError):
+        run.end(inside.ensures(Absent))  # required, and not checked at entry
+    run.end(gone.ensures(Under(P(root))))
+    evidence = run.finish().get(gone.ensures(Under(P(root))))
+    assert evidence is not None and evidence.bases == (tmp_path,)
 
 
 def test_an_ending_adds_no_effect_the_step_did_not_declare(tmp_path):

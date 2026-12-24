@@ -96,6 +96,14 @@ __rtruediv__(other: str | PathLike[str] | Param) -> PathExpr
 joinpath(*others: Any) -> PathExpr
 ```
 
+```python
+joinpath(other: Any, /, *others: Any) -> JoinBelowFile
+```
+
+```python
+joinpath(*others: Any) -> PathExpr
+```
+
 #### \_\_or\_\_
 
 ```python
@@ -433,7 +441,13 @@ Render, check every postcondition against the filesystem now, and return the pat
 #### checked
 
 ```python
-checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
+checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, IsFile]
+```
+
+```python
+checked(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Checked[C, Unspecified]
 ```
 
 `check`, returning the evidence instead of the path (SEMANTICS.md §10.2): a `Checked` recording the path, the atoms this expression requires and the bases it was found under, each found true by a lookup of the path during this call. Raises as `check` does, so there is no evidence of a check that failed. Its type carries what this expression requires and nothing it ensures. It records the past: a later change does not update it.
@@ -441,7 +455,15 @@ checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
 #### confirmed
 
 ```python
-confirmed(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Confirmed[Q, K]
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, IsFile]
+```
+
+```python
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, Unspecified]
 ```
 
 `confirm`, returning the evidence (SEMANTICS.md §10.2): a `Confirmed` recording the path and the atoms this expression ensures, found true during this call. Its type carries what it ensures and nothing it requires.
@@ -1511,30 +1533,32 @@ What joining below a declared File gives, for a type checker: not a path (the ru
 ```python
 Checked(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[C, K]`
 
-Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked.
+Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked. `K` is `IsFile` only where `File` was required; that the expression ensures it says nothing at entry.
 
 ### wend.Confirmed
 
 ```python
 Confirmed(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[Q, K]`
 
-Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`.
+Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`. `K` is `IsFile` only where `File` was ensured.
 
 ## Also exported from `wend`
 

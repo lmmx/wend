@@ -600,6 +600,34 @@ Match('data/test/chunk_0003-of-0100.parquet', {'split': 'test', 'idx': 3, 'total
 ['idx', 'split']
 ```
 
+### Values that equal a choice
+
+A value is accepted if it equals a choice, and Python's `1 == 1.0 == True`. Such a value stands for the choice, and should render as it does. If it renders another text, wend renders that text and warns, since the path is not one the choices name:
+
+```python
+import warnings
+
+from wend import WendWarning
+
+vendor = Param("vendor", choices={1, 2})
+trips = P("trips") / T(t"{vendor}.parquet")
+```
+
+```pycon
+>>> with warnings.catch_warnings(record=True) as caught:
+...     warnings.simplefilter("always")
+...     print(trips.render(vendor=1.0))
+trips/1.0.parquet
+>>> print(caught[0].message)
+vendor=1.0 renders '1.0' in {vendor}, but the choice 1 renders '1'. A later release will refuse it: bind 1, or declare 1.0 as the choice to keep this path
+>>> trips.render(vendor=1)
+'trips/1.parquet'
+```
+
+This is common with pandas, which reads an integer column with missing values as floats. The same holds for `type=`: `True` is an `int`, and renders `True` in `{n}` where the integer renders `1`. In `{n:d}` both render `1`, which is fine. A later release will refuse what warns now ([SEMANTICS.md §3.3](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#33-values-that-stand-for-others>)). To find such bindings in a program or its tests: `warnings.filterwarnings("error", category=WendWarning)`.
+
+### Defaults
+
 A default is part of the declaration, and is checked against the `type`, `choices` and kind when the parameter is declared. It is used when a path is rendered, and nowhere else:
 
 - `bind` leaves a defaulted parameter free. `defaults` gives the defaults by name, and `shard.bind(shard.defaults)` applies them.
@@ -1327,7 +1355,24 @@ MissingPathError data/raw/tue.csv
 
 A check describes the filesystem at the moment it runs. A path that exists when it is checked may be gone when it is opened, and a symlink may be replaced between the two. Checks are not atomic with any later use of the path, and `Readable`, `Writable` and the other capabilities report the permissions of the real user. Conditions state what a program expects and catch mistakes. They are not a sandbox, and neither is `glob`'s symlink policy.
 
-Conditions are checked when the program runs. A type checker sees a `PathExpr`, with no conditions in its type.
+### What a type checker sees
+
+Conditions are checked when the program runs, but the types say which ones are declared. `checked` and `confirmed` check as `check` and `confirm` do, and return evidence: the path, and the conditions that were found true. A function can ask for that evidence:
+
+```python
+from typing import Literal
+
+from wend import Checked
+
+
+def load(src: Checked[Literal["file", "read"]]) -> bytes:
+    with open(src, "rb") as f:
+        return f.read()
+```
+
+Pyright and ty then accept `load(e.checked(...))` only where `e` requires `File` and `Readable`. They reject a plain path, evidence of another condition, and the evidence of `confirmed`, which is of the conditions ensured. Ask for the conditions by name, as here.
+
+The types do not say when the check was made, or of which path. Evidence is still accepted after the file is deleted, and `load` still has to handle that. Whether a condition can still hold at a later step is a question about the whole pipeline: see `EffectGraph.obligations`.
 
 ## Other filesystems
 
@@ -2862,6 +2907,8 @@ The `wend.frame` docstring lists exactly what is lowered and what is refused. In
 
 `to_polars` returns the Polars expression itself, for use inside a larger query. It does not validate: rows that `render` would reject get unspecified values.
 
+Both warn as `render` does of a value that [renders unlike its declaration](<https://lmmx.github.io/wend/pr-preview/pr-150/concepts/parameters/#values-that-equal-a-choice>): here, a Boolean column for a parameter declared `type=int`. `resolve_frame` warns if a row holds such a value, and `to_polars`, which sees no rows, if the column's type can.
+
 ## See also
 
 - [Datasets and shards](<https://lmmx.github.io/wend/pr-preview/pr-150/guides/datasets/index.md>): `compile`, `many` and `compile_many`.
@@ -2982,6 +3029,14 @@ __rtruediv__(other: str | PathLike[str] | Param) -> PathExpr
 ```
 
 #### joinpath
+
+```python
+joinpath(*others: Any) -> PathExpr
+```
+
+```python
+joinpath(other: Any, /, *others: Any) -> JoinBelowFile
+```
 
 ```python
 joinpath(*others: Any) -> PathExpr
@@ -3324,7 +3379,13 @@ Render, check every postcondition against the filesystem now, and return the pat
 #### checked
 
 ```python
-checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
+checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, IsFile]
+```
+
+```python
+checked(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Checked[C, Unspecified]
 ```
 
 `check`, returning the evidence instead of the path (SEMANTICS.md §10.2): a `Checked` recording the path, the atoms this expression requires and the bases it was found under, each found true by a lookup of the path during this call. Raises as `check` does, so there is no evidence of a check that failed. Its type carries what this expression requires and nothing it ensures. It records the past: a later change does not update it.
@@ -3332,7 +3393,15 @@ checked(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Checked[C, K]
 #### confirmed
 
 ```python
-confirmed(mapping: Any = None, /, *, fs: Any = None, **kw: Any) -> Confirmed[Q, K]
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, IsFile]
+```
+
+```python
+confirmed(
+    mapping: Any = None, /, *, fs: Any = None, **kw: Any
+) -> Confirmed[Q, Unspecified]
 ```
 
 `confirm`, returning the evidence (SEMANTICS.md §10.2): a `Confirmed` recording the path and the atoms this expression ensures, found true during this call. Its type carries what it ensures and nothing it requires.
@@ -4402,30 +4471,32 @@ What joining below a declared File gives, for a type checker: not a path (the ru
 ```python
 Checked(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[C, K]`
 
-Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked.
+Evidence that a path's preconditions held when it was checked (a step's entry): `C` is what was required, and so what was checked. `K` is `IsFile` only where `File` was required; that the expression ensures it says nothing at entry.
 
 ### wend.Confirmed
 
 ```python
 Confirmed(
     path: Path,
-    atoms: frozenset[str] = frozenset(),
-    epoch: int | None = None,
-    bases: tuple[Path, ...] = (),
+    atoms: frozenset[str] = ...,
+    epoch: int | None = ...,
+    bases: tuple[Path, ...] = ...,
+    fs: Any = ...,
 )
 ```
 
 Bases: `_Evidence`, `Generic[Q, K]`
 
-Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`.
+Evidence that a path's postconditions held when it was confirmed (a step's exit): `Q` is what was ensured. Not a `Checked`. `K` is `IsFile` only where `File` was ensured.
 
 ## Also exported from `wend`
 
@@ -4826,6 +4897,14 @@ Bases: `Exception`
 
 Base class for all wend errors.
 
+## WendWarning
+
+Bases: `FutureWarning`
+
+Something wend accepts today and a later release will refuse.
+
+Turn it into an error to find such code: `warnings.filterwarnings("error", category=wend.WendWarning)`.
+
 ## MissingBindingError
 
 ```python
@@ -4871,7 +4950,11 @@ The expression contains a construct that `match` cannot invert.
 ## AmbiguousMatchError
 
 ```python
-AmbiguousMatchError(path: str, candidates: Sequence[Mapping[str, Any]])
+AmbiguousMatchError(
+    path: str,
+    candidates: Sequence[Mapping[str, Any]],
+    advice: str = "Bind a parameter, or constrain one with choices= or type=, to pick one reading",
+)
 ```
 
 Bases: `WendError`, `ValueError`

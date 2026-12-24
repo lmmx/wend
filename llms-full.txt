@@ -647,7 +647,19 @@ Two different declarations under one name in one expression raise `ParamConflict
 
 A segment parameter's value must be exactly one segment: it contains no `/`, and it is not `""`, `.` or `..`. Each of those would change the path's structure, so a value bound to a segment parameter always names one entry of the directory before it. A sub-path parameter has the same property: its value is relative and contains no `..`.
 
-So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value bound to it takes the rendered path outside a literal base before it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+So untrusted input, such as a file name from a request, can be bound to a `Param` after the head, a `Segment` or a `SubPath`: no value joined below a literal base takes the rendered path outside it. [SEMANTICS.md §8](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested>) records that this is tested with random expressions and operations.
+
+A sub-path may be empty, and then the path is the base itself. An operation on the whole path, such as `parent`, `with_name` or `with_suffix`, then changes the base's own name, as in pathlib:
+
+```pycon
+>>> page = P("/srv/static") / SubPath("page")
+>>> page.with_suffix(".html").render(page="docs/intro")
+'/srv/static/docs/intro.html'
+>>> page.with_suffix(".html").render(page="")
+'/srv/static.html'
+```
+
+Where that matters, declare `Under` on the result, as below, or use a segment, which is never empty.
 
 A `Param` at the head and an `AnyPath` accept any path, and an `Absolute` accepts any absolute path. A value bound to one of them can lead anywhere. To keep such a path below a base, declare `Under` on it ([Effects](<https://lmmx.github.io/wend/concepts/effects/#conditions-that-need-no-filesystem>)).
 
@@ -2045,6 +2057,19 @@ skipped: member='/etc/cron.d/job' must be a relative path
 ```
 
 A sub-path containing `..` is rejected even where the result would stay inside, as `a/../b` would.
+
+A sub-path may be empty, and then the path is the base itself, so an operation such as `member.with_suffix(".bak")` or `member.parent` changes the base's own name or drops it. Declare `Under` on the result to refuse that:
+
+```pycon
+>>> from wend import Under
+>>> backup = member.with_suffix(".bak")
+>>> backup.render(member="")
+'extracted.bak'
+>>> backup.requires(Under("extracted")).render(member="")
+Traceback (most recent call last):
+  ...
+wend.errors.ContainmentError: 'extracted.bak' is not under 'extracted' (required: Under('extracted'))
+```
 
 ## A fixed set of values: choices
 

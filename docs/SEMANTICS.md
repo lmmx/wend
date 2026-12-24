@@ -293,6 +293,8 @@ wend's obligations, for every expression `e` and environment `env`:
 
 1. **Agreement.** If `R(e, env)` yields `x`, then `e.render(env)` returns
    `str(x)` (and `name`/`stem`/`suffix` render to the reference string).
+   The result is always a plain `str`: a bound `str` subclass, such as a
+   `(str, Enum)` member, gives the text it holds.
 2. **No spurious rejection.** If `R(e, env)` yields a value, wend does not
    raise.
 3. **Strictness without elimination.** If `e` consists only of joins of

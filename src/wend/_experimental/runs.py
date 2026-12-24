@@ -1,7 +1,7 @@
 """Runs of one step: which may collide, and outputs only the data decides.
 
 Prototype for two gaps the taxi demonstration found
-(docs/journal/2026-12-24-runs.md). Not public API.
+(docs/journal/2026-12-24-runs.md, 2026-12-24-run-constraints.md). Not public API.
 
 A pipeline runs one `Step` many times. Each parameter of the step is then one
 of three things, and `Runs` says which:
@@ -14,6 +14,8 @@ From that one declaration:
 
 - `Runs.crossings` says what two different runs may do to each other's paths,
   without listing any run (`relate_runs`);
+- `between` says the same of a run of one step and a run of another, over the
+  pairs of runs that meet given constraints (`Same`, `Differ`);
 - `kinds` relates several steps, every run of one to every run of another, as
   one `EffectGraph` whose steps stand for all their runs;
 - `Runs.enter` runs one of them, checking what is bound on entry and each open

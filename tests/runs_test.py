@@ -30,6 +30,7 @@ from wend import (
 )
 from wend._experimental.runs import (
     Differ,
+    Output,
     Runs,
     Same,
     between,
@@ -626,6 +627,45 @@ def test_replacing_is_refused_where_it_could_delete_another_file():
         Runs(merge, key=OPEN, optional=["other"])
     with pytest.raises(ValueError, match="no key"):
         Runs(split, key=[], open=OPEN, replace=["out"])
+
+
+@pytest.mark.parametrize("given", [{}, {"day": "tue"}])
+def test_a_name_left_to_its_default_is_bound_in_the_run(tmp_path, given):
+    """Free, it would name every run's files, and `replace` would delete them."""
+    day = Param("day", default="mon")
+    lake = Param("lake", default=str(tmp_path / "a"))
+    out = (P(lake) / day / T(t"{b}.csv")).ensures(File, Exists)
+    runs = Runs(Step(out=out), key=["day"], open=["b"], replace=["out"])
+    old = [tmp_path / r / d / "old.csv" for r in "ab" for d in ("mon", "tue")]
+    for p in old:
+        p.parent.mkdir(parents=True)
+        p.touch()
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    with runs.enter(**given, ledger=ledger) as run:
+        with run.outputs["out"](b="new") as dst:
+            dst.touch()
+        mine = tmp_path / "a" / given.get("day", "mon")
+        assert run.outputs["out"].unlisted() == [mine / "old.csv"]
+    assert [c.path for c in run.outputs["out"].cleared] == [mine / "old.csv"]
+    assert [p for p in old if not p.exists()] == [mine / "old.csv"]
+    assert dst == mine / "new.csv" and dst.exists()
+
+
+def test_a_name_with_two_defaults_must_be_bound(tmp_path):
+    x, y = Param("a", default="x"), Param("a", default="y")
+    step = Step(p=(R / x / T(t"{b}.csv")).ensures(Exists), q=(R / y).ensures(Exists))
+    with pytest.raises(ValueError, match="two defaults"):
+        with Runs(step, key=["a"], open=["b"]).enter(root=tmp_path):
+            pass
+
+
+def test_an_output_with_a_key_left_free_clears_nothing(tmp_path):
+    e = (P(tmp_path) / a / T(t"{b}.csv")).ensures(Exists)
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / "old.csv").touch()
+    with pytest.raises(RuntimeError, match="not bound"):
+        Output("out", e, frozenset({"b"}))._clear()
+    assert (tmp_path / "x" / "old.csv").exists()
 
 
 # -- a run of one step and a run of another -------------------------------------------

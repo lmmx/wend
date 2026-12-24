@@ -69,6 +69,20 @@ MUTANTS = [
         PIPELINES,
     ),
     (
+        "a port is said to have ended as asked, whatever the body said",
+        STEPS,
+        "if at in self._ended and self._is(ending, at):",
+        "if at in self._ended:",
+        PIPELINES,
+    ),
+    (
+        "a file of an open port has the evidence of the exit when it is named",
+        STEPS,
+        "/, **open: Any) -> Checked[A]:",
+        "/, **open: Any) -> Confirmed[A]:",
+        PIPELINES,
+    ),
+    (
         "two conditions declare a third",
         EXPR,
         ") -> PathExpr[C | X1 | X2, K, Q]: ...",

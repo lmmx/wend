@@ -97,6 +97,41 @@ def the_phases_and_ports_do_not_mix(env: Mapping[str, Any]) -> None:
     forget(entered(purge, env)[purged])  # E: still there at entry
 
 
+# A partition the data may leave empty, and one written once for each month met.
+maybe = part.requires(Creatable)
+left, none_left = maybe.ensures(File, Exists), maybe.ensures(Absent)
+sort = Step(src=landed, out=split)
+clean = Step(out=maybe)
+
+
+def the_data_decides(env: Mapping[str, Any], rows: dict[int, bytes]) -> None:
+    run = entered(clean, env)
+    run.end(left if rows else none_left)
+    after = run.finish()
+    announce(after[left])
+    made, gone = after.get(left), after.get(none_left)
+    announce(made)  # E: it may have ended otherwise
+    if made is not None:
+        announce(made)
+        forget(made)  # E: a file that was made
+    if gone is not None:
+        forget(gone)
+        announce(gone)  # E: none was
+    announce(after[maybe])  # E: the port itself promises neither
+
+
+def the_data_decides_how_many(env: Mapping[str, Any], rows: dict[int, bytes]) -> None:
+    run = entered(sort, env, open=["month"])
+    for m, data in rows.items():
+        before = run.at(split, month=m)
+        before.path.write_bytes(data)
+        announce(before)  # E: named, not yet confirmed
+    for bound, made in run.finish().all(split):
+        announce(made)
+        load(made)  # E: made is not checked readable
+        bound["month"]
+
+
 def one_family_in_two_roles(env: Mapping[str, Any]) -> None:
     subscribe(landed)
     subscribe(raw)  # E: the layout alone declares nothing

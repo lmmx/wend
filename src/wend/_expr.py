@@ -471,6 +471,7 @@ class Derivation(NamedTuple):
 
 
 _NAME_OPS = frozenset({"with_name", "with_suffix", "with_stem"})
+_NO_DOTDOT = "{!r} cannot be given a stem that names it '..'"
 
 
 # ---------------------------------------------------------------------------
@@ -1239,17 +1240,21 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         static = self._static_path()
         if static is not None and text.literal is not None:
             try:
-                return _literal_expr(str(static.with_stem(text.literal)))
+                out = static.with_stem(text.literal)
             except ValueError as e:
                 raise PathOperationError(str(e)) from None
+            if out.name == "..":
+                raise PathOperationError(_NO_DOTDOT.format(str(static)))
+            return _literal_expr(str(out))
         split = self._suffix_split()
         if split is not None and text.literal is not None:
             _, suffix = split
-            if not suffix:
-                return self.with_name(text)
-            if not text.literal:
+            if suffix and not text.literal:
                 raise PathOperationError(f"{self.pattern!r} has a non-empty suffix")
-            return self.with_name(Text(_norm([text.literal, *suffix])))
+            name = Text(_norm([text.literal, *suffix]))
+            if name.literal == "..":
+                raise PathOperationError(_NO_DOTDOT.format(self.pattern))
+            return self.with_name(name)
         if self._empty_static():
             raise PathOperationError(f"{self.pattern!r} has an empty name")
         return PathExpr(Deferred("with_stem", self, text))
@@ -2064,6 +2069,12 @@ def _render_textop(t: TextOp, env: Mapping[str, Any]) -> str:
     return getattr(PurePosixPath(_render_expr(t.base, env)), t.op)
 
 
+def _bound_dotdot(op: str, name: Text) -> InvalidBindingError:
+    return InvalidBindingError(
+        f"{op}({name.pattern}) renders to '..', which is not a valid path segment"
+    )
+
+
 def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
     p = PurePosixPath(_render_expr(d.base, env))
     try:
@@ -2085,6 +2096,11 @@ def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
         raise  # a binding inside the operation is invalid, not the operation
     except ValueError as e:
         raise PathOperationError(str(e)) from None
+    if r.name == "..":  # only a name the program wrote may be (§5)
+        if d.op == "with_stem":
+            raise PathOperationError(_NO_DOTDOT.format(str(p)))
+        if d.op == "with_name" and d.arg.literal != "..":
+            raise _bound_dotdot("with_name", d.arg)
     return str(r)
 
 
@@ -2238,7 +2254,10 @@ def _bind_head(h: Head, env: Mapping[str, Any]) -> PathExpr:
     if isinstance(arg, PathExpr):
         arg = _bind_expr(arg, env)
     elif isinstance(arg, Text):
-        arg = Text(_bind_pieces(arg.pieces, env))
+        bound = Text(_bind_pieces(arg.pieces, env))
+        if h.op == "with_name" and bound.literal == ".." != arg.literal:
+            raise _bound_dotdot("with_name", arg)
+        arg = bound
     if h.op == "parent":
         return base.parent
     if h.op == "join":

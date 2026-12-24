@@ -239,7 +239,14 @@ exactly what Python's formatting produces. The template then differs from
 - `a / b` is `R(a) / R(b)` (pathlib: an absolute right side replaces the left).
 - `parent`, `with_suffix`, `with_name`, `with_stem`, `relative_to`, `name`,
   `stem` and `suffix` are the pathlib operations on the values of their
-  operands. A `ValueError` from pathlib is an **operation error**.
+  operands. A `ValueError` from pathlib is an **operation error**. One result
+  of pathlib's is refused, so that no binding names a path `..` (§8):
+  - `with_stem` never names a path `..`. pathlib does so for the stem `..` of a
+    name without a suffix, and for the stem `.` of a name whose suffix is `.`.
+    That is an operation error, whether the stem is literal or bound;
+  - `with_name(a, n)` where `n` has parameters does not either: a binding that
+    makes it `..` is invalid, as it is for a segment (§4). A literal
+    `with_name(a, "..")` is kept, as a literal `..` segment is.
 
 ## 6. The reference value and wend's obligations
 
@@ -1177,9 +1184,8 @@ parameter of either expression.
    renders its base's parent, then one segment:
    - `with_name(n)` renders `n` exactly;
    - `with_suffix(s)` renders some text, then `s`;
-   - `with_stem(t)` renders `t`, then some text; there is no view where `t` is `.` or
-     `..`, since the stem `..`, or `.` before the suffix `.`, renders the name `..`,
-     which no segment does (§3). Such a stem is written out by cases instead (below).
+   - `with_stem(t)` renders `t`, then some text. Where `t` is `.` or `..`, a dot comes
+     between them: the names `.` and `..` are refused (§5), so there is a suffix.
 
    The relation reasons on this *view* of the expression. The view renders what the
    expression renders, and more, since its text stands for any text. So the view
@@ -1221,16 +1227,9 @@ parameter of either expression.
      `({root}/raw/{rel...}).with_suffix(".csv")` is never `{root}/out/x`, and
      `(data/{sc...}).with_suffix(".b")` is never strictly inside or above
      `data/{sc...}`.
-   - A stem of `.` or `..` given to a name of unknown suffix is written out by cases:
-     the stem, a dot and some text, where the name has a suffix; and the name `..`,
-     which the stem `..` gives a name without a suffix, and the stem `.` a name whose
-     suffix is `.`. pathlib refuses the stem `.` of a name without a suffix. So
-     `({root}/{x}).with_stem("..")` renders `{root}/..` or `{root}/...` then text, and
-     is never `{root}/a`. Where the base ends in a `SubPath`, each of its cases is
-     written out in turn.
    - A name of `..` has no suffix, so `with_suffix("")` keeps it: `{root}` with the
      suffix `""` renders `a/..` from `root="a/.."`. The overlap analysis (§15.5) allows
-     `..` wherever a changed name may render it.
+     `..` there, and where `with_name("..")` writes it.
 4. **Prefix cancellation.** Under shared bindings, a head and leading parts that are
    equal by (1) render one string `s` wherever both expressions render. That includes a
    deferred head: its operation is pathlib's, applied to what its base renders, so two

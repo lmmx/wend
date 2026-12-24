@@ -67,6 +67,7 @@ from ._expr import (
     Root,
     Seg,
     Splice,
+    Text,
     _norm,
     _Rel,
 )
@@ -483,9 +484,8 @@ def _view(e: PathExpr, memo: Memo) -> PathExpr:
     elif h.op == "with_suffix":
         pieces = [text, h.arg]
     elif h.arg.literal in (".", ".."):
-        # The stem "..", or "." before the suffix ".", renders the name "..",
-        # which no segment of a view does.
-        return e
+        # The name "." is refused, and so is "..": there is a suffix.
+        pieces = [h.arg.literal + ".", text]
     else:
         pieces = [*h.arg.pieces, text]
     return PathExpr(base.head, base.parts[:-1] + (Seg(_norm(pieces)),) + e.parts)
@@ -523,10 +523,7 @@ def _tagged_cases(e: PathExpr, memo: Memo) -> list[Case] | None:
             return renamed
     if not (isinstance(h, Deferred) and h.op in ("with_suffix", "with_stem")):
         return None
-    split = _suffix_cases(e, h)
-    if split is None and _dot_stem(h):
-        return _dot_stems(e, h, memo)
-    return split
+    return _suffix_cases(e, h)
 
 
 def _suffix_cases(e: PathExpr, h: Deferred) -> list[Case] | None:
@@ -554,39 +551,18 @@ def _suffix_cases(e: PathExpr, h: Deferred) -> list[Case] | None:
     def written(pieces: list[Any]) -> PathExpr:
         return PathExpr(base.head, base.parts[:-1] + (Seg(_norm(pieces)),) + e.parts)
 
-    cases: list[Case] = [(None, written(split))]
+    # The names "." and ".." are refused: the stem "." of a name without a
+    # suffix, or with the suffix ".", and the stem ".." of one without.
+    refused = ("", ".", "..")
+    cases: list[Case] = []
+    if Text(_norm(split)).literal not in refused:
+        cases.append((None, written(split)))
     # No suffix only if every character before the dot is a dot: the fields
     # may render dots alone, so any literal character before it decides.
-    # pathlib refuses the stem "." of a name without a suffix.
     literal = "".join(p for p in before if isinstance(p, str)) + tail[:k]
-    if set(literal) <= {"."} and whole and whole != ["."]:
+    if set(literal) <= {"."} and Text(_norm(whole)).literal not in refused:
         cases.append((None, written(whole)))
     return cases
-
-
-def _dot_stem(h: Deferred) -> bool:
-    return h.op == "with_stem" and h.arg.literal in (".", "..")
-
-
-def _dot_stems(e: PathExpr, h: Deferred, memo: Memo) -> list[Case] | None:
-    """The stem ``.`` or ``..`` given to a name of unknown suffix, written
-    out: the stem then the suffix, a dot and text, where that is not ``..``;
-    and the name ``..``, which the stem ``..`` gives a name without a suffix
-    and the stem ``.`` a name whose suffix is ``.``. Neither has a view, as
-    no segment of one renders ``..`` (§15.3, 3). The suffix's text is named
-    as a view's would be."""
-    base = _view(h.base, memo)
-    if not base.parts or not isinstance(base.parts[-1], Seg):
-        return None
-    text = Field(Param(memo.name("_name_", _fresh_key(h, memo))))
-
-    def written(seg: Seg) -> PathExpr:
-        return PathExpr(base.head, base.parts[:-1] + (seg,) + e.parts)
-
-    return [
-        (None, written(Seg(_norm([*h.arg.pieces, ".", text])))),
-        (None, written(Seg(("..",)))),
-    ]
 
 
 def _split_base(e: PathExpr) -> PathExpr | None:
@@ -649,11 +625,7 @@ def _renamed(e: PathExpr, h: Deferred, memo: Memo) -> list[Case] | None:
             changed = getattr(PathExpr(base.head, parts), h.op)(h.arg)
         except WendError, ValueError:
             continue
-        case = PathExpr(changed.head, changed.parts + e.parts)
-        dots = None
-        if isinstance(changed.head, Deferred) and _dot_stem(changed.head):
-            dots = _dot_stems(case, changed.head, memo)
-        cases.extend([(tag, x) for _, x in dots] if dots else [(tag, case)])
+        cases.append((tag, PathExpr(changed.head, changed.parts + e.parts)))
     return cases
 
 

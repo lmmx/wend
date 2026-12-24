@@ -724,9 +724,8 @@ def _deferred_shapes(d: Deferred, assumed: _Assumed) -> list[Shape]:
                         texts.add(PurePosixPath(t).with_stem(literal).name)
                     except ValueError:
                         pass
-                return Item(Lang.finite(texts))
-            # The stem "..", or "." before the suffix ".", makes the name "..".
-            return Item(_any_segment(("", ".") if literal in (".", "..") else EXCLUDED))
+                return Item(Lang.finite(texts - {".."}))  # refused (§5)
+            return Item(_any_segment(EXCLUDED))
 
         return [x for b in base for x in _rename(b, restemmed)]
     return [TOP]  # join (an AnyPath operand) and relative_to

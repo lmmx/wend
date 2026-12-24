@@ -24,11 +24,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   is never `{root}/out/x`, and `(data/{sc...}).with_suffix(".b")` is never strictly
   inside or above `data/{sc...}`. On #119's samples, 288 more `"unknown"` answers are now
   `"never"`.
-- **Stems of `.` and `..` are written out** (#128). `with_stem(".")` and
-  `with_stem("..")` of a name whose suffix is unknown had no view, since they may render
-  the name `..`. They are now written out as the stem, a dot and the suffix's text, or
-  the name `..`, so `({root}/{x}).with_stem("..")` is never `{root}/a`. On #119's
-  samples, 552 more `"unknown"` answers are now `"never"`.
+- **Stems of `.` and `..` have a view** (#128). `with_stem(".")` and
+  `with_stem("..")` of a name whose suffix is unknown are now related as the stem, a dot
+  and the suffix's text, so `({root}/{x}).with_stem("..")` is never `{root}/a`. On
+  #119's samples, 552 more `"unknown"` answers became `"never"`.
 - **Depths decide through `SubPath`s and deferred operations** (#131). A path's
   depth is its count of segments plus what its `SubPath`s, head parameters and deferred
   heads render. Changed names keep their base's depth, parents have one fewer, paths made
@@ -51,6 +50,13 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ### Fixed
 
+- **No binding of a segment or a sub-path names a path `..` through `with_stem` or
+  `with_name`.** `(P("a") / p).with_stem(s) / "etc"` rendered `a/../etc` from `p="a."`
+  and `s="."`, or from `s=".."`, which leads outside `a`; so did
+  `(P("a") / SubPath("d")).with_name(s) / "etc"` from `s=".."`. SEMANTICS §8 says that
+  no such binding does. Both are now refused, in `render`, `bind`, compiled functions
+  and Polars. `with_stem("..")` of a literal name without a suffix is refused as well;
+  `with_name("..")`, written literally, is kept. 0.5.0 was affected.
 - **Evidence at entry no longer says that a path is a file because its step will make
   one.** `e.checked()` was typed `Checked[..., IsFile]` where `File` was only *ensured*, so
   both Pyright and ty accepted it where evidence of a file was asked, though a directory

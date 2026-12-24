@@ -136,11 +136,21 @@ def test_relate_agrees_with_the_oracle(pair):
 def test_the_oracle_follows_pathlib_on_names():
     x = Param("x")
     stem_dot = language((P("d") / T(t"{x}")).with_stem("."))
-    # pathlib: the stem "." of a name without a suffix is refused; of "q." it
-    # is ".."; of "q.t" it is "..t".
-    assert accepts(stem_dot, encode("d/.."))
+    # The stem "." of a name without a suffix is refused by pathlib, and of
+    # "q.", which it would name "..", by wend (§5); of "q.t" it is "..t".
+    assert not accepts(stem_dot, encode("d/.."))
     assert accepts(stem_dot, encode("d/..t"))
     assert not accepts(stem_dot, encode("d/.t"))
+    stem_dots = language((P("d") / T(t"{x}")).with_stem(".."))
+    assert not accepts(stem_dots, encode("d/.."))
+    assert accepts(stem_dots, encode("d/..."))  # from "q."
+    stem = language((P("d") / T(t"{x}")).with_stem(Param("s")))
+    assert not accepts(stem, encode("d/.."))
+    assert accepts(stem, encode("d/..t"))
+    named = (P("d") / SubPath("r")).with_name(Param("s"))
+    assert not accepts(language(named), encode("d/.."))
+    named = (P("d") / SubPath("r")).with_name("..")
+    assert accepts(language(named), encode("d/.."))
     no_suffix = language((P("d") / x).with_suffix(""))
     assert accepts(no_suffix, encode("d/.x"))  # ".x" has no suffix
     assert accepts(no_suffix, encode("d/a.b"))  # from "a.b.c"

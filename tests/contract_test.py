@@ -231,7 +231,10 @@ def _has_params(term) -> bool:
         return any(isinstance(x.value, Param) for x in term[1].interpolations)
     if kind == "lit":
         return False
-    return any(isinstance(t, tuple) and _has_params(t) for t in term[1:])
+    return any(
+        isinstance(t, Param) or (isinstance(t, tuple) and _has_params(t))
+        for t in term[1:]
+    )
 
 
 def _operand_len(p: Param, at_head: bool) -> int | None:
@@ -342,6 +345,14 @@ def literal(text: str) -> str:
     return text
 
 
+def _field_text(p: Param, env: dict) -> str:
+    """§4: the text of the plain field ``{p}``."""
+    text = format(_checked(p, env[p.name]), "")
+    if "/" in text or "\x00" in text:
+        raise Invalid("field contains a separator or NUL")
+    return text
+
+
 def evaluate(term, env: dict, at_head: bool = True):
     term = _plain(term)
     kind = term[0]
@@ -369,7 +380,15 @@ def evaluate(term, env: dict, at_head: bool = True):
                 cur = cur.parent if part == ".." else cur / part
             return cur / literal(term[3]) if term[3] else cur
         if kind in ("with_suffix", "with_name", "with_stem"):
-            return getattr(evaluate(term[1], env, at_head), kind)(literal(term[2]))
+            arg = term[2]
+            new = _field_text(arg, env) if isinstance(arg, Param) else literal(arg)
+            out = getattr(evaluate(term[1], env, at_head), kind)(new)
+            # §5: a path is named ".." only by a with_name that says so.
+            if out.name == ".." and kind == "with_stem":
+                raise OpError("a stem that names the path '..'")
+            if out.name == ".." and kind == "with_name" and arg != "..":
+                raise Invalid("a name bound to '..'")
+            return out
         if kind == "relative_to":
             return evaluate(term[1], env, at_head).relative_to(
                 evaluate(term[2], env, True)
@@ -527,7 +546,7 @@ LITERALS = [
 ]
 SUFFIXES = ["", ".json", ".tar.gz", ".", "json", "a/b", ".j\x00"]
 NAMES = ["new.txt", "", ".", "a/b", "..", ".rc", "z", "n\x00"]
-STEMS = ["st", "", ".s", "s\x00"]
+STEMS = ["st", "", ".s", "s\x00", ".", ".."]
 SIBLINGS = ["schema.json", "a/b", "..", ".", "", "s\x00"]
 COUSINS = ["../out", "..", "../../x", "sub", "./y", "../\x00x"]
 
@@ -582,8 +601,8 @@ terms = st.recursive(
         st.tuples(st.just("join"), kids, kids),
         st.tuples(st.just("parent"), kids),
         st.tuples(st.just("with_suffix"), kids, st.sampled_from(SUFFIXES)),
-        st.tuples(st.just("with_name"), kids, st.sampled_from(NAMES)),
-        st.tuples(st.just("with_stem"), kids, st.sampled_from(STEMS)),
+        st.tuples(st.just("with_name"), kids, st.sampled_from([*NAMES, W])),
+        st.tuples(st.just("with_stem"), kids, st.sampled_from([*STEMS, W])),
         st.tuples(st.just("relative_to"), kids, kids),
         st.tuples(st.just("sibling"), kids, st.sampled_from(SIBLINGS)),
         st.tuples(
@@ -749,8 +768,8 @@ safe_terms = st.recursive(
         st.tuples(st.just("join"), kids, kids),
         st.tuples(st.just("parent"), kids),
         st.tuples(st.just("with_suffix"), kids, st.sampled_from(SUFFIXES)),
-        st.tuples(st.just("with_name"), kids, st.sampled_from(SAFE_NAMES)),
-        st.tuples(st.just("with_stem"), kids, st.sampled_from(STEMS)),
+        st.tuples(st.just("with_name"), kids, st.sampled_from([*SAFE_NAMES, W])),
+        st.tuples(st.just("with_stem"), kids, st.sampled_from([*STEMS, W])),
     ),
     max_leaves=7,
 )

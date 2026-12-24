@@ -98,7 +98,8 @@ A value that warns goes through the interpreter and `warnings`.
 
 1. This release: warn, with no path changed. MIGRATING.md gives the usual causes and fixes.
 2. `warnings.filterwarnings("error", category=wend.WendWarning)` holds a program to the
-   later rule now, on every route (tested).
+   later rule now, on every route that renders or binds (tested). It is stricter than the
+   later rule for `match` and `glob`, which raise at a reading that will be left out.
 3. A later release raises `InvalidBindingError` where this one warns, and refuses the
    declaration. `match` then drops the readings it warns of now.
 

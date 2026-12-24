@@ -23,6 +23,10 @@ program or its tests with the warnings as errors:
 warnings.filterwarnings("error", category=wend.WendWarning)
 ```
 
+As an error, the warning also stops a `match` or `glob` at a path whose reading a later
+release will just leave out, and passes through `PathOf` instead of failing validation.
+So use it to find such code, not in production.
+
 What usually causes them, and what to do:
 
 | cause | fix |

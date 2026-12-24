@@ -20,8 +20,8 @@ class WendError(Exception):
 class WendWarning(FutureWarning):
     """Something wend accepts today and a later release will refuse.
 
-    Turn it into an error to find such code, or to hold it to the later rules
-    now: ``warnings.filterwarnings("error", category=wend.WendWarning)``.
+    Turn it into an error to find such code:
+    ``warnings.filterwarnings("error", category=wend.WendWarning)``.
     """
 
 

@@ -203,8 +203,10 @@ renderers, `Under` bases, defaults (where they are used) and `resolve_frame`.
 `to_polars`, which sees no rows, warns if the column could hold such a value.
 `match` and `glob` warn of a reading that holds one, since a later release will
 not return it. Analyses (`relate`, `EffectGraph`) do not warn of the values
-they make up. With the warning turned into an error, each route keeps the
-later rule now.
+they make up. With the warning turned into an error, each route that renders
+or binds refuses what the later rule refuses. Reading is stricter then than it
+will be: `match` and `glob` raise at a reading that the later rule leaves out,
+so one stray path stops a `glob`.
 
 **Declaration.** Two listed choices that are equal but differ in type or
 `repr` (`[1, True]`, `["train", Split.TRAIN]`) cannot both be kept in a set:

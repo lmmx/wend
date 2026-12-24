@@ -144,7 +144,7 @@ This is common with pandas, which reads an integer column with missing values as
 floats. The same holds for `type=`: `True` is an `int`, and renders `True` in `{n}` where
 the integer renders `1`. In `{n:d}` both render `1`, which is fine. A later release will
 refuse what warns now ([SEMANTICS.md §3.3](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#33-values-that-stand-for-others)).
-To hold a program to that already:
+To find such bindings in a program or its tests:
 `warnings.filterwarnings("error", category=WendWarning)`.
 
 ### Defaults

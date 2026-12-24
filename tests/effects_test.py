@@ -36,6 +36,7 @@ from wend import (
     P,
     Param,
     Readable,
+    Segment,
     Step,
     SubPath,
     T,
@@ -842,6 +843,25 @@ def needs_inside(port, path, directory):
         "s1": Step(
             p0=P("data/a/a").requires(Readable),
             p1=P("data/a").requires(Creatable).ensures(File),
+        ),
+    }
+)
+# What s1 reads is not below a/, or only for some p: either may make a/.
+@example(
+    s={
+        "s0": Step(p0=P("a/b").requires(Creatable).ensures(File)),
+        "s1": Step(
+            p0=P("other/x").requires(Readable),
+            p1=P("a/a").requires(Creatable).ensures(File),
+        ),
+    }
+)
+@example(
+    s={
+        "s0": Step(p0=P("a/b").requires(Creatable).ensures(File)),
+        "s1": Step(
+            p0=(P(Segment("p")) / "y").requires(Readable),
+            p1=P("a/a").requires(Creatable).ensures(File),
         ),
     }
 )

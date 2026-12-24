@@ -137,6 +137,10 @@ def test_a_parameter_formatted_twice_is_read_by_its_type():
     assert [m["n"] for m in e.match_all("c_0007/7")] == [7]
     assert parse(e.pattern, e.params).match_all("c_0007/7")
     assert parse(e.pattern).match_all("c_0007/7") == []
+    # So for an expression that declares no type (SEMANTICS.md §7, limits).
+    u = Param("n")
+    assert (P(T(t"c_{u:04d}")) / T(t"{u}")).match_all("c_0007/7") == []
+    assert (P(T(t"c_{u:04d}")) / T(t"{u:d}")).match_all("c_0007/7") == [{"n": 7}]
 
 
 @SETTINGS

@@ -107,7 +107,9 @@ that raises `ValueError` refuses a reading; one that changes a value must still 
 
 A field may only have a type whose values can be recognised by looking at them: a class, a
 `Literal`, or a union of those. `NewType`, `list[int]` and a `Protocol` are refused, since
-`match` could not show that a value is one. The other annotations are *used*: an untyped
+`match` could not show that a value is one. So is a field with no
+annotation: for `i = attr.ib(type=int)` both checkers show an `int`, and the first version of
+this read it as `Any` and gave a `str`, which review found. The other annotations are *used*: an untyped
 `{idx}` reads an `int` when the field says `int`.
 
 The dynamic API is untouched. `shards.expr` is a `PathExpr` with its three effect parameters as

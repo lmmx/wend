@@ -209,7 +209,13 @@ def _fields(cls: Any) -> dict[str, _Type]:
         raise RecordError(
             f"The annotations of {cls.__name__} cannot be read ({e})"
         ) from None
-    return {n: _field_type(hints.get(n, Any), f"{cls.__name__}.{n}") for n in names}
+    # A field with no annotation (attrs' ``attr.ib(type=int)``) is typed by the
+    # checkers in the instance and not in the constructor. Read as Any here,
+    # its type would be a claim that nothing checks, so it is refused.
+    untyped = [n for n in names if n not in hints]
+    if untyped:
+        raise RecordError(f"{cls.__name__} has no annotation for {untyped}")
+    return {n: _field_type(hints[n], f"{cls.__name__}.{n}") for n in names}
 
 
 def _agree(name: str, t: _Type, p: Param, where: str) -> None:
@@ -294,13 +300,16 @@ def _refined(p: Param, t: _Type, where: str) -> Param:
     if declared == p.type and _same_choices(choices, p.choices):
         return p
     kw: dict[str, Any] = {"default": p.default} if p.has_default else {}
-    return Param(
-        p.name,
-        p.kind,
-        type=declared[0] if declared and len(declared) == 1 else declared,
-        choices=choices,
-        **kw,
-    )
+    try:
+        return Param(
+            p.name,
+            p.kind,
+            type=declared[0] if declared and len(declared) == 1 else declared,
+            choices=choices,
+            **kw,
+        )
+    except InvalidBindingError as e:  # the parameter's default is no such value
+        raise RecordError(f"{where}.{p.name} and {p!r} disagree: {e}") from None
 
 
 S = ParamSpec("S")

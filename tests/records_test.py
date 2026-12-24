@@ -5,10 +5,12 @@ checkers say is held by experiments/typed_bindings."""
 from __future__ import annotations
 
 import enum
+from collections import namedtuple
 from dataclasses import InitVar, dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict
 
+import attr
 import attrs
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -115,6 +117,28 @@ def test_any_class_with_declared_fields(cls: Any):
     assert type(m) is cls
     assert m == cls(root="/d", idx=7)
     assert r.text(m) == "/d/7.csv"
+
+
+def test_a_field_with_no_annotation_is_refused():
+    # Both checkers reveal Old(7).idx as int; "7" would be read into it.
+    @attr.s
+    class Old:
+        idx = attr.ib(type=int)
+
+    for cls in (Old, namedtuple("Bare", ["idx"])):
+        with pytest.raises(RecordError, match="has no annotation"):
+            Records(cls, P("a") / idx)
+
+    @dataclass
+    class Anything:  # said, and the checkers show Any too
+        idx: Any
+
+    assert Records(Anything, P("a") / idx).match("a/7") == Anything("7")
+
+
+def test_a_default_the_field_cannot_hold_is_refused():
+    with pytest.raises(RecordError, match="disagree"):
+        Records(Shard, P(root) / split / Param("idx", default="zz"))
 
 
 def test_names_must_be_the_parameters():

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from wend._experimental.runs import Differ, Runs, Same, between
+from wend import Differ, Same
+from wend._experimental.runs import Runs, between
 
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "bench"))

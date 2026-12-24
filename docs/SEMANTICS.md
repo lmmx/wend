@@ -1529,3 +1529,43 @@ families whose bindings collide (`tests/families_test.py`'s generator), each run
 real directory under four bindings, in order and by stages (a group's steps in both
 orders). Wherever every earlier group completed, every discharged atom holds when its
 step starts, and every step with a refuted atom fails.
+
+### 15.7 Two different runs
+
+`relate(a, b)` ties the names two paths share, as one run does, and `shared=False` frees
+them, which also pairs a run with itself: `relate(a, a, shared=False)` is never `"never"`
+for a path that can be rendered. `relate_runs(a, b, *constraints)` asks of two runs, each a
+binding, that meet every constraint:
+
+| constraint | holds of a pair of runs when |
+|---|---|
+| `Same("root", ...)` | each of the names has one value in both |
+| `Differ("year", "month")` | at least one of the names differs: its two values are unequal, and so are their texts (`str`), so `1`, `True` and `"1"` name one run |
+
+A name no constraint mentions is free. Several `Differ`s must each hold, so `Differ("a"),
+Differ("b")` says that both differ, and `Differ("a", "b")` that not both agree. A `Differ`
+whose names are all in a `Same` holds of no pair and is refused. The answers are those of
+§15.2, over the pairs that meet the constraints.
+
+Values are assumed to be of builtin types, and `Relation.assumptions` always says so.
+`"never"` is proved by §15.3, or by reading a name back:
+1. A part that is not a `SubPath` renders one segment. So where both paths render one
+   path, parts pair from the end, as far as both sides have them, and from the start after a
+   head the runs share. A pair renders one text.
+2. If a field of one name and one format covers the same characters on both sides, on every
+   text that both parts of a pair may render, it renders one text in both runs. This is
+   decided on automata of the two parts.
+3. That text fixes the name's value, up to what `Differ` tells apart, where it is the whole
+   value (`{x}`), an `int` under `d` or `0Nd`, or one of `choices` whose texts all differ.
+4. What is settled so cancels in the other parts, as a tied name does, until nothing changes.
+
+If every name of one `Differ` is read back, one path means runs alike in all of them, and no
+two runs that meet the constraints render it. Where both paths start at one head the runs
+share and have no `SubPath`, `inside` and `contains` reduce to `same` of the one directory
+above the longer path that the shorter can be.
+
+`{a}-{b}.csv` under `Differ("a", "b")` is `"sometimes"`: `x-y`, `z` and `x`, `y-z` meet. That
+the values hold no hyphen has to be declared, by `choices` or a type. Which names tell two
+runs apart is the caller's claim, and nothing here checks it. `tests/runs_test.py` checks
+the answers against rendered pairs of runs, and journal entries `2026-12-24-runs.md` and
+`2026-12-24-run-constraints.md` have the derivation and measurements.

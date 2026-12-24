@@ -24,7 +24,6 @@ from wend._languages import (
     chars,
     encode,
     language,
-    nonempty,
     relate_independent,
     relate_shared,
 )
@@ -269,15 +268,19 @@ def test_shared_never_and_always_hold_for_pooled_bindings(pair):
 
 
 def renders_nowhere(e) -> bool:
-    """Whether the oracle shows that no binding renders ``e``. Every relation of
-    ``e`` is then vacuously both "always" and "never" (SEMANTICS §15.1)."""
+    """Whether the oracle shows that no binding renders ``e``: wherever one does,
+    ``e`` is the same as itself. Every relation of such an ``e`` is vacuously both
+    "always" and "never" (SEMANTICS §15.1)."""
     try:
-        return not nonempty(language(e))
+        return relate_shared(e, e).same == "never"
     except Unsupported, Exhausted:
         return False
 
 
 NOWHERE = (P("a") / Param("p")).with_stem(".").with_stem(".")
+# p is the parent of an absolute path, so absolute, and one segment.
+X = P("/x.txt").relative_to(P(Param("p")))
+NEVER_BELOW = X / "a" / Param("p")
 
 
 def test_what_renders_nowhere_is_vacuously_always_and_never_itself():
@@ -288,11 +291,13 @@ def test_what_renders_nowhere_is_vacuously_always_and_never_itself():
     assert not renders_nowhere((P("a") / Param("p")).with_stem("."))
     assert relate(NOWHERE, NOWHERE).same == "always"
     assert relate_shared(NOWHERE, NOWHERE).same == "never"
+    assert renders_nowhere(NEVER_BELOW) and not renders_nowhere(X)
 
 
 @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
 @given(pair=ANY_PAIR)
 @example(pair=(NOWHERE, NOWHERE))
+@example(pair=(X, NEVER_BELOW))
 def test_relate_agrees_with_the_shared_oracle(pair):
     a, b = pair
     o = oracle_shared(a, b)

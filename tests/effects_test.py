@@ -158,6 +158,28 @@ def test_independent_bindings_are_honest_about_a_free_root():
     assert g.order() is None  # train may list what it writes, under another root
 
 
+def test_one_declaration_bound_for_each_run_relates_the_runs():
+    # Each run splits the file of one day into one file for each day it finds:
+    # only the data knows which, so `day` stays unbound.
+    of, day = Param("of"), Param("day")
+    split = Step(
+        src=(R / "raw" / T(t"{of}.csv")).requires(Readable),
+        out=(R / "days" / T(t"{day}") / T(t"from-{of}.csv")).ensures(Exists),
+    )
+    merge = Step(
+        src=(R / "days" / T(t"{day}")).requires(Listable),
+        out=(R / "merged" / T(t"{day}.csv")).ensures(Exists),
+    )
+    steps = {}
+    for d in ("mon", "tue"):
+        steps[f"merge {d}"] = merge.bind(root="/r", day=d)
+        steps[f"split {d}"] = split.bind(root="/r", of=d)
+    g = EffectGraph(steps, shared=False, existing=["/r"])
+    assert g.conflicts == []
+    assert g.dependencies()["merge mon"] == {"split mon", "split tue"}
+    assert g.stages() == [["split mon", "split tue"], ["merge mon", "merge tue"]]
+
+
 def test_deleting_a_directory_endangers_what_is_read_below_it():
     steps = {
         "read": Step(src=raw.requires(Readable)),

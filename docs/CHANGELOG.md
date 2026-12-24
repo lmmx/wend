@@ -45,6 +45,9 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
+- **`Step.bind`** (#138). `step.bind(root="/data", day="mon")` fixes some of a step's
+  parameters and gives another `Step`, with each path's conditions and tags kept. One
+  declaration then gives a step for each run, for `EffectGraph` to relate.
 
 ### Fixed
 
@@ -73,6 +76,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   shapes the overlap analysis pairs, and keeping its candidate paths took quadratic
   time. An expression with five `SubPath`s of three choices took longer than two
   minutes; it now takes a third of a second, and no answer changes.
+
+- **`bind` checks a parameter inside a format spec** (#138). With
+  `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
+  `bind` and refused by `render`. Both now raise `InvalidBindingError`.
 
 ### Research, in the repository but not the wheel
 
@@ -114,6 +121,11 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   nothing renders it; otherwise unresolved. On #119's samples the oracle now
   confirms 9,565 of `relate(shared=True)`'s 9,703 `"never"` answers, where it confirmed
   8,670 of the same pairs before, and contradicts none.
+- **Runs of one step** (#140). `wend._experimental.runs` prototypes two gaps the taxi
+  demonstration found. `Runs(step, key=..., open=...)` says which parameters tell one run
+  from another and which only the data decides. `crossings()` then says whether two
+  different runs may touch each other's paths, without listing the runs; `enter()` runs
+  a step whose output paths the data decides, confirming each file as it is written.
 
 ## 0.5.0
 

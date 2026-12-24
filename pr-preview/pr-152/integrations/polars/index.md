@@ -150,6 +150,8 @@ The `wend.frame` docstring lists exactly what is lowered and what is refused. In
 
 `to_polars` returns the Polars expression itself, for use inside a larger query. It does not validate: rows that `render` would reject get unspecified values.
 
+Both warn as `render` does of a value that [renders unlike its declaration](<https://lmmx.github.io/wend/pr-preview/pr-152/concepts/parameters/#values-that-equal-a-choice>): here, a Boolean column for a parameter declared `type=int`. `resolve_frame` warns if a row holds such a value, and `to_polars`, which sees no rows, if the column's type can.
+
 ## See also
 
 - [Datasets and shards](<https://lmmx.github.io/wend/pr-preview/pr-152/guides/datasets/index.md>): `compile`, `many` and `compile_many`.

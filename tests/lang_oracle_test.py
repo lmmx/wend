@@ -3,7 +3,7 @@
 
 import itertools
 
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
 from overlap_test import PARTS, POOL, ab, expressions, s, sc
 from relate_test import HEAD_OPS, pairs, renamed, rendered, under_one_head
@@ -24,6 +24,7 @@ from wend._languages import (
     chars,
     encode,
     language,
+    nonempty,
     relate_independent,
     relate_shared,
 )
@@ -267,14 +268,40 @@ def test_shared_never_and_always_hold_for_pooled_bindings(pair):
             assert False not in found[how], (a.pattern, b.pattern, how)
 
 
+def renders_nowhere(e) -> bool:
+    """Whether the oracle shows that no binding renders ``e``. Every relation of
+    ``e`` is then vacuously both "always" and "never" (SEMANTICS §15.1)."""
+    try:
+        return not nonempty(language(e))
+    except Unsupported, Exhausted:
+        return False
+
+
+NOWHERE = (P("a") / Param("p")).with_stem(".").with_stem(".")
+
+
+def test_what_renders_nowhere_is_vacuously_always_and_never_itself():
+    # with_stem(".") renders x.csv as "..csv", a name with no suffix (pathlib
+    # 3.14), so the second with_stem(".") would name it ".".
+    assert list(renderings(NOWHERE)) == []
+    assert renders_nowhere(NOWHERE)
+    assert not renders_nowhere((P("a") / Param("p")).with_stem("."))
+    assert relate(NOWHERE, NOWHERE).same == "always"
+    assert relate_shared(NOWHERE, NOWHERE).same == "never"
+
+
 @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
 @given(pair=ANY_PAIR)
+@example(pair=(NOWHERE, NOWHERE))
 def test_relate_agrees_with_the_shared_oracle(pair):
     a, b = pair
     o = oracle_shared(a, b)
     r = relate(a, b)
     for how in HOWS:
         mine, exact = r[how], o[how]
+        if {mine, exact} == {"always", "never"}:
+            assert renders_nowhere(a) or renders_nowhere(b), (a.pattern, b.pattern, how)
+            continue
         allowed = {
             "unknown": {"never", "sometimes", "always", "possible", "undecided"},
             "never": {"never", "undecided"},

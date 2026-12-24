@@ -698,7 +698,7 @@ class Written:
     the output's postconditions held when it was written."""
 
     bindings: dict[str, Any]
-    evidence: Confirmed[Any, Any]
+    evidence: Confirmed
 
 
 class Output:
@@ -745,9 +745,9 @@ class Run:
     """One run. ``checked`` holds the evidence of entry, ``outputs`` the open
     outputs, and ``confirmed`` the evidence of exit: None until then."""
 
-    checked: dict[str, Checked[Any, Any]]
+    checked: dict[str, Checked]
     outputs: dict[str, Output]
-    confirmed: dict[str, Confirmed[Any, Any]] | None = None
+    confirmed: dict[str, Confirmed] | None = None
 
     def __getitem__(self, name: str) -> Path:
         return self.checked[name].path

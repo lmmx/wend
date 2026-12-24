@@ -1584,8 +1584,7 @@ _LITERALS: dict[str, tuple[str, tuple[Seg, ...]]] = {}
 
 
 def _literal_expr(s: str) -> PathExpr:
-    if type(s) is not str:  # a subclass may equal text it does not hold
-        s = str.__str__(s)
+    s = _plain(s)  # a subclass may equal text it does not hold
     hit = _LITERALS.get(s)
     if hit is None:
         if has_marker(s):
@@ -1856,6 +1855,12 @@ def T(template: Template) -> PathExpr:
 # ---------------------------------------------------------------------------
 
 
+def _plain(s: str) -> str:
+    """The text ``s`` holds, as a plain str. A path is text: a str subclass
+    (``class Split(str, Enum)``) may print, format or join as something else."""
+    return s if type(s) is str else str.__str__(s)
+
+
 def _fspath_str(name: str, v: Any) -> str:
     if isinstance(v, str):
         s = v
@@ -1869,6 +1874,7 @@ def _fspath_str(name: str, v: Any) -> str:
         raise InvalidBindingError(
             f"{name}={show(v)}: expected str or os.PathLike (format other values inside a t-string field)"
         )
+    s = _plain(s)
     if "\x00" in s:
         raise InvalidBindingError(f"{name}={s!r}: contains NUL")
     return s
@@ -1884,7 +1890,7 @@ def _segment_text(name: str, v: Any) -> str:
             f"{name}={show(v)}: decode bytes before using them in a path"
         )
     try:
-        s = format(v, "")
+        s = _plain(format(v, ""))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"{name}={show(v)} cannot be formatted: {e}"
@@ -1946,7 +1952,7 @@ def splice_value(p: Param, v: Any) -> list[str]:
 
 def format_field(f: Field, v: Any, spec: str) -> str:
     try:
-        s = format(_spec.convert(v, f.conversion), spec)
+        s = _plain(format(_spec.convert(v, f.conversion), spec))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"Cannot format {show(v)} with {f.pattern}: {e}"
@@ -1967,7 +1973,7 @@ def spec_text(p: Param, v: Any) -> str:
     """The text a value bound to ``p`` gives inside a format spec (``{x:{p}}``),
     formatted as an f-string formats a nested replacement field."""
     try:
-        return format(v, "")
+        return _plain(format(v, ""))
     except FORMAT_ERRORS as e:
         raise InvalidBindingError(
             f"{p.name}={show(v)} cannot be formatted into a format spec: {e}"

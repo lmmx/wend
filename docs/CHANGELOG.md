@@ -104,6 +104,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   time. An expression with five `SubPath`s of three choices took longer than two
   minutes; it now takes a third of a second, and no answer changes.
 
+- **Rendering always returns a plain `str`.** A path made of one parameter alone returned
+  the bound value itself where that was a `str` subclass: with `class SM(str, Enum)`,
+  `P(root).render(root=SM.A)` equalled its text but printed as `SM.A`. `render`, compiled
+  renderers and `resolve(cls=str)` now return the text, as every longer path did.
 - **`bind` checks a parameter inside a format spec** (#138). With
   `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
   `bind` and refused by `render`. Both now raise `InvalidBindingError`.

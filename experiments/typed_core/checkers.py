@@ -1,10 +1,13 @@
 """Pyright and ty, pinned, and what they say of one file: shared by the
 harnesses of this directory. The entries of 2026-10-22 measured Pyright
-1.1.407 and ty 0.0.90."""
+1.1.407 and ty 0.0.90. CI runs the pinned versions (the ``types`` job of
+.github/workflows/test.yml). ``WEND_CHECKERS=latest`` runs the newest ones, to see
+what an upgrade would change before the pins move."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -13,6 +16,8 @@ from pathlib import Path
 
 PYRIGHT = "pyright@1.1.414"
 TY = "ty@1.5.0"
+if os.environ.get("WEND_CHECKERS") == "latest":
+    PYRIGHT, TY = "pyright@latest", "ty@latest"
 
 
 def _pyright(files: list[Path], cwd: Path | None) -> list[dict]:

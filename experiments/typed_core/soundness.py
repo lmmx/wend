@@ -20,7 +20,9 @@ may stand in for it.
 
     uv run python experiments/typed_core/soundness.py [programs] [seed]
 
-Prints a summary table; exits non-zero on any unsound statement.
+Prints a summary table; exits non-zero on any unsound statement, an accepted
+demand, a rejected one that should pass, any other error, or a type it cannot
+read (a checker that reports nothing must not pass).
 """
 
 from __future__ import annotations
@@ -523,7 +525,7 @@ def main() -> int:
                     examples[f"{checker} {key}"].append(
                         f"{var} = {expr}  -> static {types.get(var)!r}, runtime {rt[var]}"
                     )
-        bad += tally["unsound"]
+        bad += tally["unsound"] + tally["unparsed"]
         total = sum(tally.values()) - tally["skipped"]
         print(
             f"{checker}: {total} statements  "
@@ -545,7 +547,7 @@ def main() -> int:
             accepted = sorted(must_fail - errs)
             rejected = sorted(must_pass & errs)
             stray = sorted(errs - must_fail - must_pass)
-            bad += len(accepted)
+            bad += len(accepted) + len(rejected) + len(stray)
             print(
                 f"{checker} in context: {len(must_fail)} undeclared demands, accepted {len(accepted)}; "
                 f"{len(must_pass)} declared demands, rejected {len(rejected)}; other errors {len(stray)}"

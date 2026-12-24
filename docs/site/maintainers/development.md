@@ -41,7 +41,18 @@ just pc-fix        # run every hook on every file
 ```
 
 CI runs the tests on every CPython version from 3.14 that uv provides, including
-pre-releases.
+pre-releases. Its `types` job holds the static types against what programs do, in
+Pyright and ty at the versions pinned in `experiments/typed_core/checkers.py`:
+
+```sh
+uv run python experiments/typed_core/check.py            # accepted uses, marked misuses
+uv run python experiments/typed_core/soundness.py 400 1  # generated expressions
+uv run python experiments/typed_core/pipelines.py 60 0   # generated pipelines, on disk
+uv run python experiments/typed_core/mutants.py          # each broken rule is caught
+```
+
+Set `WEND_CHECKERS=latest`, or run the Test workflow by hand with `checkers` set to
+`latest`, to see what newer checkers say before moving the pins.
 
 ## The contract and its tests
 

@@ -23,14 +23,15 @@ class Shard:
     split: Literal["train", "val"]
     idx: int
 
+
 root, split, idx = Param("root"), Param("split"), Param("idx")
 raw = (P(root) / split / T(t"{idx:05d}.parquet")).requires(File, Exists, Readable)
 shards = Records(Shard, raw)
 
 shards.render(root=Path("/d"), split="trian", idx=7)  # error: not a member
-shards.render(root=Path("/d"), split="train")         # error: idx is missing
-shard = shards.match("/d/train/00007.parquet")        # Shard | None
-shards.expr.checked(shard)                            # still Checked[file, exists, read]
+shards.render(root=Path("/d"), split="train")  # error: idx is missing
+shard = shards.match("/d/train/00007.parquet")  # Shard | None
+shards.expr.checked(shard)  # still Checked[file, exists, read]
 ```
 
 It is `wend._experimental.records`, not shipped. No core module changes.

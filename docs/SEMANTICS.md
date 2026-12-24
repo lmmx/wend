@@ -356,6 +356,15 @@ wend's obligations, for every expression `e` and environment `env`:
   Under `!s`, a declared type reads each value whose `str` is the text:
   `int(text)`, `float(text)` or `T(text)` for another type `T`, and `True` or
   `False` for `bool`.
+  An `Enum` class names its values, so a parameter declared with one also reads
+  each member whose rendering there is the text, as it does a choice (`1` reads
+  as `One.ONE`, `Colour.RED` as `Colour.RED`), unless a type beside it that is
+  not an `Enum` reads the text in that field: `type=int | One` reads `1` as the
+  int, and `type=str | One` as the str. Declaring `choices` as well reads the
+  members there too. (A member that `T(text)` gives, as for a `StrEnum`, is read
+  beside the str, as any two declared types that take the text are.)
+  A head or `SubPath` whose type takes a `str` reads its text; under another
+  type `T` it reads `T(text)`, so `type=Path` reads a `Path`.
 - **Padding:** a field padded to its width is read with every number of fill
   characters that `format` could have added, from none to the whole run on
   the padded side (both sides for `^`, after the sign for `=`). A value may
@@ -378,10 +387,9 @@ wend's obligations, for every expression `e` and environment `env`:
     not read: `{u:05}` renders `5.0` as `005.0`, read as `"005.0"` and
     `"005."` only, and `{u:+}` renders it as `+5.0`, read as nothing.
   - A declared type `T` other than `int`, `float`, `bool` and `str` is read as
-    `T(text)`, so a type that does not take its own text is not read:
-    `datetime.date`, an `Enum` whose values are not its texts (`Colour.RED`
-    renders `Colour.RED`, and an `IntEnum` member `1`), or any type at a head,
-    where only `str` is read. Declaring `choices` reads those.
+    `T(text)`, so a type that does not take its own text (`datetime.date`) is
+    not read, nor a combination of `Flag` members. Declaring `choices` reads
+    those.
   - `n` writes the current locale's separators. Its text is read as if
     they were `,` or `_`, or there were none, as in the default C locale.
   - `!r` and `!a` are read with `ast.literal_eval`, so a value whose repr is

@@ -1579,6 +1579,8 @@ _LITERALS: dict[str, tuple[str, tuple[Seg, ...]]] = {}
 
 
 def _literal_expr(s: str) -> PathExpr:
+    if type(s) is not str:  # a subclass may equal text it does not hold
+        s = str.__str__(s)
     hit = _LITERALS.get(s)
     if hit is None:
         if has_marker(s):

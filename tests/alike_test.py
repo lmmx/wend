@@ -405,6 +405,8 @@ def test_a_path_that_equals_a_choice_and_leads_elsewhere_warns(make):
     ]
     assert results[0] == results[1] == results[2]
     assert results[0][0] in ("c/x", "r/c") and len(results[0][1]) == 1
+    # The literal paths that `bind` remembers are kept by their own text.
+    assert P("a/b").render() == "a/b"
 
 
 def test_a_parameter_inside_a_format_spec_is_held_to_its_declaration():

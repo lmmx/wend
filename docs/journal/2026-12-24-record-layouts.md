@@ -97,9 +97,9 @@ full search.
 **[Measured]** Each generated program is now written twice, with an expression and with a layout.
 For 450 of them (seeds 0, 1 and 2), with equal counts in both checkers:
 
-- 0 of 8,472 recovered values are outside their revealed type;
+- 0 of 8,403 recovered values are outside their revealed type;
 - 0 of 1,800 right calls are rejected, and 0 of 1,350 with a wrong name accepted;
-- on all 9,318 paths tried, the expression form, the layout form and the full search give the
+- on all 9,260 paths tried, the expression form, the layout form and the full search give the
   same instance, the same `None` or the same ambiguity;
 - each right call gives one path by `Records`, by the expression, and by calling the layout.
 

@@ -133,6 +133,7 @@ FIELDS: list[tuple[str, list[str], list[str], list[str], list[str]]] = [
     ),
     ("Path", ["", ", type=Path"], ["{@}"], ['Path("p")'], ['"p"', "3"]),
 ]
+TWICE = ("Level", [""], ["{@:03d}-{@}"], ["Level.LOW", "Level.HIGH"], ["1"])
 HEADS = [
     ("str", 'Param("@")', ['"/d"', '"rel/d"', '"."'], ['Path("/d")', "3"]),
     ("str", 'Param("@", type=str)', ['"/d"'], ["None"]),
@@ -190,7 +191,7 @@ class Program:
         self.broken: list[str] = []  # contradicting Param declarations
         for k, n in enumerate(names):
             r = rng.random()
-            if k == 0 and r < 0.7:
+            if k == 0 and r < 0.7 and i:
                 ann, decl, good, bad = rng.choice(HEADS)
                 expr.append(f"P({n})")
                 layout.append(f"P(s.{n})")
@@ -200,6 +201,8 @@ class Program:
                 layout.append(f"s.{n}")
             else:
                 ann, decls, templates, good, bad = rng.choice(FIELDS)
+                if i == 0:  # in every run: one value written as two texts
+                    ann, decls, templates, good, bad = TWICE
                 decl = f'Param("@"{rng.choice(decls)})'
                 t = rng.choice(templates)
                 if not expr:

@@ -2109,6 +2109,10 @@ refused. In outline:</p>
 <p><a class="autorefs autorefs-internal" title="            to_polars" href="../../reference/api/frame/#wend.frame.to_polars"><code>to_polars</code></a> returns the Polars expression itself, for use inside
 a larger query. It does not validate: rows that <code>render</code> would reject get unspecified
 values.</p>
+<p>Both warn as <code>render</code> does of a value that
+<a href="../../concepts/parameters/#values-that-equal-a-choice">renders unlike its declaration</a>:
+here, a Boolean column for a parameter declared <code>type=int</code>. <code>resolve_frame</code> warns if a row
+holds such a value, and <code>to_polars</code>, which sees no rows, if the column's type can.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../guides/datasets/">Datasets and shards</a>: <code>compile</code>, <code>many</code> and <code>compile_many</code>.</li>

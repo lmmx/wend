@@ -563,6 +563,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Type, choices and default">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-that-equal-a-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Values that equal a choice
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Defaults
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1889,6 +1917,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Type, choices and default">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-that-equal-a-choice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Values that equal a choice
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Defaults
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2072,6 +2128,33 @@ An absolute parameter rejects a relative value:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">shard</span><span class="o">.</span><span class="n">required_params</span><span class="p">())</span>
 <span class="go">['idx', 'split']</span>
 </code></pre></div>
+<h3 id="values-that-equal-a-choice">Values that equal a choice<a class="headerlink" href="#values-that-equal-a-choice" title="Permanent link">&para;</a></h3>
+<p>A value is accepted if it equals a choice, and Python's <code>1 == 1.0 == True</code>. Such a value
+stands for the choice, and should render as it does. If it renders another text, wend
+renders that text and warns, since the path is not one the choices name:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">WendWarning</span>
+
+<span class="n">vendor</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"vendor"</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">})</span>
+<span class="n">trips</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"trips"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">vendor</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">(</span><span class="n">record</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">caught</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"always"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">trips</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">vendor</span><span class="o">=</span><span class="mf">1.0</span><span class="p">))</span>
+<span class="go">trips/1.0.parquet</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">caught</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+<span class="go">vendor=1.0 renders '1.0' in {vendor}, but the choice 1 renders '1'. A later release will refuse it: bind 1, or declare 1.0 as the choice to keep this path</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trips</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">vendor</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="go">'trips/1.parquet'</span>
+</code></pre></div>
+<p>This is common with pandas, which reads an integer column with missing values as
+floats. The same holds for <code>type=</code>: <code>True</code> is an <code>int</code>, and renders <code>True</code> in <code>{n}</code> where
+the integer renders <code>1</code>. In <code>{n:d}</code> both render <code>1</code>, which is fine. A later release will
+refuse what warns now (<a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#33-values-that-stand-for-others">SEMANTICS.md §3.3</a>).
+To find such bindings in a program or its tests:
+<code>warnings.filterwarnings("error", category=WendWarning)</code>.</p>
+<h3 id="defaults">Defaults<a class="headerlink" href="#defaults" title="Permanent link">&para;</a></h3>
 <p>A default is part of the declaration, and is checked against the <code>type</code>, <code>choices</code> and
 kind when the parameter is declared. It is used when a path is rendered, and nowhere
 else:</p>

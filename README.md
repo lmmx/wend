@@ -461,6 +461,9 @@ shard.glob(
     root="/mnt", follow_symlinks=True
 )  # pathlib-like; recurse_symlinks for SubPath
 
+# for code that lists files itself: allow_patterns=, pl.scan_parquet(...)
+shard.glob_pattern(root="/mnt", split="train")  # '/mnt/data/train/chunk_*-of-*.parquet'
+
 # a path that parses more than one way is never yielded as a match; by default it
 # raises AmbiguousMatchError, ambiguous="skip" drops it, and a callable receives it
 stem, ext = Param("stem"), Param("ext")

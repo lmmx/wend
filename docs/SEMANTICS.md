@@ -374,6 +374,7 @@ wend's obligations, for every expression `e` and environment `env`:
 | matching completeness, outside the limits of §7 | **tested** (Hypothesis round trips; exhaustive enumeration over small domains, which also checks that the limits return only verified bindings) |
 | compiled successes equal interpreted successes | **tested** |
 | a compiled set (`compile_many`) gives each expression's rendering, in order, and the first failing expression's error | **by construction** (any exception in the shared fast path re-renders each expression with the interpreter, in order) and **tested** (Hypothesis, random sets of terms) |
+| every path an expression renders matches its `glob_pattern`, where it has one: one `*` for each run of fields in a segment, the rest escaped. The converse is not claimed (`{n:04d}` is `*`), so what is listed with it is read with `match` | **tested** (Hypothesis, random terms under random partial bindings, by `fnmatch`, `glob.translate` and `PurePath.full_match`; on disk by `pathlib`, `glob`, fsspec and Polars) |
 | Polars results equal `render` | **tested**, on the supported subset |
 | every observed path matches an inferred layout of its kind (file or directory), and the layouts' counts partition the observed paths of each kind | **by construction** (inference verifies each path against its layout and the counts per kind, and raises otherwise) and tested |
 

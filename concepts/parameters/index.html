@@ -2109,7 +2109,8 @@ An absolute parameter rejects a relative value:</p>
 </code></pre></div>
 <ul>
 <li><code>type=</code> is checked with <code>isinstance</code> when a value is bound. It also tells
-  <a class="autorefs autorefs-internal" title="            match" href="../../reference/api/wend/#wend.PathExpr.match"><code>match</code></a> how to read text back, so <code>idx</code> matches as an <code>int</code>.
+  <a class="autorefs autorefs-internal" title="            match" href="../../reference/api/wend/#wend.PathExpr.match"><code>match</code></a> how to read text back, so <code>idx</code> matches as an <code>int</code>, an
+  <code>Enum</code> class as its members, and <code>type=Path</code> at the head as a <code>Path</code>.
   <code>Param</code> and <code>Segment</code> take <code>type=</code>. <code>SubPath</code>, <code>AnyPath</code> and <code>Absolute</code> bind paths, so
   they do not.</li>
 <li><code>choices=</code> lists the accepted values. <code>match</code> reads only those values, which can make a

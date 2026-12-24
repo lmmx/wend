@@ -80,7 +80,7 @@ total = Param("total", type=int, default=100)
 shard = P("data") / split / T(t"chunk_{idx:04d}-of-{total:04d}.parquet")
 ```
 
-- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
+- `type=` is checked with `isinstance` when a value is bound. It also tells `match` how to read text back, so `idx` matches as an `int`, an `Enum` class as its members, and `type=Path` at the head as a `Path`. `Param` and `Segment` take `type=`. `SubPath`, `AnyPath` and `Absolute` bind paths, so they do not.
 - `choices=` lists the accepted values. `match` reads only those values, which can make a path that would otherwise be ambiguous readable in one way ([Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/#ambiguity-is-an-error>)).
 - `default=` is the value used when a path is rendered without a binding for the name.
 

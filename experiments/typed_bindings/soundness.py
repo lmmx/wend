@@ -11,6 +11,9 @@ read the same lines. Then:
   error to the checker. The dynamic call beside it says what goes unnoticed;
 - **types**: a value the checker accepts and the runtime refuses must have a
   known reason (`REASONS`), and so must the reverse;
+- **one meaning**: each program is written twice, with an expression and with a
+  layout. Both, the layout called as a function, and the slow path of
+  records.py must give the same paths and the same instances;
 - **agreement**: a class that contradicts its expression is refused when the
   two are related, which no checker sees.
 
@@ -28,6 +31,7 @@ import sys
 import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from pathlib import Path, PurePath
 from typing import Any
 from unittest import mock
@@ -44,7 +48,7 @@ PRELUDE = """\
 import enum
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, NamedTuple, reveal_type
+from typing import Annotated, Literal, NamedTuple, reveal_type
 import attrs
 from wend import Kind, P, Param, Segment, SubPath, T
 from wend._experimental.records import Records
@@ -66,7 +70,7 @@ FIELDS: list[tuple[str, list[str], list[str], list[str], list[str]]] = [
     (
         "int",
         ["", ", type=int"],
-        ["{@}", "{@:05d}", "{@!r}", "n{@}_x", "{@:x}"],
+        ["{@}", "{@:05d}", "{@!r}", "n{@}_x", "{@:x}", "{@:03d}-{@}"],
         ["0", "7", "-12", "123456"],
         ['"7"', "None", "1.5", 'Path("7")'],
     ),
@@ -95,7 +99,7 @@ FIELDS: list[tuple[str, list[str], list[str], list[str], list[str]]] = [
     (
         "Literal[1, 2]",
         ["", ", type=int", ", choices=frozenset([1, 2])"],
-        ["{@}", "{@:03d}", "{@!r}", "{@:.1f}"],
+        ["{@}", "{@:03d}", "{@!r}", "{@:.1f}", "{@:03d}-{@}"],
         ["1", "2"],
         ["3", "True", "1.0", '"1"'],
     ),
@@ -106,7 +110,13 @@ FIELDS: list[tuple[str, list[str], list[str], list[str], list[str]]] = [
         ["Split.TRAIN", "Split.VAL"],
         ['"train"', "Level.LOW"],
     ),
-    ("Level", ["", ", type=Level"], ["{@}", "{@:d}"], ["Level.LOW"], ["1", '"1"']),
+    (
+        "Level",
+        ["", ", type=Level"],
+        ["{@}", "{@:d}", "{@:03d}-{@}"],
+        ["Level.LOW"],
+        ["1", '"1"'],
+    ),
     (
         "int | None",
         ["", ", type=int | None", ", type=(int, type(None))"],
@@ -123,6 +133,7 @@ FIELDS: list[tuple[str, list[str], list[str], list[str], list[str]]] = [
     ),
     ("Path", ["", ", type=Path"], ["{@}"], ['Path("p")'], ['"p"', "3"]),
 ]
+TWICE = ("Level", [""], ["{@:03d}-{@}"], ["Level.LOW", "Level.HIGH"], ["1"])
 HEADS = [
     ("str", 'Param("@")', ['"/d"', '"rel/d"', '"."'], ['Path("/d")', "3"]),
     ("str", 'Param("@", type=str)', ['"/d"'], ["None"]),
@@ -132,8 +143,8 @@ HEADS = [
     ('Literal["/a", "/b"]', 'Param("@")', ['"/a"'], ['"/c"']),
 ]
 SUBS = [
-    ("str", 'SubPath("@")', ['"a/b"', '"."'], ["3"]),
-    ("Path", 'SubPath("@")', ['Path("a/b")'], ['"a"']),
+    ("Annotated[str, Kind.SUBPATH]", 'SubPath("@")', ['"a/b"', '"."'], ["3"]),
+    ("Annotated[Path, Kind.SUBPATH]", 'SubPath("@")', ['Path("a/b")'], ['"a"']),
 ]
 FORMS = {
     "dataclass": "@dataclass(frozen=True)\nclass {c}:",
@@ -175,26 +186,32 @@ class Program:
         self.anns: dict[str, str] = {}
         self.good: dict[str, list[str]] = {}
         self.bad: dict[str, list[str]] = {}
-        params, expr = [], []
+        params, expr, layout = [], [], []
         self.odd = False
         self.broken: list[str] = []  # contradicting Param declarations
         for k, n in enumerate(names):
             r = rng.random()
-            if k == 0 and r < 0.7:
+            if k == 0 and r < 0.7 and i:
                 ann, decl, good, bad = rng.choice(HEADS)
                 expr.append(f"P({n})")
+                layout.append(f"P(s.{n})")
             elif k and r < 0.12 and "SubPath" not in "".join(params):
                 ann, decl, good, bad = rng.choice(SUBS)
                 expr.append(n)
+                layout.append(f"s.{n}")
             else:
                 ann, decls, templates, good, bad = rng.choice(FIELDS)
+                if i == 0:  # in every run: one value written as two texts
+                    ann, decls, templates, good, bad = TWICE
                 decl = f'Param("@"{rng.choice(decls)})'
                 t = rng.choice(templates)
-                if t == "{@}" and expr and rng.random() < 0.5:
+                if not expr:
+                    expr.append('P("base")')
+                    layout.append('P("base")')
+                layout.append(f"T(t{'"' + t.replace('@', 's.' + n) + '"'})")
+                if t == "{@}" and rng.random() < 0.5:
                     expr.append(n)  # a bare segment
                 else:
-                    if not expr:
-                        expr.append('P("base")')
                     expr.append(f"T(t{'"' + t.replace('@', n) + '"'})")
                 for c in contradictions(ann):
                     self.broken.append((n, f'{n}=Param("{n}"{c})'))
@@ -209,7 +226,10 @@ class Program:
             *params,
             f"e{i} = {' / '.join(expr)}",
             f"r{i} = Records(C{i}, e{i})",
+            # The same paths, by a layout: each name is written once.
+            f"l{i} = Records(C{i}, lambda s: {' / '.join(layout)})",
         ]
+        self.layout = f"lambda s: {' / '.join(layout)}"
 
     def value(self, n: str) -> str:
         return self.rng.choice(self.good[n])
@@ -273,13 +293,25 @@ class Tally:
         self.bad.append(what)
 
 
+def attempt(r: Any, s: str) -> Any:
+    try:
+        return r.match(s)
+    except records.AmbiguousMatchError:
+        return "ambiguous"
+
+
 def runtime(
     programs: list[Program], ns: dict[str, Any], shown: dict[tuple[int, str], str]
 ) -> Tally:
     """What the program does, against the revealed types ``shown``."""
     t = Tally()
     for p in programs:
-        r = ns[f"r{p.i}"]
+        # Made anew, so that a broken rule is in what is generated for it.
+        r = records.Records(ns[f"C{p.i}"], ns[f"e{p.i}"])
+        f = eval(p.layout, ns)
+        laid = records.Records(r.cls, f)
+        slow = records.Records(r.cls, f)
+        slow._read = lambda s: NotImplemented  # the full search, and every check
         rng = random.Random(p.i)
         rendered = []
         for kind, kw in p.call_list:
@@ -291,10 +323,19 @@ def runtime(
             except ValueError as err:
                 t.fail(f"r{p.i}.render({kw}) refused: {err}")
                 continue
+            # So do the layout, and the layout as the function it is.
+            if laid.render(**env) != rendered[-1]:
+                t.fail(f"l{p.i} and r{p.i} render {kw} apart")
+            if f(r.cls(**env)).render() != rendered[-1]:
+                t.fail(f"l{p.i} is not its layout for {kw}")
             # The same bindings through the dynamic API give the same path.
             if r.expr.render(env) != rendered[-1]:
                 t.fail(f"r{p.i}: records and expression differ on {kw}")
         for s in paths_of(p, rendered, rng):
+            want = attempt(slow, s)
+            for x in (r, laid):
+                if repr(attempt(x, s)) != repr(want):
+                    t.fail(f"r{p.i}/l{p.i}.match({s!r}): {attempt(x, s)}, not {want}")
             try:
                 m = r.match(s)
             except records.AmbiguousMatchError:
@@ -354,14 +395,15 @@ def main() -> int:
     where: dict[int, tuple[int, str]] = {}
     called: dict[int, tuple[Program, str, dict[str, str]]] = {}
     for p in programs:
-        lines.append(f'm{p.i} = r{p.i}.match("x")')
+        form = "rl"[p.i % 2]
+        lines.append(f'm{p.i} = {form}{p.i}.match("x")')
         lines.append(f"assert m{p.i} is not None")
         for n in p.names:
             lines.append(f"reveal_type(m{p.i}.{n})")
             where[len(lines)] = (p.i, n)
         for kind, kw in p.call_list:
             args = ", ".join(f"{n}={v}" for n, v in kw.items())
-            lines.append(f"r{p.i}.render({args})")
+            lines.append(f"{form}{p.i}.render({args})")
             called[len(lines)] = (p, kind, kw)
 
     failed = False
@@ -391,7 +433,7 @@ def main() -> int:
             t.fail(f"unexpected error: {lines[line - 1]}")
         for line, (p, kind, kw) in called.items():
             env = {n: eval(v, ns) for n, v in kw.items()}
-            r, wrong = ns[f"r{p.i}"], line in errs
+            r, wrong = ns[f"{'rl'[p.i % 2]}{p.i}"], line in errs
             try:
                 r.render(**env)
                 refused = None
@@ -424,26 +466,21 @@ def main() -> int:
         failed |= bool(t.bad)
 
     # Does the harness see a broken rule? The checkers' answers do not change.
-    def cast_only(self: Any, env: Any, path: Any) -> Any:
-        make = object.__new__(self.cls) if not issubclass(self.cls, tuple) else None
-        if make is None:
-            return tuple.__new__(self.cls, [env[n] for n in self._fields])
-        for n, v in env.items():
-            object.__setattr__(make, n, v)
-        return make
-
     broken = {
-        "values are not checked": (records._Type, "has", lambda self, v: True),
-        "instances are made without calling the class": (
-            records.Records,
-            "_record",
-            cast_only,
-        ),
-        "declarations are not compared": (records, "_agree", lambda *a: None),
+        "values are not checked": {
+            (records._Type, "has"): lambda self, v: True,
+            (records, "_is"): lambda v, k, t, ns: "True",
+        },
+        "declarations are not compared": {(records, "_agree"): lambda *a: None},
+        "a name used twice is read as if once": {
+            (records, "_uses"): lambda e: Counter(),
+        },
     }
     if not failed:
-        for what, (obj, name, new) in broken.items():
-            with mock.patch.object(obj, name, new):
+        for what, rules in broken.items():
+            with ExitStack() as stack:
+                for (obj, name), new in rules.items():
+                    stack.enter_context(mock.patch.object(obj, name, new))
                 try:
                     caught = len(runtime(programs, ns, known["pyright"]).bad)
                 except Exception as e:  # noqa: BLE001

@@ -91,6 +91,7 @@ its number, in the order #105, #107, #106, #108, #109, #110, #112, #113, #114, #
 | 30 | [The oracle behind `relate(..., thorough=True)`](2026-10-26-relate-thorough.md): the oracle moved into `wend._languages`, asked where the rules leave `"unknown"`, within a budget of steps; its projection made linear | #136 | on the PR's branch | `tests/relate_test.py` (thorough, against pooled bindings), `tests/lang_oracle_test.py` (an exhausted budget), `bench/relate_thorough.py` |
 | 31 | [Which guarantees are types, which are evidence, which are conditional](2026-12-24-guarantees.md), and SEMANTICS.md §10.3: five places where evidence claimed too much, step evidence by port, the typed harness over pipelines | on the PR's branch | on the PR's branch | `tests/{evidence,events,steps}_test.py`, `experiments/typed_core/{pipelines,lake,mutants}.py` |
 | 32 | [Typed bindings: what a class can say that a t-string cannot](2026-12-24-typed-bindings.md): no parameter can be inferred from a t-string; a class related to an expression types its bindings and its matches | on the PR's branch | on the PR's branch | `tests/records_test.py`, `experiments/typed_bindings/` |
+| 33 | [Records with less to declare and less to run](2026-12-24-record-layouts.md): the expression traced from a typed function of an instance, checked against that function; generated readers | on the PR's branch | on the PR's branch | `tests/records_test.py`, `experiments/typed_bindings/{soundness,bench,functions}.py` |
 
 ## How the discoveries build on one another
 

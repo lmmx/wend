@@ -4,9 +4,9 @@ and infer (an error is marked, as check.py reads it). tests/records_test.py runs
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, NamedTuple, assert_type
+from typing import Annotated, Literal, NamedTuple, assert_type
 
-from wend import Exists, File, P, Param, PathExpr, Readable, Step, T
+from wend import Exists, File, Kind, P, Param, PathExpr, Readable, Step, T
 from wend._experimental.records import Records, check_fields
 
 
@@ -87,6 +87,38 @@ def steps() -> None:
     step.bind(Job(Path("/d"), "train", 7))
     step.bind(Job(Path("/d"), "train"))  # E: idx is missing
     step.bind(root=Path("/d"), indx=7)  # the dynamic form: not checked
+
+
+class Log(NamedTuple):
+    root: Path
+    run: Annotated[str, Kind.SUBPATH]
+    day: int
+
+    def where(self) -> PathExpr[Literal["exists"]]:
+        return (P(self.root) / self.run / T(t"{self.day}.log")).requires(Exists)
+
+
+def layouts() -> None:
+    # Each name is written once, as a field. The checker sees `s` as a Shard.
+    laid = Records(
+        Shard,
+        lambda s: (P(s.root) / s.split / T(t"{s.idx:05d}.parquet")).requires(
+            File, Exists, Readable
+        ),
+    )
+    laid.render(root=Path("/d"), split="train", idx=7)
+    laid.render(root=Path("/d"), split="trian", idx=7)  # E: not a member
+    assert_type(laid.match("/d/train/00007.parquet"), Shard | None)
+    load(laid.expr)  # with what it declares
+
+    logs = Records(Log, Log.where)  # a method is a layout
+    logs.render(Path("/d"), "a/b", 7)
+    logs.render(Path("/d"), "a/b", "7")  # E: not an int
+    logs.expr.checked(Log(Path("/d"), "a/b", 7))
+
+    Records(Shard, lambda s: P(s.root) / T(t"{s.indx}"))  # E: no such field
+    Records(Shard, lambda s: P(s.root) / s.idx)  # E: an int is no path: t"{s.idx}"
+    Records(Shard, lambda s: P(s.root))  # not seen: RecordError when it is made
 
 
 def not_seen() -> None:

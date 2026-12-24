@@ -1,5 +1,8 @@
 # 2026-12-24: Typed bindings: what a class can say that a t-string cannot
 
+*Continued by [Records with less to declare and less to run](2026-12-24-record-layouts.md): the
+parameters need no `Param` of their own, and the times of §5 are superseded.*
+
 `PathExpr[C, K, Q]` types what a path declares. It says nothing about which parameters the
 path has or what they hold, so `render(idx="7")`, `render(indx=7)` and `m["indx"]` pass both
 checkers, and `match` gives `Any`. This entry asks how much of that can be typed without a

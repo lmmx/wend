@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import enum
 from collections import namedtuple
-from dataclasses import InitVar, dataclass
+from dataclasses import InitVar, dataclass, make_dataclass
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict
+from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict, cast
+from uuid import UUID
 
 import attr
 import attrs
@@ -21,8 +24,10 @@ from wend import (
     Exists,
     File,
     InvalidBindingError,
+    Kind,
     P,
     Param,
+    PathExpr,
     Readable,
     Step,
     SubPath,
@@ -338,3 +343,222 @@ def test_a_pydantic_field_is_the_instance(tmp_path: Path):
 
         class Wrong(BaseModel):
             shard: Annotated[str, plain]
+
+
+# -- layouts: the expression from a function of an instance --------------------
+
+
+@dataclass(frozen=True)
+class Day:
+    root: Path
+    split: Literal["train", "val"]
+    idx: int
+    run: str | None = None
+
+    @property
+    def base(self) -> PathExpr:
+        return P(self.root) / self.split
+
+    def path(self) -> PathExpr:
+        return self.base / T(t"{self.idx:05d}-{self.run}.csv")
+
+
+def test_a_layout_names_each_parameter_once():
+    r = Records(
+        Shard,
+        lambda s: (P(s.root) / s.split / T(t"{s.idx:05d}.parquet")).requires(
+            File, Exists, Readable
+        ),
+    )
+    assert r.expr == shards.expr
+    assert r.expr.declares == raw.declares
+    assert r.match("/d/train/00007.parquet") == Shard(Path("/d"), "train", 7)
+    # It is built by its layout, so it can be moved as it could be there.
+    assert r.expr.rebase("/new").pattern == "/new/{idx:05d}.parquet"
+
+
+def test_a_layout_may_be_a_method():
+    r = Records(Day, Day.path)
+    d = Day(Path("/d"), "val", 3, "r1")
+    assert r.text(d) == d.path().render() == "/d/val/00003-r1.csv"
+    assert r.match("/d/val/00003-r1.csv") == d
+
+
+def test_a_field_may_declare_its_kind():
+    @dataclass
+    class File_:
+        root: Path
+        rel: Annotated[Path, Kind.SUBPATH]
+        idx: int
+
+    r = Records(File_, lambda s: P("/srv") / s.rel / T(t"{s.root}") / T(t"{s.idx}"))
+    assert r.match("/srv/a/b/x/7") == File_(Path("x"), Path("a/b"), 7)
+    assert r.match("/srv/x/7") == File_(Path("x"), Path("."), 7)
+
+
+def as_text(split: Any) -> str:
+    return {"train": "t"}.get(split, "v")
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        lambda s: P(s.root) / ("a" if s.split == "train" else "b") / T(t"{s.idx}"),
+        lambda s: P(s.root) / s.split / ("a" if s.idx > 3 else "b"),
+        lambda s: P(s.root) / s.split / ("a" if s.idx else "b"),
+        lambda s: P(s.root) / s.split / str(s.idx),
+        lambda s: P(s.root) / s.split / f"{s.idx}.csv",
+        lambda s: P(s.root) / s.split / f"{s.idx!r}.csv",
+        lambda s: P(s.root) / s.split.upper() / T(t"{s.idx}"),
+        lambda s: P(s.root) / as_text(s.split) / T(t"{s.split}{s.idx}"),
+        lambda s: P(s.root) / s.split / T(t"{s.idx + 1}"),
+        lambda s: P(s.root) / s.split / T(t"{s.indx}"),
+        lambda s: P(s.root) / s.split,
+        lambda s: t"{s.root}/{s.split}/{s.idx}",
+        "a/b",
+    ],
+)
+def test_a_layout_only_places_its_fields(layout: Any):
+    with pytest.raises(RecordError):
+        Records(Shard, layout)
+
+
+def test_a_layout_that_asks_what_a_value_is_is_refused():
+    # A parameter is not None and is no str, so these trace, on one side only.
+    def by_none(d: Day) -> PathExpr:
+        day = P(d.root) / d.split / T(t"{d.idx}")
+        return day if d.run is None else day / T(t"{d.run}")
+
+    def by_type(s: Shard) -> PathExpr:
+        n = 0 if isinstance(s.idx, int) else s.idx
+        return P(s.root) / s.split / T(t"{n}")
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Day, by_none)
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Shard, by_type)
+
+
+def drop_none(s: Any) -> PathExpr:
+    day = P("r") / T(t"{s.day}")
+    return day if s.run is None else day / T(t"{s.run}")
+
+
+@pytest.mark.parametrize(
+    "of", [date, datetime, time, timedelta, UUID, Decimal, Any, object]
+)
+def test_a_layout_is_tried_beside_a_field_of_any_class(of: Any):
+    cls = make_dataclass("R", [("day", of), ("run", int | None)])
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, drop_none)
+    whole = make_dataclass("R", [("day", of), ("run", int)])
+    Records(whole, lambda s: P("r") / T(t"{s.day}-{s.run}"))
+
+
+def test_a_layout_does_not_read_the_parameter():
+    # A Param has a name of its own, and so has a member of an Enum.
+    cls = make_dataclass("R", [("day", date), ("lv", Level)])
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, lambda s: P("r") / T(t"{s.day}{s.lv}") / T(t"{s.lv.name}"))
+
+
+def test_a_layout_that_asks_about_several_fields_is_refused():
+    names = ["a", "b", "c"]
+    cls = make_dataclass("R", [(n, int | None) for n in names])
+
+    def layout(s: Any) -> PathExpr:
+        if s.a is None and s.b is None and s.c is None:
+            return P("r/none")
+        return P("r") / T(t"{s.a}") / T(t"{s.b}") / T(t"{s.c}")
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, layout)
+
+
+def test_a_layout_is_tried_with_what_the_class_accepts():
+    @dataclass
+    class Month:
+        day: int
+        end: int
+        run: int | None
+
+        def __post_init__(self) -> None:
+            if not 1 <= self.day < self.end:
+                raise ValueError(self.day)
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Month, lambda s: drop_none(s) / T(t"{s.end}"))
+    r = Records(Month, lambda s: P("r") / T(t"{s.day}-{s.end}-{s.run}"))
+    assert r.match("r/1-2-3") == Month(1, 2, 3)
+
+
+class Tag:
+    def __init__(self, *, text: str) -> None:
+        self.text = text
+
+    def __str__(self) -> str:
+        return self.text
+
+
+@dataclass
+class Tagged:
+    day: Tag | None
+    run: int | None
+
+
+def test_a_layout_that_cannot_be_tried_is_refused():
+    @dataclass
+    class Late:
+        year: int
+        split: Literal["train", "val"]
+
+        def __post_init__(self) -> None:
+            if self.year < 3000 or self.split == "val":
+                raise ValueError(self.year)
+
+    def tagged(s: Any) -> PathExpr:
+        return P("r") / T(t"{s.day}-{s.run}")
+
+    def late(s: Any) -> PathExpr:
+        return P("r") / T(t"{s.year}-{s.split}")
+
+    tag = Tagged(Tag(text="x"), 3)
+    with pytest.raises(RecordError, match=r"a Tag for 'day'.*samples"):
+        Records(Tagged, tagged)
+    assert Records(Tagged, tagged, samples=[tag]).text(tag) == "r/x-3"
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Tagged, drop_none, samples=[tag])
+
+    with pytest.raises(RecordError, match="samples"):
+        Records(Late, late)
+    r = Records(Late, late, samples=[Late(3001, "train")])
+    assert r.match("r/3002-train") == Late(3002, "train")
+    with pytest.raises(RecordError, match="not all are a Late"):
+        Records(Late, late, samples=cast("Any", [tag]))
+
+
+# -- the short way through match gives what the long way does ------------------
+
+
+def test_a_changed_value_is_still_looked_at():
+    @dataclass
+    class Clamp:
+        root: Path
+        idx: int
+
+        def __post_init__(self) -> None:
+            self.idx = min(self.idx, 9)
+
+    r = Records(Clamp, lambda s: P(s.root) / T(t"{s.idx:02d}"))
+    assert r.match("/d/07") == Clamp(Path("/d"), 7)
+    assert r.match("/d/12") is None  # Clamp(12) stands for /d/09
+
+
+def test_a_name_used_twice_reads_both_texts():
+    @dataclass
+    class Run:
+        lvl: Level
+
+    r = Records(Run, lambda s: P("a") / T(t"{s.lvl:03d}") / T(t"{s.lvl}"))
+    assert r.match("a/001/1") == Run(Level.LOW)
+    assert r.match("a/001/2") is None

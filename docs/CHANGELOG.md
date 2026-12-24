@@ -77,6 +77,10 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   time. An expression with five `SubPath`s of three choices took longer than two
   minutes; it now takes a third of a second, and no answer changes.
 
+- **`bind` checks a parameter inside a format spec** (#138). With
+  `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
+  `bind` and refused by `render`. Both now raise `InvalidBindingError`.
+
 ### Research, in the repository but not the wheel
 
 - **An exact oracle for `relate(shared=False)`** (#129). `src/wend/_experimental/lang_oracle.py` turns

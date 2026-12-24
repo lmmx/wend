@@ -977,6 +977,18 @@ def test_a_depth_counts_the_segments_rendered(e):
         assert _count(path) == count, (e.pattern, env, path)
 
 
+def test_the_parent_of_what_may_be_nothing_has_no_known_depth():
+    # Made relative to all of itself a path is ".", and so is its parent.
+    p = Param("p")
+    rest = (P("a") / "b").relative_to(P(p))
+    assert rest.render(p="a/b") == rest.parent.render(p="a/b") == "."
+    assert _depth(rest.parent) is None
+    assert relate(rest.parent, rest).same != "never"
+    # A path relative to a literal one still has its count.
+    known = (P("a") / "b" / T(t"{p}")).relative_to(P("a"))
+    assert _depth(known.parent) == (1, [])
+
+
 def test_depths_decide_with_shared_subpaths():
     # A changed name keeps its base's depth, and a SubPath shared by both
     # sides renders one count of segments on both: here 2 + |s| against

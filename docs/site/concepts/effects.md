@@ -364,8 +364,31 @@ other capabilities report the permissions of the real user. Conditions state wha
 program expects and catch mistakes. They are not a sandbox, and neither is `glob`'s
 symlink policy.
 
-Conditions are checked when the program runs. A type checker sees a `PathExpr`, with no
-conditions in its type.
+### What a type checker sees
+
+Conditions are checked when the program runs, but the types say which ones are declared.
+`checked` and `confirmed` check as `check` and `confirm` do, and return evidence: the path,
+and the conditions that were found true. A function can ask for that evidence:
+
+```python
+from typing import Literal
+
+from wend import Checked
+
+
+def load(src: Checked[Literal["file", "read"]]) -> bytes:
+    with open(src, "rb") as f:
+        return f.read()
+```
+
+Pyright and ty then accept `load(e.checked(...))` only where `e` requires `File` and
+`Readable`. They reject a plain path, evidence of another condition, and the evidence of
+`confirmed`, which is of the conditions ensured. Ask for the conditions by name, as here.
+
+The types do not say when the check was made, or of which path. Evidence is still accepted
+after the file is deleted, and `load` still has to handle that. Whether a condition can still
+hold at a later step is a question about the whole pipeline: see
+[`EffectGraph.obligations`][wend.effects.EffectGraph.obligations].
 
 ## Other filesystems
 

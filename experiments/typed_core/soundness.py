@@ -25,22 +25,18 @@ Prints a summary table; exits non-zero on any unsound statement.
 
 from __future__ import annotations
 
-import json
 import random
 import re
-import subprocess
 import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
 
+from checkers import errors, reveals
 from facts import facts
 
 import wend as W
 
-
-PYRIGHT = "pyright@1.1.407"
-TY = "ty@0.0.90"
 
 PRELUDE = """\
 from typing import Final, Literal, Never, reveal_type
@@ -107,6 +103,8 @@ DEMANDS = (
         f"def evidence_{demand(a)}(p: {evidence_type(a)}) -> None: ...\n" for a in ATOMS
     )
     + "def demand_IsFile(p: PathExpr[Never, IsFile]) -> None: ...\n"
+    + "def entry_IsFile(p: Checked[Never, IsFile]) -> None: ...\n"
+    + "def exit_IsFile(p: Confirmed[Never, IsFile]) -> None: ...\n"
 )
 
 STARTS = [
@@ -352,54 +350,6 @@ def parse_type(t: str) -> tuple[frozenset[str], str] | str:
     return frozenset(atoms), kind
 
 
-def pyright_types(path: Path, where: dict[int, str]) -> dict[str, str]:
-    out = subprocess.run(
-        [
-            "uvx",
-            "-q",
-            PYRIGHT,
-            "--outputjson",
-            "--pythonpath",
-            sys.executable,
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    types = {}
-    for d in json.loads(out.stdout)["generalDiagnostics"]:
-        m = re.match(r'Type of "([vt]\d+_\d+)" is "(.*)"$', d["message"])
-        if m:
-            types[m[1]] = m[2]
-    return types
-
-
-def ty_types(path: Path, where: dict[int, str]) -> dict[str, str]:
-    out = subprocess.run(
-        [
-            "uvx",
-            "-q",
-            TY,
-            "check",
-            "--python",
-            sys.executable,
-            "--output-format",
-            "concise",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    types = {}
-    for line in out.stdout.splitlines():
-        m = re.match(
-            r".+?:(\d+):\d+: info\[revealed-type\] Revealed type: `(.*)`$", line
-        )
-        if m and int(m[1]) in where:
-            types[where[int(m[1])]] = m[2]
-    return types
-
-
 # ---------------------------------------------------------------------------
 
 
@@ -470,6 +420,16 @@ def context_source(programs, rt, static_types, rng):
             if isinstance(st, tuple) and st[0]:
                 lines.append(f"    {demand(rng.choice(sorted(st[0])))}({expr})")
                 must_pass.add(len(lines))
+            # The kind of evidence is of its own phase: File required, or
+            # File ensured, and never one for the other.
+            for phase, call, atom in (
+                ("entry", "checked", "file"),
+                ("exit", "confirmed", "post_file"),
+            ):
+                known = isinstance(st, tuple) and atom in st[0]
+                if known or atom not in f.atoms:
+                    lines.append(f"    {phase}_IsFile({var}.{call}())")
+                    (must_pass if known else must_fail).add(len(lines))
             # Evidence: an atom the expression only ensures is never checked
             # at entry, one it only requires is never confirmed at exit, and
             # no evidence, nor any path derived from it, stands in for it.
@@ -491,49 +451,6 @@ def context_source(programs, rt, static_types, rng):
                 lines.append(f"    {var}.checked().parent")
                 must_fail.add(len(lines))
     return "\n".join(lines) + "\n", must_fail, must_pass
-
-
-def error_lines(checker: str, path: Path) -> set[int]:
-    if checker == "pyright":
-        out = subprocess.run(
-            [
-                "uvx",
-                "-q",
-                PYRIGHT,
-                "--outputjson",
-                "--pythonpath",
-                sys.executable,
-                str(path),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        lines = set()
-        for d in json.loads(out.stdout)["generalDiagnostics"]:
-            if d["severity"] != "error":
-                continue
-            if "range" not in d:  # a file-level failure: report it loudly
-                raise RuntimeError(f"pyright: {d['message']}")
-            lines.add(d["range"]["start"]["line"] + 1)
-        return lines
-    out = subprocess.run(
-        [
-            "uvx",
-            "-q",
-            TY,
-            "check",
-            "--python",
-            sys.executable,
-            "--output-format",
-            "concise",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    return {
-        int(m[1]) for m in re.finditer(r"^.+?:(\d+):\d+: error\[", out.stdout, re.M)
-    }
 
 
 def main() -> int:
@@ -586,7 +503,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "generated.py"
         f.write_text(text)
-        static = {"pyright": pyright_types(f, where), "ty": ty_types(f, where)}
+        static = {
+            c: {where[n]: t for n, t in reveals(c, f).items() if n in where}
+            for c in ("pyright", "ty")
+        }
     bad = 0
     examples: dict[str, list[str]] = {}
     for checker, types in static.items():
@@ -621,7 +541,7 @@ def main() -> int:
         f.write_text(text)
         lines = text.splitlines()
         for checker in ("pyright", "ty"):
-            errs = error_lines(checker, f)
+            errs = errors(checker, f)
             accepted = sorted(must_fail - errs)
             rejected = sorted(must_pass & errs)
             stray = sorted(errs - must_fail - must_pass)

@@ -200,7 +200,7 @@ class Runs:
         outputs = {}
         for k, e in self.outputs.items():
             bound = e.bind(env)
-            if missing := bound.param_names - self.open:
+            if missing := set(bound.param_names - self.open):
                 raise MissingBindingError(missing)
             outputs[k] = Output(k, bound, self.open)
         closed = {k: e for k, e in self.step.paths.items() if k not in outputs}

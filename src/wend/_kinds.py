@@ -28,7 +28,7 @@ evidence.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Generic, LiteralString, Never, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, LiteralString, Never, TypeVar
 
 
 __all__ = ["Checked", "Confirmed", "IsFile", "JoinBelowFile", "NotFile", "Unspecified"]
@@ -81,16 +81,19 @@ class _Evidence:
     - ``bases``: the bases ``path`` was found contained in, lexically and
       after resolving symlinks.
     - ``epoch``: the step of a `Run` that made it, or ``None``.
+    - ``fs``: the filesystem ``path`` was looked up on (a `wend.fs`
+      filesystem), or ``None`` for the local disk.
 
     It is a record of the past. A later change to the filesystem does not
     update it, and nothing about it says the atoms still hold. It is not a
     path: ``.path`` gives the path, ordinary, and nothing derived from it
     carries the evidence. ``os.fspath`` (and so ``open``) takes it as the
-    path it is about, unchanged. It cannot be altered once made; it can be
-    constructed directly, as any type can be cast, and then certifies
-    nothing."""
+    path it is about, unchanged, when that is a path of the local disk; for
+    evidence of another filesystem it raises TypeError, since the same text
+    names something else here. It cannot be altered once made. Constructed
+    directly, it certifies nothing, and its type says so (``Never``)."""
 
-    __slots__ = ("_atoms", "_bases", "_epoch", "_path")
+    __slots__ = ("__weakref__", "_atoms", "_bases", "_epoch", "_fs", "_path")
 
     def __init__(
         self,
@@ -98,11 +101,13 @@ class _Evidence:
         atoms: frozenset[str] = frozenset(),
         epoch: int | None = None,
         bases: tuple[Path, ...] = (),
+        fs: Any = None,
     ) -> None:
         object.__setattr__(self, "_path", path)
         object.__setattr__(self, "_atoms", frozenset(atoms))
         object.__setattr__(self, "_epoch", epoch)
         object.__setattr__(self, "_bases", tuple(bases))
+        object.__setattr__(self, "_fs", fs)
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError(f"{type(self).__name__} cannot be altered")
@@ -126,22 +131,57 @@ class _Evidence:
     def epoch(self) -> int | None:
         return self._epoch
 
+    @property
+    def fs(self) -> Any:
+        return self._fs
+
     def __fspath__(self) -> str:
+        if self._fs is not None:
+            raise TypeError(
+                f"{self!r} is not about a path of the local disk: open its"
+                " .path on that filesystem"
+            )
         return str(self._path)
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}({str(self._path)!r}, {sorted(self._atoms)})"
+        on = "" if self._fs is None else f" on {self._fs!r}"
+        return f"{type(self).__name__}({str(self._path)!r}, {sorted(self._atoms)}{on})"
 
 
 class Checked(_Evidence, Generic[C, K]):
     """Evidence that a path's preconditions held when it was checked (a
-    step's entry): ``C`` is what was required, and so what was checked."""
+    step's entry): ``C`` is what was required, and so what was checked.
+    ``K`` is `IsFile` only where ``File`` was required; that the expression
+    ensures it says nothing at entry."""
 
     __slots__ = ()
+
+    if TYPE_CHECKING:  # made by hand, it carries nothing, whatever is expected
+
+        def __init__(
+            self: Checked[Never, Unspecified],
+            path: Path,
+            atoms: frozenset[str] = ...,
+            epoch: int | None = ...,
+            bases: tuple[Path, ...] = ...,
+            fs: Any = ...,
+        ) -> None: ...
 
 
 class Confirmed(_Evidence, Generic[Q, K]):
     """Evidence that a path's postconditions held when it was confirmed (a
-    step's exit): ``Q`` is what was ensured. Not a `Checked`."""
+    step's exit): ``Q`` is what was ensured. Not a `Checked`. ``K`` is
+    `IsFile` only where ``File`` was ensured."""
 
     __slots__ = ()
+
+    if TYPE_CHECKING:  # made by hand, it carries nothing, whatever is expected
+
+        def __init__(
+            self: Confirmed[Never, Unspecified],
+            path: Path,
+            atoms: frozenset[str] = ...,
+            epoch: int | None = ...,
+            bases: tuple[Path, ...] = ...,
+            fs: Any = ...,
+        ) -> None: ...

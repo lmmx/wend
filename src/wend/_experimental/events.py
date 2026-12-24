@@ -33,8 +33,9 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generic, Literal, cast
+from weakref import WeakSet
 
-from .._kinds import C, Checked, Confirmed, IsFile, K
+from .._kinds import C, Checked, Confirmed, IsFile, K, Q
 from ..conditions import Step
 from ..errors import WrongKindError
 from .confined import Confined
@@ -110,7 +111,7 @@ def seal(h: Held[Literal["read"], IsFile]) -> Sealed:
     return Sealed(h.read(), h.ident)
 
 
-class Uses(Generic[C, K]):  # noqa: UP046
+class Uses(Generic[C, K, Q]):  # noqa: UP046
     """One path of a `Spec`: on the class, the declaring expression; on an
     entered instance, the `Checked` event of its entry."""
 
@@ -253,6 +254,8 @@ class Run:
         # or emptied, during the step fails at exit (`Inconsistent`).
         self.lease = lease
         self.knowledge = Knowledge()
+        # The evidence this run made that no step of it has invalidated since.
+        self._standing: WeakSet[Checked[Any, Any] | Confirmed[Any, Any]] = WeakSet()
         self.epoch = 0
         # by path below the root: a port name recurs across steps
         self.confirmed: dict[str, Confirmed[Any, Any]] = {}
@@ -261,15 +264,46 @@ class Run:
         self.derivations: list[Any] = []  # publish.Derivation, in order
 
     def known(self, event: Checked[Any, Any] | Confirmed[Any, Any]) -> bool:
-        """Whether no step of this run has invalidated ``event`` since: every
-        atom it checked would still hold *if no one else wrote below the
-        root*. Not whether it holds now; another writer is invisible here."""
-        return all(self.knowledge.knows(a, str(event.path)) for a in event.atoms)
+        """Whether this run made ``event`` and no step of it has invalidated it
+        since: every atom it checked would still hold *if no one else wrote
+        below the root*. Not whether it holds now; another writer is
+        invisible here.
+
+        It is about this event, not its atoms. A path deleted and made again
+        has its atoms known again, from a later event; the earlier one stays
+        invalidated. Evidence this run did not make (another run's, a plain
+        `checked`'s, or an object made by hand) is not known."""
+        return event in self._standing
+
+    def confirmation(self, port: Any, env: Mapping[str, Any]) -> Any:
+        """The latest `Confirmed` of the path ``port`` renders, typed by what
+        ``port`` ensures. Raises KeyError if this run confirmed nothing of it,
+        or not all of that."""
+        rel = self.io.rel(port.render(env))
+        event = self.confirmed[rel]
+        missing = port.declares.ensures - event.atoms
+        if missing:
+            raise KeyError(f"{rel}: {sorted(missing)} was not confirmed of it")
+        outside = set(port._bases(env, {}, 1)) - set(event.bases)
+        if outside:
+            bases = sorted(map(str, outside))
+            raise KeyError(f"{rel}: it was not confirmed to be under {bases}")
+        return event
+
+    def _forget(self, mutated: str) -> None:
+        """Forget what mutating ``mutated`` may change, and the evidence that
+        rested on it: for good, whatever is learned later."""
+        self.knowledge.forget(mutated)
+        for e in list(self._standing):
+            if not all(self.knowledge.knows(a, str(e.path)) for a in e.atoms):
+                self._standing.discard(e)
 
     def _event(
         self, cls: type, path: str, atoms: frozenset[str], bases: tuple[Path, ...]
     ) -> Any:
-        return cls(Path(path), atoms, self.epoch, bases)
+        event = cls(Path(path), atoms, self.epoch, bases)
+        self._standing.add(event)
+        return event
 
     @contextmanager
     def enter[S: Spec](self, spec: type[S], env: Mapping[str, Any]) -> Iterator[S]:
@@ -371,7 +405,7 @@ class Run:
             finally:
                 for n, p in ports.items():
                     if p.expr.declares.verbs & MUTATING:
-                        self.knowledge.forget(paths[n])
+                        self._forget(paths[n])
             # Each output is published whole, one after another: a failure
             # here leaves the earlier ones published (a `Commits` output
             # publishes several together).

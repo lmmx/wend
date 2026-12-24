@@ -10,20 +10,20 @@ Labels: **[Fact]**, **[Measured]**, **[Refuted]**, **[Interpretation]**, **[Prop
 ## 1. The form
 
 ```python
-part = layout.requires(Creatable)                          # the port: true either way
-made, gone = part.ensures(File, Exists), part.ensures(Absent)   # its two endings
-tables = by_table.requires(Creatable).ensures(File, Exists)     # {table} is open
+part = layout.requires(Creatable)  # the port: true either way
+made, gone = part.ensures(File, Exists), part.ensures(Absent)  # its two endings
+tables = by_table.requires(Creatable).ensures(File, Exists)  # {table} is open
 route = Step(src=src, part=part, tables=tables)
 
 run = entered(route, {"root": root, "chunk": 3}, open=["table"])
-load(run[src])                         # Checked[what src requires]
+load(run[src])  # Checked[what src requires]
 write(run.at(tables, table="claims"))  # Checked, of this one file, checked now
-run.end(made if rows else gone)        # which ending: said here, checked at the exit
-after = run.finish()                   # raises, or every file is confirmed
+run.end(made if rows else gone)  # which ending: said here, checked at the exit
+after = run.finish()  # raises, or every file is confirmed
 
-after.get(made)      # Confirmed[file, exists] | None
-after.get(gone)      # Confirmed[absent] | None
-after.all(tables)    # (({"table": "claims"}, Confirmed[file, exists]), ...)
+after.get(made)  # Confirmed[file, exists] | None
+after.get(gone)  # Confirmed[absent] | None
+after.all(tables)  # (({"table": "claims"}, Confirmed[file, exists]), ...)
 ```
 
 `entered` binds what the run knows with `Step.bind`. Parameters left to the data are named in

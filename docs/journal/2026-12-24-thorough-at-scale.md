@@ -1,4 +1,4 @@
-# 2026-12-24: `thorough` at the scale of a pipeline (#145)
+# 2026-12-24: `thorough` at the scale of a pipeline (#148)
 
 #136 made the language oracle an option of `relate` and `EffectGraph`. Its cost notes
 (§7) named the next step: a cache of each expression's language, across the pairs of a

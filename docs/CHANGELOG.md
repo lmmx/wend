@@ -45,7 +45,7 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
   shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
   751 `"sometimes"` and 2 `"always"`.
-- **`thorough=True` at the scale of a pipeline** (#145). `EffectGraph` relates two paths
+- **`thorough=True` at the scale of a pipeline** (#148). `EffectGraph` relates two paths
   once, however many ports declare them, and keeps the languages it compiles from one
   pair to the next; the oracle builds smaller automata, and only as much of each
   intersection as an answer needs. A graph of 208 steps takes 3.0 s where it took

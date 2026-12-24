@@ -63,6 +63,26 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+  windows:
+    # Windows expressions (SEMANTICS §16), on a Windows disk too, and the lexical
+    # rules of POSIX ones, which are the same on every host. tests/conftest.py lists
+    # the tests written for a POSIX host, which do not run here.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync --group test
+
+      - name: Run tests
+        run: uv run pytest -rs
+
   privileged:
     # The tests marked privileged (tests/conftest.py): mounts, loop devices,
     # CAP_LINUX_IMMUTABLE, acting as other users. The job above runs them

@@ -49,6 +49,8 @@ class CompiledPath:
         return self._fn(mapping if mapping is not None else {})
 
     def __call__(self, mapping: Any = None, /, **kw: Any) -> Path:
+        if self.expr.flavour == X.WINDOWS:
+            X._check_windows_class(self.expr, Path)
         return Path(self.render(mapping, **kw))
 
     def many(self, rows: Iterable[Any]) -> list[str]:
@@ -222,6 +224,9 @@ class _Gen:
 
     def emit(self, e: X.PathExpr) -> str:
         """Append the statements rendering ``e``; return an expression for its text."""
+        if e.flavour == X.WINDOWS:
+            # Interpreted: the inlined checks below are the POSIX ones (§16.7).
+            return self._memo(("windows", e), f"_render_expr({self.const(e)}, env)")
         head, anchor = self.head(e.head)
         if any(isinstance(p, X.Splice) for p in e.parts):
             segs = self.tmp()
@@ -322,6 +327,7 @@ def compile_expr(expr: X.PathExpr) -> CompiledPath:
         "_splice_value": X.splice_value,
         "_render_field": X._render_field,
         "_render_deferred": X._render_deferred,
+        "_render_expr": X._render_expr,
         "_combine": X._combine,
         **gen.consts,
     }
@@ -410,6 +416,7 @@ def compile_many(exprs: Mapping[str, X.PathExpr] | Iterable[X.PathExpr]) -> Comp
         "_splice_value": X.splice_value,
         "_render_field": X._render_field,
         "_render_deferred": X._render_deferred,
+        "_render_expr": X._render_expr,
         "_combine": X._combine,
         **gen.consts,
     }

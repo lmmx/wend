@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Generic, Literal, NamedTuple, overload
 
+from ._flavour import refuse_windows
 from ._kinds import B, L, Post, Pre
 from .errors import (
     CapabilityError,
@@ -290,6 +291,7 @@ def declare(
     e: PathExpr, requires: tuple[Any, ...], ensures: tuple[Any, ...]
 ) -> PathExpr:
     """``e`` with ``requires`` and ``ensures`` added to its conditions."""
+    refuse_windows(e, "declaring conditions")
     old = e.conditions
     pre = _merge(old.requires if old else (), requires, e)
     post = _merge(old.ensures if old else (), ensures, e)
@@ -683,6 +685,7 @@ def realise(
 ) -> Path:
     """Render ``e`` and check its preconditions (or, ``after``, postconditions)
     on ``fs``."""
+    refuse_windows(e, "checking a path")
     s = e.render(env)
     conds = e.conditions
     if conds is not None:

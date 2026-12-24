@@ -6,7 +6,9 @@ expressions with a separate reference evaluator written from this document
 alone (the first half of that file). That evaluator does not use wend's normal
 form, simplifications, matcher or compiler.
 
-Paths are POSIX paths with `pathlib.PurePosixPath` semantics throughout.
+Paths are POSIX paths with `pathlib.PurePosixPath` semantics, except in an expression
+built with `flavour="windows"`, whose rules §16 gives. Where §1 to §9 say
+`PurePosixPath` or `/`, they speak of POSIX expressions.
 
 ## Status
 
@@ -32,7 +34,7 @@ Decisions this version adopts, provisional until ratification:
 `glob`'s symlink policy is a traversal policy documented on `glob`, outside this
 contract. This version adds parameter defaults (§3.1), connectivity (§9),
 conditions (§10), unions and queries (§11), schemas (§12) and lineage (§13).
-A later version is expected to extend the contract for Windows path flavours.
+§16 extends the contract to Windows expressions, for the part of it §16.8 lists.
 §14 describes the experimental run model of `wend._experimental` on the research
 branches. It is not part of the contract. §15 adds relations between families
 (`wend.relate`) and effects across a pipeline (`wend.effects`).
@@ -447,6 +449,9 @@ wend's obligations, for every expression `e` and environment `env`:
 | compiled successes equal interpreted successes | **tested** |
 | a compiled set (`compile_many`) gives each expression's rendering, in order, and the first failing expression's error | **by construction** (any exception in the shared fast path re-renders each expression with the interpreter, in order) and **tested** (Hypothesis, random sets of terms) |
 | Polars results equal `render` | **tested**, on the supported subset |
+| obligations 1, 2, 3 and 5 for Windows expressions, and containment below a literal Windows base (§16) | **tested** (Hypothesis, the same reference evaluator under Windows rules). That Windows itself reads a storable name as it is written is **tested** on a Windows host |
+| a Windows `match` result renders the same path (§16.9), and a Windows `glob` result renders exactly to its path (§16.10) | **by construction** |
+| Windows matching finds every binding up to case; Windows discovery finds every rendering that exists, but for §16.10's exceptions | **tested** (exhaustive enumeration over small domains; random trees on a model of a Windows volume with case-sensitive directories) |
 | every observed path matches an inferred layout of its kind (file or directory), and the layouts' counts partition the observed paths of each kind | **by construction** (inference verifies each path against its layout and the counts per kind, and raises otherwise) and tested |
 
 **Fast-path uniqueness argument.** A fast-path segment is a sequence of
@@ -1585,3 +1590,207 @@ the values hold no hyphen has to be declared, by `choices` or a type. Which name
 runs apart is the caller's claim, and nothing here checks it. `tests/runs_test.py` checks
 the answers against rendered pairs of runs, and journal entries `2026-12-24-runs.md` and
 `2026-12-24-run-constraints.md` have the derivation and measurements.
+
+## 16. Path flavours
+
+An expression has a **flavour**, `"posix"` or `"windows"`, fixed when it is built:
+`P(x, flavour="windows")`, `T(t"...", flavour="windows")`. The default is `"posix"` on
+every host. The flavour is never taken from the host, nor guessed from the text: `C:/x`,
+`//server/x` and `a\b` are POSIX paths too, and mean what they meant before this section.
+
+The rules below are for Windows expressions. §1 to §9 hold for them with
+`PureWindowsPath` in place of `PurePosixPath`, and these changes. All but §16.10 are
+lexical: they give one answer on every host.
+
+### 16.1 Anchors
+
+A Windows path has a *drive* and a *root*, each possibly empty; together they are its
+**anchor**. Only a path with both is absolute.
+
+| path | drive | root | anchor | absolute |
+|---|---|---|---|---|
+| `a\b` | | | | no |
+| `\a` | | `\` | `\` | no: on the current drive |
+| `C:a` | `C:` | | `C:` | no: in the drive's current directory |
+| `C:\a` | `C:` | `\` | `C:\` | yes |
+| `\\srv\share\a` | `\\srv\share` | `\` | `\\srv\share\` | yes |
+| `\\?\C:\a` | `\\?\C:` | `\` | `\\?\C:\` | yes |
+
+An anchor is **closed** when joining a name onto it leaves it as it is. No anchor, a drive
+letter, a root, and a drive letter with a root are closed. An anchor that begins with
+`\\` is closed when its server and share (or its device) are named and it has its root;
+`\\srv\share` is given its root, as pathlib gives it. The others are *open*: pathlib joins
+`seg` onto `\\srv` as `\\srv\seg\`, a share and not a name. An open anchor would let a
+binding choose the anchor, so it is an operation error in literal text and an invalid
+binding in a value.
+
+"Relative", in §2, §3 and §9, means having no anchor: `C:a` and `\a` are not relative. So
+a term that is `C:` alone is not statically empty, and what is joined onto it is not at
+the head.
+
+### 16.2 Joining
+
+`a / b` is the join of two values, as `ntpath.join` joins their strings. With `b`'s anchor:
+
+| `b` | `a / b` |
+|---|---|
+| no anchor | `b`'s names after `a`'s |
+| a root, no drive: `\x` | `a`'s drive, then `\x`; `a`'s names are discarded |
+| a drive, no root: `C:x` | `a / x` if `a` is on the same drive, spelled as in `b`; else `b` |
+| both | `b` |
+
+Drives are the same when they are equal in lower case.
+
+pathlib's `/` agrees when its right operand was made from its own string. Otherwise it joins
+the texts the operand was made from, so equal Windows paths can join differently:
+`PureWindowsPath("//s/h") == PureWindowsPath("//s/h/")`, but onto `//s/h/x` the first gives
+`\\s\h\x` and the second `\\s\h\`. wend joins values, and gives the second for both.
+
+### 16.3 Names
+
+A name is **storable** when Windows stores a file under it as it is written. It is not when
+
+- it is empty, `.` or `..`;
+- it contains `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` or a character below U+0020;
+- it ends with a dot or a space, which Windows drops: `a.` is `a`, and `.. ` is no name;
+- what precedes its first dot, without trailing spaces and in upper case, is a device:
+  `CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, or `COM` or `LPT` with one of
+  `1` to `9`, `¹`, `²` or `³`. Some Windows versions open some of these as files.
+  The rule does not depend on the version.
+
+Three things must be storable:
+
+- a segment that a parameter gives, and each segment of a `SubPath` value;
+- a formatted segment (§4), as a whole;
+- the name that `with_name`, `with_stem` or `with_suffix` results in. Checking values alone
+  would not do: `".. "` makes `t"{x}.txt"` the storable `.. .txt`, and `with_suffix("")`
+  of that is `.. `.
+
+A segment that fails is an invalid binding; an operation's result, or literal text that no
+binding could make storable, is an operation error.
+
+Literal segments, and the segments of a head or `AnyPath` value, are taken as pathlib
+takes them, as literal `..` is on POSIX (§4). `P("f.txt:s", flavour="windows")` has
+no drive, and names the stream `s`; `P("NUL", flavour="windows")` is the device.
+
+A storable name may still fail to be created or name an existing file: length limits, case
+(§16.9), short names (`PROGRA~1`) and Unicode normalisation are outside this rule.
+
+### 16.4 Templates and values
+
+- A template's literal text is split at every `/` and `\`. Its anchor is that of the text
+  before its first interpolation, and is complete there: `t"C:{x}"` has the anchor `C:`,
+  while `t"//{server}/share"` and `t"//srv/share{n}"` are operation errors.
+- `PATH` contributes `PureWindowsPath(s)`, whose anchor must be closed.
+- `ABSOLUTE` requires a drive and a root.
+- `SEGMENT` requires a storable name.
+- `SUBPATH` requires no anchor, no `..`, and storable segments.
+- §3.3 compares texts exactly. `PureWindowsPath("c:/data")` equals the choice
+  `PureWindowsPath("C:/Data")`, renders `c:\data`, and so is not covered, although matching
+  reads that path as the choice (§16.9).
+- A parameter is declared without a flavour, so its default (§3.1) is checked by POSIX rules
+  when it is declared, and by these where it is used.
+
+### 16.5 Operations
+
+`parent`, `with_*`, `relative_to`, `name`, `stem`, `suffix` and `cousin` are those of
+`PureWindowsPath`, under §16.3. That covers what §5 says of a path named `..`, and refuses a
+literal `with_name(a, "..")` too. `parent` never removes an anchor. `relative_to` compares
+anchors and names in lower case, and returns the names as `a` spells them. A `cousin` path
+with an anchor is an operation error.
+
+Paths are rendered with `\`. A relative path whose first name has `:` as its second
+character is written `.\x:y`, as pathlib writes it.
+
+Expressions are equal when they have one flavour and one spelling. `P("A")` and `P("a")`
+differ under both flavours, although the Windows paths they denote are equal: equal
+expressions render equal strings.
+
+§6's obligations 1, 2, 3 and 5 hold. Obligation 4 holds, with one more case: an expression
+may take the stem or suffix of a segment that is not storable, as `stem` of `CON.txt`,
+since only a part of it reaches the path.
+
+### 16.6 One flavour per expression
+
+Strings, path objects, parameters and t-strings have no flavour, and are read by the rules
+of the expression they join. Expressions keep theirs. Joining, relating by `relative_to`,
+`rebase` or binding two expressions of different flavours is a flavour error, an operation
+error. pathlib converts instead, turning the one POSIX name `b\c` into two.
+
+A text (`e.name`, `e.stem`, `e.suffix`) of a Windows expression that still has parameters
+is refused in a POSIX expression, which would not check their values. Any other text may
+be used in either: where it makes a segment, that segment follows the rules of the
+expression it is in.
+
+### 16.7 The host
+
+`render` gives the same string on every host. `resolve` and compiled renderers return a
+`pathlib.Path`, which reads a string by the host's rules, so for a Windows expression on
+another host they raise a flavour error unless given `cls=` a class that reads Windows
+paths (or no path class at all, such as `str`).
+
+The converse is not checked, nor supported. A POSIX expression resolved on Windows is read by
+Windows: its `SEGMENT` may hold `..\x`. Its `glob` there mixes `/` with the root's `\`. A program that takes untrusted values on Windows needs
+`flavour="windows"`.
+
+### 16.8 What is defined for Windows expressions
+
+| | |
+|---|---|
+| defined | building and joining (§1 to §4), operations (§5), `render`, `resolve`, `bind`, `compile`, `compile_many` (interpreted, so no faster), `match`, `match_all` (§16.9), `glob` (§16.10), derivations and `rebase` (§9), tags |
+| refused, with a flavour error | conditions, `check`, `confirm`, `Step` and `Under` (§10), unions and queries (§11), schemas (§12), `Lens`, `relate`, `relate_runs` and `EffectGraph` (§15), `wend.frame` and `PathOf` |
+
+What is refused has only POSIX rules today, and would answer wrongly. `infer`, `counter`
+and `wend.anchors` return POSIX expressions.
+
+### 16.9 Matching
+
+Two Windows paths are the **same** when `PureWindowsPath` compares them equal: when their
+strings are equal after `str.lower`. The rule is lexical. A volume compares names by a table
+of its own, may be case-sensitive, and may do either per directory.
+
+`match_all(e, path)` returns bindings `b` with `e.render(b)` the same path as `path`, in that
+sense. `/` in `path` is read as a separator.
+
+- **Soundness** holds by construction: each reading is verified by rendering it.
+- **Completeness** is up to case. Every binding that renders to the same path has a reading
+  that agrees with it, where text is compared in lower case and other values are equal. Text
+  is read as `path` spells it. A parameter used twice takes its first spelling.
+- **Choices** are read as the member: `choices={"train"}` reads `TRAIN` as `"train"`. Members
+  that render the same path (`{"a", "A"}`) make it ambiguous. The members of an `Enum` type
+  are read so too, under §7's rule for a type beside it.
+- **Numbers and booleans** are read in either case, so `{n:x}` reads `FF` as 255.
+- §7's limits hold. Two more: padding with a letter is read only in the case the
+  spec writes, or with the whole field in one case; and an integer under `c` is read from
+  the letter in upper, lower and title case, not from another sign that lower case makes
+  the same letter (the Kelvin sign and `k`).
+- An open anchor matches nothing: no expression renders one.
+- There is no fast path: a Windows match is always the full search.
+
+`Match.path` is the path as given, normalised; it may differ in case from the rendering.
+
+### 16.10 Discovery
+
+`glob` needs a filesystem whose names follow Windows rules: the local disk on Windows,
+or an `fs=` that declares `flavour = "windows"`. Any other is a flavour error, as is such a
+filesystem for a POSIX expression.
+
+The rule for case is the filesystem's: **a binding is found when the filesystem opens the
+path it renders to.** Names are matched lexically (§16.9), and then a name that the binding
+renders in another case than the directory lists is looked up:
+
+- in a case-insensitive directory, `t"chunk_{n}.csv"` finds `CHUNK_1.CSV` with `n=1`;
+- in a case-sensitive one it does not: `chunk_1.csv` does not exist there;
+- where a directory lists two names that are the same lexically (`a.csv` and `A.csv`),
+  each is found only by a binding that spells it exactly.
+
+So `Match.path` is `e.render(match)`, exactly, and exists as the filesystem looks it up. Two
+kinds of rendering that exist are not found:
+
+- one in a case that the volume's table takes for the listed name and `str.lower` does not;
+- one that needs a parameter's second spelling: `t"{x}/{x}"` is tried with `x` as the first
+  name spells it, though a tree of case-insensitive and case-sensitive directories may
+  hold it only as the second does.
+
+On the local disk a directory junction counts as a link, under `glob`'s symlink options:
+a junction can point above itself, and Python does not report it as a symlink.

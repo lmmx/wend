@@ -94,6 +94,7 @@ from ._expr import (
     _render_pieces,
     check_seg,
 )
+from ._flavour import refuse_windows
 from ._params import Kind, Param
 from ._spec import INT_TYPES, parse_spec
 from .errors import NotInvertibleError, WendError
@@ -894,6 +895,7 @@ def _alternatives(x: Any) -> tuple[PathExpr, ...]:
     if alts is not None:
         return tuple(alts)
     if isinstance(x, PathExpr):
+        refuse_windows(x, "relating paths")
         return (x,)
     from ._expr import P
 

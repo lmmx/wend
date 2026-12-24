@@ -29,11 +29,13 @@ with `InvalidBindingError` instead.
 
 from __future__ import annotations
 
+import ntpath
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from functools import cached_property, partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from string.templatelib import Interpolation, Template
 from types import MappingProxyType
 from typing import (
@@ -48,8 +50,9 @@ from typing import (
     overload,
 )
 
-from . import _spec
+from . import _flavour, _spec
 from ._alike import compare
+from ._flavour import POSIX, PURE, WINDOWS, Flavour
 from ._kinds import (
     X1,
     X2,
@@ -69,6 +72,7 @@ from ._kinds import (
 )
 from ._params import MARKER_RE, NO_DEFAULT, Kind, Param, has_marker, lookup_marker
 from .errors import (
+    FlavourError,
     InvalidBindingError,
     MissingBindingError,
     NotStaticError,
@@ -260,6 +264,9 @@ class Text(_Cached):
     """
 
     pieces: tuple[Piece, ...]
+    # "windows" for text with parameters taken from a Windows expression, whose
+    # values follow that expression's rules (§16.6). Other text fits either flavour.
+    flavour: Flavour = POSIX
 
     def __post_init__(self) -> None:
         # Literal text is never NUL (§3), however the Text was built: its
@@ -297,10 +304,12 @@ class Text(_Cached):
         return f"Text({self.pattern!r})"
 
     def __add__(self, other: Any) -> Text:
-        return Text(_norm(self.pieces + _to_text(other).pieces))
+        o = _to_text(other)
+        return _text(_norm(self.pieces + o.pieces), self, o)
 
     def __radd__(self, other: Any) -> Text:
-        return Text(_norm(_to_text(other).pieces + self.pieces))
+        o = _to_text(other)
+        return _text(_norm(o.pieces + self.pieces), self, o)
 
     def render(self, mapping: Any = None, /, **kw: Any) -> str:
         env = _make_env(mapping, kw)
@@ -309,13 +318,44 @@ class Text(_Cached):
         missing = self.param_names - env.keys()
         if missing:
             env = _with_defaults(self._params(), env, missing)
+        if self.flavour == WINDOWS:
+            for p in self.pieces:
+                # A TextOp's path is checked as it is rendered.
+                if isinstance(p, Field) and not isinstance(p.source, TextOp):
+                    s = _render_field(p, env)
+                    if problem := _flavour.text_problem(s):
+                        raise InvalidBindingError(
+                            f"{p.pattern} renders to {s!r}: {problem}"
+                        )
         return _render_pieces(self.pieces, env)
 
     def bind(self, mapping: Any = None, /, **kw: Any) -> Text:
         env = _make_env(mapping, kw)
         if not (self.param_names & env.keys()):
             return self
-        return Text(_bind_pieces(self.pieces, env))
+        return _text(_bind_pieces(self.pieces, env), self, *env.values())
+
+
+def _text(pieces: tuple[Piece, ...], *sources: Any) -> Text:
+    """A Text made of ``sources``: Windows text if one of them is Windows (an
+    expression or a Text) and a parameter is left to follow its rules."""
+    for x in sources:
+        if isinstance(x, (Text, PathExpr)) and x.flavour == WINDOWS:
+            if any(isinstance(p, Field) for p in pieces):
+                return Text(pieces, WINDOWS)
+            break
+    return Text(pieces)
+
+
+def _fitting(t: Text, flavour: Flavour) -> Text:
+    """``t``, for use in an expression of ``flavour``. Windows text with
+    parameters is refused in a POSIX one, which would not check their values."""
+    if flavour == POSIX and t.flavour == WINDOWS:
+        raise FlavourError(
+            f"{t.pattern!r} is text of a Windows expression, with parameters that"
+            " a POSIX expression would not check; bind them first"
+        )
+    return t
 
 
 def _to_text(x: Any) -> Text:
@@ -336,11 +376,32 @@ def _to_text(x: Any) -> Text:
                 pieces.append(item)
             else:
                 pieces.extend(_interp_pieces(item))
-        return Text(_norm(pieces))
+        return _text(_norm(pieces), *(i.value for i in x.interpolations))
     raise TypeError(f"Cannot use {type(x).__name__} as text")
 
 
-def _text_as_segment(t: Text) -> Seg:
+def _piece_problem(pieces: tuple[Piece, ...]) -> str | None:
+    """Why no binding makes ``pieces`` a storable Windows name (§16.3), as far
+    as their literal text decides, or None."""
+    if all(isinstance(p, str) for p in pieces):
+        return _flavour.name_problem("".join(cast("tuple[str, ...]", pieces)))
+    for p in pieces:
+        if isinstance(p, str) and (problem := _flavour.text_problem(p)):
+            return problem
+    return None
+
+
+def _made_seg(pieces: tuple[Piece, ...], flavour: Flavour) -> Seg:
+    """The segment an operation or a formatted template segment makes. On
+    Windows it must be a storable name."""
+    if flavour == WINDOWS and (problem := _piece_problem(pieces)):
+        raise PathOperationError(
+            f"Invalid Windows name {_pieces_pattern(pieces)!r}: {problem}"
+        )
+    return Seg(pieces)
+
+
+def _text_as_segment(t: Text, flavour: Flavour = POSIX) -> Seg:
     for p in t.pieces:
         if isinstance(p, str) and "/" in p:
             raise PathOperationError(
@@ -351,7 +412,7 @@ def _text_as_segment(t: Text) -> Seg:
     lit = t.literal
     if lit is not None and lit in ("", "."):
         raise PathOperationError(f"Invalid name {lit!r}")
-    return Seg(t.pieces)
+    return _made_seg(_fitting(t, flavour).pieces, flavour)
 
 
 # ---------------------------------------------------------------------------
@@ -436,7 +497,9 @@ REL = _Rel()
 
 @dataclass(frozen=True)
 class Root:
-    anchor: str  # "/" or "//"
+    # "/" or "//"; on Windows a closed anchor (§16.1): "\\", "C:", "C:\\" or a
+    # UNC or device anchor with its root, "\\\\server\\share\\"
+    anchor: str
 
 
 @dataclass(frozen=True)
@@ -492,6 +555,9 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
 
     head: Head
     parts: tuple[Part, ...] = ()
+    # Whose rules the path follows (§16). The default stays on the class: `_new`
+    # sets it only for Windows, so POSIX construction and pickles are unchanged.
+    flavour: Flavour = POSIX
     # How the expression was built (§9). Not a dataclass field: it takes no
     # part in construction, equality or hashing; operations set it per instance.
     derivation: ClassVar[Derivation | None] = None
@@ -562,11 +628,13 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         # §2: an operand joined onto the empty path is still at the head.
         empty = isinstance(self.head, _Rel) and not self.parts
         return _derived(
-            _join(self, _coerce(other, at_head=empty)), "join", (self, other)
+            _join(self, _coerce(other, at_head=empty, flavour=self.flavour)),
+            "join",
+            (self, other),
         )
 
     def __rtruediv__(self, other: Any) -> PathExpr:
-        left = _coerce(other, at_head=True)
+        left = _coerce(other, at_head=True, flavour=self.flavour)
         return _derived(_join(left, self), "join", (left, self))
 
     # As `/`: at least one part below a declared File is not a path.
@@ -623,7 +691,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
 
     def under(self, base: Any) -> PathExpr:
         """``base / self``: place a relative fragment under ``base``."""
-        b = _coerce(base, at_head=True)
+        b = _coerce(base, at_head=True, flavour=self.flavour)
         return b / self
 
     @property
@@ -640,7 +708,11 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         if d is None or d.op != "join":
             return None
         b = d.args[0]
-        return _coerce(d.args[1], at_head=isinstance(b.head, _Rel) and not b.parts)
+        return _coerce(
+            d.args[1],
+            at_head=isinstance(b.head, _Rel) and not b.parts,
+            flavour=self.flavour,
+        )
 
     def sibling(self, name: Any) -> PathExpr:
         """``self.parent / name``, remembering that it is defined by ``self``:
@@ -652,20 +724,26 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         ``self.parent``, its leading (or any) ``..`` steps up structurally, and
         ``names`` are joined after it. ``x.cousin("../out", "y.csv")`` is
         ``x.parent.parent / "out" / "y.csv"``, defined by ``x`` (§9)."""
-        rel = PurePosixPath(os.fspath(path))
-        if rel.is_absolute():
+        rel = PURE[self.flavour](os.fspath(path))
+        if rel.anchor:
             raise PathOperationError(
                 f"cousin() takes a relative path, not {str(rel)!r}"
             )
         out = self.parent
         for part in rel.parts:
-            out = out.parent if part == ".." else out / part
+            if part == "..":
+                out = out.parent
+            elif self.flavour == WINDOWS:  # a name, though it read "x:y"
+                _check_literal(part)
+                out = out / PathExpr(REL, (Seg((part,)),), WINDOWS)
+            else:
+                out = out / part
         out = out.joinpath(*names)
         return _derived(out, "cousin", (self, path, *names))
 
     def derived_from(self, other: Any) -> bool:
         """Whether ``other`` is among the expressions this one was built from."""
-        o = _coerce(other, at_head=True)
+        o = _coerce(other, at_head=True, flavour=self.flavour)
         return _rederive(self, o, o, {}) is not None
 
     # -- conditions (§10) -----------------------------------------------------
@@ -1060,7 +1138,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         if isinstance(h, _Rel):
             return False
         if isinstance(h, Root):
-            return True
+            return PURE[self.flavour](h.anchor).is_absolute()
         if isinstance(h, HeadParam) and h.param.kind is Kind.ABSOLUTE:
             return True
         return None
@@ -1088,10 +1166,14 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
             else "{" + p.param.name + "...}"
             for p in self.parts
         ]
+        if self.flavour == WINDOWS:
+            return _flavour.combine(base, segs)
         return _combine(base, segs) if segs or base else "."
 
     def __repr__(self) -> str:
         c = self.conditions
+        if self.flavour != POSIX:
+            return f"PathExpr({self.pattern!r}, flavour={self.flavour!r})"
         if c is None and not self.tags:
             return f"PathExpr({self.pattern!r})"
         extra = "".join(
@@ -1120,10 +1202,10 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
             isinstance(self.head, _Rel) or isinstance(self.head, Root)
         )
 
-    def _static_path(self) -> PurePosixPath | None:
+    def _static_path(self) -> PurePosixPath | PureWindowsPath | None:
         if self.param_names or isinstance(self.head, Deferred):
             return None
-        return PurePosixPath(_render_expr(self, {}))
+        return PURE[self.flavour](_render_expr(self, {}))
 
     @property
     def parent(self) -> PathExpr:
@@ -1131,7 +1213,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
 
     def _parent(self) -> PathExpr:
         if self._last_seg() is not None:
-            return _new(self.head, self.parts[:-1])
+            return _new(self.head, self.parts[:-1], flavour=self.flavour)
         if self._empty_static():
             return self
         h = self.head
@@ -1140,7 +1222,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
             # the parent is the base's (§2 counts; the replaced segment is
             # discarded as §6 permits).
             return h.base.parent
-        return PathExpr(Deferred("parent", self))
+        return PathExpr(Deferred("parent", self), (), self.flavour)
 
     @property
     def parents(self) -> tuple[PathExpr, ...]:
@@ -1159,10 +1241,10 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
     def name(self) -> Text:
         seg = self._last_seg()
         if seg is not None:
-            return Text(seg.pieces)
+            return _text(seg.pieces, self)
         if self._empty_static():
             return Text(())
-        return Text((Field(TextOp("name", self)),))
+        return _text((Field(TextOp("name", self)),), self)
 
     def _suffix_split(self) -> tuple[tuple[Piece, ...], tuple[Piece, ...]] | None:
         """Split the last segment into (stem, suffix) pieces when statically decidable."""
@@ -1173,19 +1255,19 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
     def suffix(self) -> Text:
         split = self._suffix_split()
         if split is not None:
-            return Text(split[1])
+            return _text(split[1], self)
         if self._empty_static():
             return Text(())
-        return Text((Field(TextOp("suffix", self)),))
+        return _text((Field(TextOp("suffix", self)),), self)
 
     @property
     def stem(self) -> Text:
         split = self._suffix_split()
         if split is not None:
-            return Text(split[0])
+            return _text(split[0], self)
         if self._empty_static():
             return Text(())
-        return Text((Field(TextOp("stem", self)),))
+        return _text((Field(TextOp("stem", self)),), self)
 
     @property
     def suffixes(self) -> tuple[Text, ...]:
@@ -1205,12 +1287,12 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
 
     def _with_name(self, name: Any) -> PathExpr:
         text = _to_text(name)
-        new = _text_as_segment(text)
+        new = _text_as_segment(text, self.flavour)
         if self._last_seg() is not None:
-            return PathExpr(self.head, self.parts[:-1] + (new,))
+            return PathExpr(self.head, self.parts[:-1] + (new,), self.flavour)
         if self._empty_static():
             raise PathOperationError(f"{self.pattern!r} has an empty name")
-        return PathExpr(Deferred("with_name", self, text))
+        return PathExpr(Deferred("with_name", self, text), (), self.flavour)
 
     def with_suffix(self, suffix: str) -> PathExpr:
         return _derived(self._with_suffix(suffix), "with_suffix", (self, suffix))
@@ -1222,25 +1304,33 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
             raise PathOperationError(f"Invalid suffix {suffix!r}")
         if "/" in suffix or "\x00" in suffix:
             raise PathOperationError(f"Invalid suffix {suffix!r}")
+        if self.flavour == WINDOWS and (problem := _flavour.text_problem(suffix)):
+            raise PathOperationError(f"Invalid suffix {suffix!r}: {problem}")
         static = self._static_path()
         if static is not None:
             try:
-                return _literal_expr(str(static.with_suffix(suffix)))
+                return self._renamed(static.with_suffix(suffix))
             except ValueError as e:
                 raise PathOperationError(str(e)) from None
         split = self._suffix_split()
         if split is not None:
             stem, _ = split
-            return _new(self.head, self.parts[:-1] + (Seg(_norm([*stem, suffix])),))
+            seg = _made_seg(_norm([*stem, suffix]), self.flavour)
+            return _new(self.head, self.parts[:-1] + (seg,), flavour=self.flavour)
         if self._empty_static():
             raise PathOperationError(f"{self.pattern!r} has an empty name")
-        return PathExpr(Deferred("with_suffix", self, suffix))
+        return PathExpr(Deferred("with_suffix", self, suffix), (), self.flavour)
+
+    def _renamed(self, path: PurePath) -> PathExpr:
+        """``path``, which a name operation made of this static path."""
+        _made_seg((path.name,), self.flavour)
+        return _literal_expr(str(path), self.flavour)
 
     def with_stem(self, stem: Any) -> PathExpr:
         return _derived(self._with_stem(stem), "with_stem", (self, stem))
 
     def _with_stem(self, stem: Any) -> PathExpr:
-        text = _to_text(stem)
+        text = _fitting(_to_text(stem), self.flavour)
         static = self._static_path()
         if static is not None and text.literal is not None:
             try:
@@ -1249,7 +1339,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
                 raise PathOperationError(str(e)) from None
             if out.name == "..":
                 raise PathOperationError(_NO_DOTDOT.format(str(static)))
-            return _literal_expr(str(out))
+            return self._renamed(out)
         split = self._suffix_split()
         if split is not None and text.literal is not None:
             _, suffix = split
@@ -1261,7 +1351,7 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
             return self.with_name(name)
         if self._empty_static():
             raise PathOperationError(f"{self.pattern!r} has an empty name")
-        return PathExpr(Deferred("with_stem", self, text))
+        return PathExpr(Deferred("with_stem", self, text), (), self.flavour)
 
     def relative_to(self, other: Any) -> PathExpr:
         """The path of self relative to other.
@@ -1272,20 +1362,20 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         return _derived(self._relative_to(other), "relative_to", (self, other))
 
     def _relative_to(self, other: Any) -> PathExpr:
-        o = _coerce(other, at_head=True)
+        o = _coerce(other, at_head=True, flavour=self.flavour)
         if o.head == self.head and self.parts[: len(o.parts)] == o.parts:
-            return PathExpr(REL, self.parts[len(o.parts) :])
+            return PathExpr(REL, self.parts[len(o.parts) :], self.flavour)
         a, b = self._static_path(), o._static_path()
         if a is not None and b is not None:
             try:
-                return _literal_expr(str(a.relative_to(b)))
+                return _literal_expr(str(a.relative_to(b)), self.flavour)
             except ValueError as e:
                 raise PathOperationError(str(e)) from None
-        return PathExpr(Deferred("relative_to", self, o))
+        return PathExpr(Deferred("relative_to", self, o), (), self.flavour)
 
     def is_relative_to(self, other: Any) -> bool:
         """True if structurally a prefix; raises NotStaticError if it depends on bindings."""
-        o = _coerce(other, at_head=True)
+        o = _coerce(other, at_head=True, flavour=self.flavour)
         if o.head == self.head and self.parts[: len(o.parts)] == o.parts:
             return True
         a, b = self._static_path(), o._static_path()
@@ -1309,6 +1399,11 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         env = _make_env(mapping, kw)
         if not (self.param_names & env.keys()):
             return self
+        for v in env.values():
+            if isinstance(v, (PathExpr, Text)) and v.flavour != self.flavour:
+                if isinstance(v, PathExpr):
+                    raise _mixed(v, self.flavour)
+                _fitting(v, self.flavour)
         out = _derived(_bind_expr(self, env), "bind", (self, env))
         if self.conditions is not None:
             from .conditions import attach, moved
@@ -1354,11 +1449,12 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
                     f"{self.pattern!r} was not built by joining onto a base;"
                     " use rebase(old, new)"
                 )
-            old, new = d.args[0], _coerce(args[0], at_head=True)
+            old = d.args[0]
+            new = _coerce(args[0], at_head=True, flavour=self.flavour)
             out = new / d.args[1]
         elif len(args) == 2:
-            old = _coerce(args[0], at_head=True)
-            new = _coerce(args[1], at_head=True)
+            old = _coerce(args[0], at_head=True, flavour=self.flavour)
+            new = _coerce(args[1], at_head=True, flavour=self.flavour)
             out = self._rebased(old, new)
         else:
             raise TypeError(f"rebase() takes 1 or 2 arguments ({len(args)} given)")
@@ -1421,12 +1517,18 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         A parameter named ``cls`` is bound in ``mapping``; a ``cls=`` keyword
         is then the result type. Without it in ``mapping``, a ``cls=`` keyword
         on such an expression is ambiguous and raises `TypeError`.
+
+        A Windows expression resolves to a ``Path`` only on Windows. Elsewhere
+        no ``Path`` holds it, so ``cls`` must be given: ``PureWindowsPath``, or
+        ``str`` (§16.7).
         """
         if cls is not Path and "cls" in self.param_names:
             from .errors import _check_option_keywords
 
             env = _make_env(mapping, kw)
             _check_option_keywords("resolve", self, env, [("cls", cls, Path)])
+        if self.flavour == WINDOWS:
+            _check_windows_class(self, cls)
         return cls(self.render(mapping, **kw))
 
     # -- matching, discovery, compilation (implemented in sibling modules) --
@@ -1487,7 +1589,7 @@ def _derived(result: PathExpr, op: str, args: tuple[Any, ...]) -> PathExpr:
     if result.conditions is not None or result.tags:
         # Conditions and tags belong to the expression they were declared on
         # (§10, §13), and cached state (the compiled renderer) depends on them.
-        out = PathExpr(result.head, result.parts)
+        out = PathExpr(result.head, result.parts, result.flavour)
     else:
         out = object.__new__(PathExpr)
         out.__dict__.update(result.__dict__)
@@ -1500,7 +1602,7 @@ _new_tuple = tuple.__new__
 
 def _carry(e: PathExpr, meta: PathExpr) -> PathExpr:
     """A fresh copy of ``e`` with ``meta``'s derivation, conditions and tags."""
-    out = PathExpr(e.head, e.parts)
+    out = PathExpr(e.head, e.parts, e.flavour)
     d = out.__dict__
     for k in ("derivation", "conditions", "tags"):
         v = meta.__dict__.get(k)
@@ -1563,8 +1665,29 @@ def _fstring_error() -> TypeError:
     )
 
 
+def _mixed(e: PathExpr, flavour: Flavour) -> FlavourError:
+    one, other = ("Windows", "POSIX") if e.flavour == WINDOWS else ("POSIX", "Windows")
+    return FlavourError(
+        f"{e.pattern!r} is a {one} expression, which a {other} one cannot take:"
+        " build both with the same flavour="
+    )
+
+
+def _check_windows_class(e: PathExpr, cls: Any) -> None:
+    """Refuse a path class that would read a Windows path by POSIX rules."""
+    if getattr(cls, "parser", ntpath) is not ntpath:
+        raise FlavourError(
+            f"{e.pattern!r} is a Windows expression, and {cls.__name__} reads"
+            " paths by POSIX rules here; use render(), or"
+            " resolve(cls=pathlib.PureWindowsPath)"
+        )
+
+
 def _new(
-    head: Head, parts: tuple[Part, ...], params: dict[str, Param] | None = None
+    head: Head,
+    parts: tuple[Part, ...],
+    params: dict[str, Param] | None = None,
+    flavour: Flavour = POSIX,
 ) -> PathExpr:
     """A PathExpr built without the dataclass ``__init__`` (construction is
     hot), with its parameter table when the caller already knows it."""
@@ -1575,6 +1698,8 @@ def _new(
     if params is not None:
         d["params"] = params
         d["param_names"] = frozenset(params)
+    if flavour != POSIX:
+        d["flavour"] = flavour
     return e
 
 
@@ -1583,8 +1708,10 @@ def _new(
 _LITERALS: dict[str, tuple[str, tuple[Seg, ...]]] = {}
 
 
-def _literal_expr(s: str) -> PathExpr:
+def _literal_expr(s: str, flavour: Flavour = POSIX) -> PathExpr:
     s = _plain(s)  # a subclass may equal text it does not hold
+    if flavour == WINDOWS:
+        return _windows_literal(s)
     hit = _LITERALS.get(s)
     if hit is None:
         if has_marker(s):
@@ -1601,33 +1728,49 @@ def _literal_expr(s: str) -> PathExpr:
     return _new(Root(anchor) if anchor else REL, segs, {})
 
 
+def _windows_literal(s: str) -> PathExpr:
+    if has_marker(s):
+        raise _fstring_error()
+    _check_literal(s)
+    p = PureWindowsPath(s)
+    if not _flavour.closed(p):
+        raise PathOperationError(_flavour.open_anchor(s))
+    segs = tuple(Seg((n,)) for n in _flavour.names_of(p))
+    return _new(Root(p.anchor) if p.anchor else REL, segs, {}, WINDOWS)
+
+
 _CACHE_SIZE = 4096
 
 
-def _param_expr(p: Param, *, at_head: bool) -> PathExpr:
+def _param_expr(p: Param, *, at_head: bool, flavour: Flavour = POSIX) -> PathExpr:
     kind = p.kind
     if kind is Kind.AUTO:
         kind = Kind.PATH if at_head else Kind.SEGMENT
     if kind in (Kind.PATH, Kind.ABSOLUTE):
-        return _new(HeadParam(p), (), {p.name: p})
+        return _new(HeadParam(p), (), {p.name: p}, flavour)
     if kind is Kind.SEGMENT:
-        return _new(REL, (Seg((Field(p, role="segment"),)),), {p.name: p})
-    return _new(REL, (Splice(p),), {p.name: p})
+        return _new(REL, (Seg((Field(p, role="segment"),)),), {p.name: p}, flavour)
+    return _new(REL, (Splice(p),), {p.name: p}, flavour)
 
 
-def _coerce(x: Any, *, at_head: bool) -> PathExpr:
+def _coerce(x: Any, *, at_head: bool, flavour: Flavour = POSIX) -> PathExpr:
+    """``x`` as an expression of ``flavour``. Strings, parameters and templates
+    have none of their own and take it; an expression of the other flavour is
+    refused, so a caller that does not name one takes POSIX expressions only."""
     if isinstance(x, PathExpr):
+        if x.flavour != flavour:
+            raise _mixed(x, flavour)
         return x
     if isinstance(x, Param):
-        return _param_expr(x, at_head=at_head)
+        return _param_expr(x, at_head=at_head, flavour=flavour)
     if isinstance(x, Template):
-        return _from_template(x)
+        return _from_template(x, flavour)
     if isinstance(x, Text):
-        return PathExpr(REL, (_text_as_segment(x),))
+        return PathExpr(REL, (_text_as_segment(x, flavour),), flavour)
     if isinstance(x, (str, os.PathLike)):
         s = os.fspath(x)
         if isinstance(s, str):
-            return _literal_expr(s)
+            return _literal_expr(s, flavour)
     raise TypeError(f"Cannot use {type(x).__name__} as a path")
 
 
@@ -1641,27 +1784,52 @@ def _head_param(h: Deferred) -> Param | None:
     return None
 
 
+def _join_anchored(left: PathExpr, right: PathExpr) -> PathExpr | None:
+    """``left / right`` on Windows where ``right`` starts at an anchor (§16.2), or
+    None when it depends on the anchor ``left``'s unbound head will have. ``\\x``
+    keeps left's drive, and ``C:x`` below the same drive is joined like ``x``."""
+    assert isinstance(right.head, Root)
+    anchor = right.head.anchor
+    drive, root = _flavour.split_anchor(anchor)
+    if isinstance(left.head, Root):
+        base = left.head.anchor
+    elif isinstance(left.head, _Rel) or (drive and root):
+        base = ""
+    else:
+        return None
+    joined = _flavour.join_anchor(base, anchor)
+    if joined is None:
+        return _new(Root(_flavour.rooted(base, anchor)), right.parts, flavour=WINDOWS)
+    out = _new(Root(joined), left.parts + right.parts, flavour=WINDOWS)
+    out.params  # noqa: B018 - surface declaration conflicts at construction
+    return out
+
+
 def _join(left: PathExpr, right: PathExpr) -> PathExpr:
     h = right.head
+    flavour = left.flavour
     if isinstance(h, _Rel):
-        out = _new(left.head, left.parts + right.parts)
+        out = _new(left.head, left.parts + right.parts, flavour=flavour)
     elif isinstance(left.head, _Rel) and not left.parts:
         return right  # "." is the identity for joins
-    elif isinstance(h, Root):
+    elif isinstance(h, Root) and flavour == POSIX:
         return right
+    elif isinstance(h, Root) and (joined := _join_anchored(left, right)) is not None:
+        return joined
     elif isinstance(h, HeadParam) and h.param.kind is Kind.AUTO:
         seg = Seg((Field(h.param, role="segment"),))
-        out = _new(left.head, left.parts + (seg,) + right.parts)
+        out = _new(left.head, left.parts + (seg,) + right.parts, flavour=flavour)
     elif isinstance(h, HeadParam) and h.param.kind is Kind.ABSOLUTE:
         return right
     elif isinstance(h, Deferred) and (p := _head_param(h)) is not None:
         # An AUTO parameter at the root of a deferred operation is moving
         # below the head, where it is a segment: re-apply the operations to
         # it as one, so (base / P(name).with_suffix(x)) cannot escape base.
-        seg = PathExpr(REL, (Seg((Field(p, role="segment"),)),))
+        seg = PathExpr(REL, (Seg((Field(p, role="segment"),)),), flavour)
         return _join(left, right.bind({p.name: seg}))
     else:
-        out = PathExpr(Deferred("join", left, PathExpr(h)), right.parts)
+        arg = PathExpr(h, (), flavour)
+        out = PathExpr(Deferred("join", left, arg), right.parts, flavour)
         out.params  # noqa: B018 - surface declaration conflicts at construction
         return out
     # Concatenation: merge the operands' cached parameter tables instead of
@@ -1766,7 +1934,9 @@ def _template_key(t: Template) -> tuple[Any, ...] | None:
     return tuple(key)
 
 
-def _from_template(t: Template) -> PathExpr:
+def _from_template(t: Template, flavour: Flavour = POSIX) -> PathExpr:
+    if flavour == WINDOWS:
+        return _build_template(t, WINDOWS)
     key = _template_key(t)
     if key is not None:
         hit = _TEMPLATES.get(key)
@@ -1781,7 +1951,24 @@ def _from_template(t: Template) -> PathExpr:
     return expr
 
 
-def _build_template(t: Template) -> PathExpr:
+def _windows_template_anchor(text: str, alone: bool) -> tuple[str, str]:
+    """The anchor of a Windows template that starts with ``text`` (its only
+    text if ``alone``), and the text after it. No interpolation can be part of
+    an anchor: ``//{server}/share`` has none a structure could rely on."""
+    drive, root, rest = ntpath.splitroot(text)
+    p = PureWindowsPath(text if alone else drive + root)
+    if not _flavour.closed(p) or (drive[:1] in ("/", "\\") and not (root or alone)):
+        raise PathOperationError(
+            _flavour.open_anchor(text) + ", written out before any interpolation"
+        )
+    return p.anchor, rest
+
+
+_WINDOWS_SEPARATORS = re.compile(r"[/\\]")
+
+
+def _build_template(t: Template, flavour: Flavour = POSIX) -> PathExpr:
+    windows = flavour == WINDOWS
     segments: list[list[str | Interpolation]] = [[]]
     anchor = ""
     for idx, item in enumerate(t):
@@ -1790,19 +1977,23 @@ def _build_template(t: Template) -> PathExpr:
                 if has_marker(item):
                     raise _fstring_error()
                 _check_literal(item)
-            if idx == 0 and item.startswith("/"):
+            if windows:
+                if idx == 0:
+                    alone = not t.interpolations
+                    anchor, item = _windows_template_anchor(item, alone)
+            elif idx == 0 and item.startswith("/"):
                 anchor = (
                     "//"
                     if item.startswith("//") and not item.startswith("///")
                     else "/"
                 )
-            chunks = item.split("/")
+            chunks = _WINDOWS_SEPARATORS.split(item) if windows else item.split("/")
             segments[-1].append(chunks[0])
             for c in chunks[1:]:
                 segments.append([c])
         else:
             segments[-1].append(item)
-    expr = PathExpr(Root(anchor)) if anchor else PathExpr(REL)
+    expr = PathExpr(Root(anchor) if anchor else REL, (), flavour)
     emitted = bool(anchor)
     for seg in segments:
         items = [x for x in seg if x != ""]
@@ -1817,7 +2008,8 @@ def _build_template(t: Template) -> PathExpr:
                     interp.value, (Param, PathExpr, Template, Text, str, os.PathLike)
                 )
             ):
-                expr = _join(expr, _coerce(interp.value, at_head=not emitted))
+                operand = _coerce(interp.value, at_head=not emitted, flavour=flavour)
+                expr = _join(expr, operand)
                 emitted = True
                 continue
         pieces: list[Piece] = []
@@ -1825,29 +2017,51 @@ def _build_template(t: Template) -> PathExpr:
             if isinstance(x, str):
                 pieces.append(x)
             else:
+                if isinstance(x.value, Text):
+                    _fitting(x.value, flavour)
                 pieces.extend(_interp_pieces(x))
         norm = _norm(pieces)
-        if not norm or norm == (".",):
+        if windows and any(isinstance(x, Interpolation) for x in items):
+            seg_ = _made_seg(norm, WINDOWS)
+        elif not norm or norm == (".",):
             continue
-        expr = _join(expr, PathExpr(REL, (Seg(norm),)))
+        else:
+            seg_ = Seg(norm)
+        expr = _join(expr, PathExpr(REL, (seg_,), flavour))
         emitted = True
     return expr
 
 
 @overload
-def P[CA, KA: Unspecified, QA](x: PathExpr[CA, KA, QA]) -> PathExpr[CA, KA, QA]: ...
+def P[CA, KA: Unspecified, QA](
+    x: PathExpr[CA, KA, QA], *, flavour: Flavour | None = None
+) -> PathExpr[CA, KA, QA]: ...
 @overload
-def P(x: str | os.PathLike[str] | Param | Template | Text = ".") -> PathExpr: ...
-def P(x: Any = ".") -> PathExpr[Any, Any, Any]:
-    """Make a path expression from a str, PathLike, Param, t-string, Text or PathExpr."""
-    return _coerce(x, at_head=True)
+def P(
+    x: str | os.PathLike[str] | Param | Template | Text = ".",
+    *,
+    flavour: Flavour | None = None,
+) -> PathExpr: ...
+def P(x: Any = ".", *, flavour: Flavour | None = None) -> PathExpr[Any, Any, Any]:
+    """Make a path expression from a str, PathLike, Param, t-string, Text or PathExpr.
+
+    ``flavour`` says whose rules the path follows: ``"posix"`` (the default, on
+    every host) or ``"windows"``. It is never guessed from the text: ``C:/x`` and
+    ``//server/x`` are POSIX paths too. What is joined onto the expression as a
+    string, parameter or t-string takes its flavour; an expression keeps its own,
+    and the two do not mix (docs/SEMANTICS.md §16).
+    """
+    if flavour is None:
+        return x if isinstance(x, PathExpr) else _coerce(x, at_head=True)
+    return _coerce(x, at_head=True, flavour=_flavour.check_flavour(flavour))
 
 
-def T(template: Template) -> PathExpr:
-    """Make a path expression from a t-string."""
+def T(template: Template, *, flavour: Flavour = POSIX) -> PathExpr:
+    """Make a path expression from a t-string, POSIX unless ``flavour`` is
+    ``"windows"`` (see `P`)."""
     if not isinstance(template, Template):
         raise TypeError("T() takes a t-string, e.g. T(t'data/{name}.csv')")
-    return _from_template(template)
+    return _from_template(template, _flavour.check_flavour(flavour))
 
 
 # ---------------------------------------------------------------------------
@@ -1950,6 +2164,17 @@ def splice_value(p: Param, v: Any) -> list[str]:
     return parts
 
 
+def windows_head_value(p: Param, v: Any) -> str:
+    p.check(v)
+    s = _fspath_str(p.name, v)
+    return _flavour.parse_head(p.name, s, p.kind is Kind.ABSOLUTE)
+
+
+def windows_splice_value(p: Param, v: Any) -> list[str]:
+    p.check(v)
+    return _flavour.parse_subpath(p.name, _fspath_str(p.name, v))
+
+
 def format_field(f: Field, v: Any, spec: str) -> str:
     try:
         s = _plain(format(_spec.convert(v, f.conversion), spec))
@@ -2008,22 +2233,23 @@ def _checked_seg(p: Param, v: Any) -> str:
     return s
 
 
-def _path_text(p: Param, v: Any) -> str:
-    return canonical(_fspath_str(p.name, v))
+def _path_text(p: Param, v: Any, flavour: Flavour = POSIX) -> str:
+    s = _fspath_str(p.name, v)
+    return canonical(s) if flavour == POSIX else str(PureWindowsPath(s))
 
 
-def _checked_head(p: Param, v: Any) -> str:
-    s = head_value(p, v)
+def _checked_head(p: Param, v: Any, flavour: Flavour = POSIX) -> str:
+    s = head_value(p, v) if flavour == POSIX else windows_head_value(p, v)
     if p._promises and type(v) is not p._exact:
-        compare(p, v, s, partial(_path_text, p), f"{{{p.name}}}")
+        compare(p, v, s, partial(_path_text, p, flavour=flavour), f"{{{p.name}}}")
     return s
 
 
-def _checked_splice(p: Param, v: Any) -> list[str]:
-    parts = splice_value(p, v)
+def _checked_splice(p: Param, v: Any, flavour: Flavour = POSIX) -> list[str]:
+    parts = splice_value(p, v) if flavour == POSIX else windows_splice_value(p, v)
     if p._promises and type(v) is not p._exact:
-        text = "/".join(parts) or "."
-        compare(p, v, text, partial(_path_text, p), f"{{{p.name}...}}")
+        text = ("/" if flavour == POSIX else "\\").join(parts) or "."
+        compare(p, v, text, partial(_path_text, p, flavour=flavour), f"{{{p.name}...}}")
     return parts
 
 
@@ -2127,7 +2353,7 @@ def _render_pieces(pieces: tuple[Piece, ...], env: Mapping[str, Any]) -> str:
 
 
 def _render_textop(t: TextOp, env: Mapping[str, Any]) -> str:
-    return getattr(PurePosixPath(_render_expr(t.base, env)), t.op)
+    return getattr(PURE[t.base.flavour](_render_expr(t.base, env)), t.op)
 
 
 def _bound_dotdot(op: str, name: Text) -> InvalidBindingError:
@@ -2137,7 +2363,7 @@ def _bound_dotdot(op: str, name: Text) -> InvalidBindingError:
 
 
 def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
-    p = PurePosixPath(_render_expr(d.base, env))
+    p = PURE[d.base.flavour](_render_expr(d.base, env))
     try:
         if d.op == "parent":
             r = p.parent
@@ -2157,15 +2383,42 @@ def _render_deferred(d: Deferred, env: Mapping[str, Any]) -> str:
         raise  # a binding inside the operation is invalid, not the operation
     except ValueError as e:
         raise PathOperationError(str(e)) from None
-    if r.name == "..":  # only a name the program wrote may be (§5)
-        if d.op == "with_stem":
-            raise PathOperationError(_NO_DOTDOT.format(str(p)))
-        if d.op == "with_name" and d.arg.literal != "..":
-            raise _bound_dotdot("with_name", d.arg)
+    if d.op in _NAME_OPS:
+        name = r.name
+        if name == "..":  # only a name the program wrote may be (§5)
+            if d.op == "with_stem":
+                raise PathOperationError(_NO_DOTDOT.format(str(p)))
+            if d.op == "with_name" and d.arg.literal != "..":
+                raise _bound_dotdot("with_name", d.arg)
+        _made_seg((name,), d.base.flavour)
     return str(r)
 
 
+def _render_windows(e: PathExpr, env: Mapping[str, Any]) -> str:
+    """`_render_expr` for a Windows expression (§16)."""
+    h = e.head
+    if isinstance(h, _Rel):
+        base = ""
+    elif isinstance(h, Root):
+        base = h.anchor
+    elif isinstance(h, HeadParam):
+        base = _checked_head(h.param, env[h.param.name], WINDOWS)
+    else:
+        base = _render_deferred(h, env)
+    names: list[str] = []
+    for part in e.parts:
+        if isinstance(part, Splice):
+            names.extend(_checked_splice(part.param, env[part.param.name], WINDOWS))
+        elif part.literal is not None:
+            names.append(part.literal)
+        else:
+            names.append(_flavour.check_name(_render_pieces(part.pieces, env)))
+    return _flavour.combine(base, names)
+
+
 def _render_expr(e: PathExpr, env: Mapping[str, Any]) -> str:
+    if e.flavour == WINDOWS:
+        return _render_windows(e, env)
     h = e.head
     if isinstance(h, _Rel):
         base = ""
@@ -2290,18 +2543,18 @@ def _bind_pieces(
     return _norm(out)
 
 
-def _bind_head(h: Head, env: Mapping[str, Any]) -> PathExpr:
+def _bind_head(h: Head, env: Mapping[str, Any], flavour: Flavour) -> PathExpr:
     if isinstance(h, _Rel) or isinstance(h, Root):
-        return PathExpr(h)
+        return PathExpr(h, (), flavour)
     if isinstance(h, HeadParam):
         p = h.param
         if p.name not in env:
-            return PathExpr(h)
+            return PathExpr(h, (), flavour)
         v = env[p.name]
         if isinstance(v, Param):
-            return _param_expr(v, at_head=True)
+            return _param_expr(v, at_head=True, flavour=flavour)
         if isinstance(v, Template):
-            v = _from_template(v)
+            v = _from_template(v, flavour)
         if isinstance(v, PathExpr):
             if p.kind is Kind.ABSOLUTE and v.is_absolute() is False:
                 raise InvalidBindingError(
@@ -2310,7 +2563,7 @@ def _bind_head(h: Head, env: Mapping[str, Any]) -> PathExpr:
             return v
         if isinstance(v, Text):
             raise InvalidBindingError(f"Cannot bind path {p.name!r} to text")
-        return _literal_expr(_checked_head(p, v))
+        return _literal_expr(_checked_head(p, v, flavour), flavour)
     base = _bind_expr(h.base, env)
     arg: Any = h.arg
     if isinstance(arg, PathExpr):
@@ -2335,7 +2588,9 @@ def _bind_head(h: Head, env: Mapping[str, Any]) -> PathExpr:
     raise AssertionError(h.op)  # pragma: no cover
 
 
-def _bound_parts(part: Part, env: Mapping[str, Any]) -> tuple[Part, ...]:
+def _bound_parts(
+    part: Part, env: Mapping[str, Any], flavour: Flavour
+) -> tuple[Part, ...]:
     if isinstance(part, Seg):
         if not (part.param_names & env.keys()):
             return (part,)
@@ -2348,6 +2603,11 @@ def _bound_parts(part: Part, env: Mapping[str, Any]) -> tuple[Part, ...]:
                 )
         elif not pieces:
             check_seg("")
+        if flavour == WINDOWS and (problem := _piece_problem(pieces)):
+            raise InvalidBindingError(
+                f"Segment renders to {_pieces_pattern(pieces)!r}, which is not a"
+                f" valid Windows name: {problem}"
+            )
         return (Seg(pieces),)
     p = part.param
     if p.name not in env:
@@ -2356,20 +2616,21 @@ def _bound_parts(part: Part, env: Mapping[str, Any]) -> tuple[Part, ...]:
     if isinstance(v, Param):
         return (Splice(v),)
     if isinstance(v, Template):
-        v = _from_template(v)
+        v = _from_template(v, flavour)
     if isinstance(v, PathExpr):
         if not isinstance(v.head, _Rel):
             raise InvalidBindingError(
                 f"{p.name!r} must be bound to a relative path, got {v!r}"
             )
         return v.parts
-    return tuple(Seg((s,)) for s in _checked_splice(p, v))
+    return tuple(Seg((s,)) for s in _checked_splice(p, v, flavour))
 
 
 def _bind_expr(e: PathExpr, env: Mapping[str, Any]) -> PathExpr:
     if not (e.param_names & env.keys()):
         return e
-    out = _bind_head(e.head, env)
+    flavour = e.flavour
+    out = _bind_head(e.head, env, flavour)
     # Every bound part is relative, so joining it is concatenation: collect
     # the parts and build once.
     parts = list(out.parts)
@@ -2380,7 +2641,7 @@ def _bind_expr(e: PathExpr, env: Mapping[str, Any]) -> PathExpr:
             if isinstance(part, Seg)
             else part.param.name in keys
         ):
-            parts.extend(_bound_parts(part, env))
+            parts.extend(_bound_parts(part, env, flavour))
         else:
             parts.append(part)
     if e._direct:
@@ -2392,7 +2653,7 @@ def _bind_expr(e: PathExpr, env: Mapping[str, Any]) -> PathExpr:
             # derived text or deferred operations no other parameter can
             # fold away, so the table is the old one without them.
             params = {k: p for k, p in e.params.items() if k not in env}
-            return _new(out.head, tuple(parts), params)
-    result = _new(out.head, tuple(parts))
+            return _new(out.head, tuple(parts), params, flavour)
+    result = _new(out.head, tuple(parts), flavour=flavour)
     result.params  # noqa: B018 - surface declaration conflicts now
     return result

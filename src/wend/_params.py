@@ -174,8 +174,10 @@ class Param:
         return f"\x00wend:{id(self)}\x00"
 
     def __truediv__(self, other: Any) -> PathExpr:
-        from ._expr import P
+        from ._expr import P, PathExpr
 
+        if isinstance(other, PathExpr):
+            return P(self, flavour=other.flavour) / other
         return P(self) / other
 
     def __rtruediv__(self, other: Any) -> PathExpr:

@@ -16,8 +16,10 @@ from __future__ import annotations
 import ast
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
+from operator import eq
 from types import NoneType, UnionType
 from typing import Any
 
@@ -518,11 +520,18 @@ def _too_short(
     )
 
 
-def invert(text: str, spec: str, conversion: str | None, declared: Any) -> list[Any]:
+def invert(
+    text: str,
+    spec: str,
+    conversion: str | None,
+    declared: Any,
+    same: Callable[[str, str], bool] = eq,
+) -> list[Any]:
     """Values v such that ``format(convert(v, conversion), spec) == text``.
 
     Candidates are read from every unpadded form of ``text`` (`unpad`), parsed
-    as the field's type (§7), and kept only if they format back to ``text``.
+    as the field's type (§7), and kept only if they format back to ``text``:
+    exactly, or as ``same(formatted, text)`` compares them (§16.9).
     """
     info = parse_spec(spec)
     if _too_short(text, info, conversion, declared):
@@ -549,7 +558,7 @@ def invert(text: str, spec: str, conversion: str | None, declared: Any) -> list[
     out: list[Any] = []
     for v in _distinct(cands):
         try:
-            ok = format(convert(v, conversion), spec) == text
+            ok = same(format(convert(v, conversion), spec), text)
         except Exception:  # a candidate that cannot format is no reading
             ok = False
         if ok:

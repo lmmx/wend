@@ -46,6 +46,11 @@ class PathOperationError(WendError, ValueError):
     """A path operation is invalid for this expression (mirrors pathlib's ValueError)."""
 
 
+class FlavourError(PathOperationError):
+    """An operation mixes POSIX and Windows expressions, or is not defined for the
+    expression's flavour (docs/SEMANTICS.md §16)."""
+
+
 class NotStaticError(WendError):
     """The requested information depends on parameter values that are not bound."""
 

@@ -29,6 +29,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from ._expr import PathExpr, _coerce
+from ._flavour import refuse_windows
 from ._match import Match, _canonical
 from .conditions import Condition, check_conditions
 from .errors import (
@@ -102,6 +103,7 @@ def smaller_than(size: int) -> FsPredicate:
 def _pattern(x: Any) -> Any:
     from ._union import PathUnion, U
 
+    refuse_windows(x, "a query")
     if isinstance(x, (PathExpr, PathUnion)):
         return x
     from string.templatelib import Template

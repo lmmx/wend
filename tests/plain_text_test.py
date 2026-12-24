@@ -66,8 +66,8 @@ def routes(e, v):
     yield from compile_many({"x": e, "y": e}).render(c=v).values()
     yield from compile_many([e, e]).many([{"c": v}])[0]
     yield e.bind(c=v).render()
-    yield str(e.resolve(c=v))
-    yield str(c(c=v))
+    yield e.resolve(c=v).as_posix()
+    yield c(c=v).as_posix()
     yield e.resolve(c=v, cls=str)
 
 

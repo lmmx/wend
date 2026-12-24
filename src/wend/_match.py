@@ -23,8 +23,9 @@ from __future__ import annotations
 import enum
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from functools import lru_cache
+from operator import eq
 from typing import Any
 
 from . import _spec
@@ -45,6 +46,7 @@ from ._expr import (
     head_value,
     splice_value,
 )
+from ._flavour import WINDOWS
 from ._params import Kind, Param, _types
 from .errors import (
     AmbiguousMatchError,
@@ -255,7 +257,9 @@ def _reads_text(p: Param) -> bool:
     return p.type is None or isinstance("", p.type)
 
 
-def _path_values(p: Param, text: str, splice: bool) -> list[Any]:
+def _path_values(
+    p: Param, text: str, splice: bool, render: Callable[..., str] = _path_text
+) -> list[Any]:
     """``text`` as a head or SubPath of the declared type: itself, or where
     the type takes no plain str, ``T(text)`` for each type ``T`` it admits
     (``type=Path`` reads a `Path`) whose path is the text. An `Enum` class is
@@ -266,7 +270,7 @@ def _path_values(p: Param, text: str, splice: bool) -> list[Any]:
     plain = tuple(t for t in _types(p) if not isinstance(t, enum.EnumType))
     for v in _spec.construct(plain, text):
         try:
-            if _path_text(p, v, splice) == text:
+            if render(p, v, splice) == text:
                 out.append(v)
         except WendError, ValueError, TypeError:
             pass
@@ -290,7 +294,9 @@ def _field_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
     return _with_members(src, values, members)
 
 
-def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
+def _type_values(
+    f: Field, text: str, env: dict[str, Any], invert: Any = _spec.invert
+) -> list[Any]:
     src = f.source
     if isinstance(src, Const):
         raise NotInvertibleError(
@@ -306,7 +312,7 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
         if src.type is None or src.type is str:
             return [text] if _accept(src, text) else []
         # A typed segment was formatted like an f-string's {v}; invert that.
-        return [v for v in _spec.invert(text, "", None, src.type) if _accept(src, v)]
+        return [v for v in invert(text, "", None, src.type) if _accept(src, v)]
     spec = f.static_spec
     if spec is None:
         try:
@@ -318,9 +324,7 @@ def _type_values(f: Field, text: str, env: dict[str, Any]) -> list[Any]:
             ) from None
         except InvalidBindingError:
             return []  # a nested spec value is rejected, or cannot be formatted
-    return [
-        v for v in _spec.invert(text, spec, f.conversion, src.type) if _accept(src, v)
-    ]
+    return [v for v in invert(text, spec, f.conversion, src.type) if _accept(src, v)]
 
 
 def _match_seg(seg: Seg, text: str, env: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -851,14 +855,19 @@ def split_canonical(s: str) -> tuple[str, list[str]]:
     return anchor, (rest.split("/") if rest and rest != "." else [])
 
 
-def _verified(expr: PathExpr, env: dict[str, Any], s: str) -> bool:
-    """Whether ``expr`` renders ``env`` as ``s``. A reading may hold a value
+def _verified(
+    expr: PathExpr,
+    env: dict[str, Any],
+    s: str,
+    same: Callable[[str, str], bool] = eq,
+) -> bool:
+    """Whether ``expr`` renders ``env`` as ``s``, as ``same`` compares paths. A reading may hold a value
     that renders unlike the choice or type it stands for (§3.3), which a later
     release will refuse to render and so to read: that is reported for a
     reading that is returned, and not for a candidate that fails."""
     with collecting() as found:
         try:
-            ok = expr._compiled.render(env) == s
+            ok = same(expr._compiled.render(env), s)
         except WendError, ValueError:
             return False
     if ok:
@@ -895,6 +904,10 @@ def match_all(
     expr: PathExpr, path: Any, *, limit: int = 1000, fast: bool = True
 ) -> list[dict[str, Any]]:
     """All distinct verified bindings under which ``expr`` resolves to ``path``."""
+    if expr.flavour == WINDOWS:
+        from . import _match_windows as windows
+
+        return windows.match_all(expr, windows.normal(path), limit)
     return _match_all(expr, _canonical(path), limit, fast)
 
 
@@ -916,6 +929,14 @@ def _match_all(expr: PathExpr, s: str, limit: int, fast: bool) -> list[dict[str,
 
 
 def match(expr: PathExpr, path: Any) -> Match | None:
+    if expr.flavour == WINDOWS:
+        from . import _match_windows as windows
+
+        s = str(windows.normal(path))
+        found = match_all(expr, s)
+        if len(found) > 1:
+            raise _ambiguous(expr, s, found)
+        return Match(s, found[0]) if found else None
     s = _canonical(path)
     found = _match_all(expr, s, 2, True)
     if not found:

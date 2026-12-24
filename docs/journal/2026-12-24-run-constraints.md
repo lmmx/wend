@@ -1,4 +1,4 @@
-# 2026-12-24: Constraints between two runs, and wikidata-pq's own runs (#PRNUM)
+# 2026-12-24: Constraints between two runs, and wikidata-pq's own runs (#146)
 
 Follows [Runs of one step](2026-12-24-runs.md) (#140). `relate_runs` now takes what holds
 between two runs as values, `Same(...)` and `Differ(...)`, in place of two keywords. `Runs`
@@ -121,12 +121,13 @@ lines.
 in a temporary directory (13 s).
 
 **[Measured]** *Every file touched is declared.* `dump.split` ran under strace on five
-chunks. It was killed with all five written and two collected, then run again on a dump whose
-last three chunks had changed: one gained a part, one lost its scholarly part, one kept its
-claims as JSON. Every file any thread made, wrote, renamed or deleted under the release (626 calls, those of the
-Rust and Arrow threads included) is a declared path. Each that names a chunk names one a
-worker was on at that moment. Only the collecting thread touched a manifest, and no
-set gave a number twice. Leaving one declaration out makes the check fail.
+chunks. It was killed with all five written and two collected, then run again on a dump
+whose last three chunks had changed: one gained a part, one lost its scholarly part, one
+kept its claims as JSON. Every file any thread made, wrote, renamed or deleted under the
+release (626 calls, those of the Rust and Arrow threads included) is a declared path. Each
+that names a chunk names one a worker was on at that moment. Only the collecting thread
+touched a manifest, and no set gave a number twice. Leaving one declaration out makes the
+check fail.
 
 **[Measured]** *The rerun ends as a clean split does.* All 95 files are byte for byte those of
 a split of the same dump that was never killed. Four more are left, all in `claims_refs/`.

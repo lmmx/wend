@@ -113,7 +113,7 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   from another and which only the data decides. `crossings()` then says whether two
   different runs may touch each other's paths, without listing the runs; `enter()` runs
   a step whose output paths the data decides, confirming each file as it is written.
-- **Constraints between two runs** (#PRNUM). `relate_runs(a, b, Same("root"),
+- **Constraints between two runs** (#146). `relate_runs(a, b, Same("root"),
   Differ("year", "month"))` relates one run's path to another's over the pairs of runs that
   meet every constraint, and replaces the `shared=` and `distinct=` keywords of #140.
   `Runs` takes outputs a run may skip (`optional=`) and outputs that keep nothing an

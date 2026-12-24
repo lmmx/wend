@@ -2,8 +2,11 @@
 
 Run with: uv run python bench/bench.py [--quick] [workload ...]
 
-Workloads: single, batch, matching, shapes, discovery, inference, symbolic
-(all by default).
+Workloads: single, batch, shared, matching, match_columns, shapes, discovery,
+walk_columns, inference, symbolic (all by default). match_columns and
+walk_columns are the boundaries a native backend is judged on (#37): paths in,
+typed columns out. They time wend_native too where it is installed (native/README.md);
+nothing else here needs it. For one core: taskset -c 0 python bench/bench.py ...
 
 Every timing is the median of R repeats (min and max shown), each repeat timing
 a loop of N calls; values are nanoseconds per item. Absolute numbers are
@@ -51,6 +54,27 @@ def env_line() -> str:
 def bench(fn, number: int) -> tuple[float, float, float]:
     ts = [t / number * 1e9 for t in timeit.repeat(fn, number=number, repeat=R)]
     return statistics.median(ts), min(ts), max(ts)
+
+
+def interleaved(n: int, cases: dict) -> list[tuple[str, tuple[float, float, float]]]:
+    """Per item of ``n``, each case timed once per round, so that a machine whose speed
+    drifts slows every row alike and the rows can be compared."""
+    for fn in cases.values():
+        fn()  # warm up: imports, caches, thread pools
+    times: dict = {name: [] for name in cases}
+    for _ in range(R):
+        for name, fn in cases.items():
+            times[name].append(timeit.timeit(fn, number=1) / n * 1e9)
+    return [(k, (statistics.median(t), min(t), max(t))) for k, t in times.items()]
+
+
+def native_matcher():
+    """`wend_native.match_columns`, or None where it is not installed."""
+    try:
+        from wend_native import match_columns as native
+    except ImportError:
+        return None
+    return native
 
 
 def table(title: str, rows: list[tuple[str, tuple[float, float, float]]]) -> None:
@@ -247,6 +271,208 @@ def matching() -> None:
     table("Matching one path to typed bindings", rows)
 
 
+# The shard expression's segments after its head. Searching for them from the end
+# of the path, and taking the head as what is left, is about four times as fast in
+# Polars as one regex over the whole path with a group for the head.
+SHARD_TAIL = r"(/data/([^/]+)/chunk_(-?[0-9]+)-of-(-?[0-9]+)\.parquet)$"
+SHARD_COLUMNS = ["root", "split", "idx", "total"]
+
+
+def polars_match(paths, verified: bool = True):
+    """The shard expression's bindings of each path as a frame, null where it
+    does not match: a regex and casts on Polars' streaming engine (all cores),
+    then (``verified``) each row rendered by `resolve_frame` and compared with
+    its path, as `match` verifies a reading.
+
+    The fastest way found in Polars, written by hand for this one layout. It
+    assumes canonical paths and a root longer than "/", and leaves null any path
+    it cannot read, for whatever reason.
+    """
+    import polars as pl
+
+    from wend.frame import resolve_frame
+
+    df = (
+        pl.LazyFrame({"path": paths}, schema={"path": pl.String})
+        .select("path", g=pl.col("path").str.extract_groups(SHARD_TAIL))
+        .select(
+            "path",
+            pl.col("g").struct.rename_fields(["tail", *SHARD_COLUMNS[1:]]),
+        )
+        .unnest("g")
+        .select(
+            "path",
+            pl.when(pl.col("tail").is_not_null())
+            .then(pl.col("path").str.strip_suffix(pl.col("tail")))
+            .alias("root"),
+            "split",
+            pl.col("idx", "total").cast(pl.Int64, strict=False),
+        )
+        .collect(engine="streaming")
+    )
+    if verified:
+        hit = df if df["idx"].null_count() == 0 else df.drop_nulls()
+        # resolve_frame raises if render would refuse a row; the paths here have none.
+        ok = resolve_frame(shard, hit.select(SHARD_COLUMNS)) == hit["path"]
+        assert ok.all()
+    return df
+
+
+def match_columns() -> None:
+    """Many paths to typed columns: every way there is without native code."""
+    n = 20_000 if QUICK else 200_000
+    paths = [
+        f"/mnt/storage/data/split{i % 20}/chunk_{i % 10_000:04d}-of-10000.parquet"
+        for i in range(n)
+    ]
+    rx = re.compile(
+        r"(.*)/data/([^/]+)/chunk_(-?[0-9]+)-of-(-?[0-9]+)\.parquet", re.DOTALL
+    )
+
+    def loop():
+        return [shard.match(p) for p in paths]
+
+    def regex():
+        out = []
+        for p in paths:
+            m = rx.fullmatch(p)
+            out.append((m[1], m[2], int(m[3]), int(m[4])))
+        return out
+
+    want = [(m["root"], m["split"], m["idx"], m["total"]) for m in loop()]
+    assert regex() == want
+    cases = {
+        "wend match, one call per path (verified)": loop,
+        "baseline: hand-written re + int() (unverified)": regex,
+    }
+    native = native_matcher()
+    try:
+        import polars as pl
+    except ImportError:
+        pl = None
+    if native is not None:
+        assert (
+            list(zip(*native(shard, paths).to_pydict().values(), strict=True)) == want
+        )
+        cases |= {
+            "wend_native, list to lists, 1 thread (verified)": (
+                lambda: native(shard, paths, threads=1).to_pydict()
+            ),
+            "wend_native, from a list, 1 thread (verified)": (
+                lambda: native(shard, paths, threads=1)
+            ),
+            "wend_native, from a list (verified)": lambda: native(shard, paths),
+        }
+    if pl is not None:
+        series = pl.Series("path", paths)
+        assert polars_match(series).select(SHARD_COLUMNS).rows() == want
+        cases |= {
+            "Polars, from a list (verified)": lambda: polars_match(paths),
+            "Polars, from a Series (verified)": lambda: polars_match(series),
+            "Polars, from a Series (unverified)": (
+                lambda: polars_match(series, verified=False)
+            ),
+        }
+        if native is not None:
+            assert pl.DataFrame(native(shard, series)).rows() == want
+            cases |= {
+                "wend_native, Series to DataFrame, 1 thread (verified)": (
+                    lambda: pl.DataFrame(native(shard, series, threads=1))
+                ),
+                "wend_native, Series to DataFrame (verified)": (
+                    lambda: pl.DataFrame(native(shard, series))
+                ),
+            }
+    table(f"Paths to typed columns ({n:,} paths; per path)", interleaved(n, cases))
+
+    # A layout that no regex reads exactly: a SubPath, a padded name whose fill the name
+    # may hold, and a repeated parameter. wend has no fast plan for it.
+    n //= 10
+    rel, name = SubPath("rel"), Param("name", type=str)
+    padded = root / rel / T(t"{name:_<12}") / T(t"{name}-{idx:+06d}.bin")
+    bound = padded.bind(root="/mnt/storage")
+    paths = [
+        f"/mnt/storage/a/b/{f'run_{i % 50}':_<12}/run_{i % 50}-{i:+06d}.bin"
+        for i in range(n)
+    ]
+    want = [bound.match(p).bindings for p in paths]
+    cases = {"wend match, one call per path": lambda: [bound.match(p) for p in paths]}
+    if native is not None:
+        columns = native(bound, paths)
+        assert columns.fallback is None and columns.referred == 0
+        assert columns.to_pydict() == {k: [m[k] for m in want] for k in want[0]}
+        cases["wend_native, 1 thread"] = lambda: native(bound, paths, threads=1)
+        cases["wend_native"] = lambda: native(bound, paths)
+    table(
+        f"A layout without a fast plan ({n:,} paths; per path)", interleaved(n, cases)
+    )
+
+
+def walk_columns() -> None:
+    """Files on disk to typed columns: every way there is without native code."""
+    dirs, files = (20, 250) if QUICK else (20, 2_000)
+    n = dirs * files
+    with tempfile.TemporaryDirectory() as tmp:
+        for d in range(dirs):
+            p = Path(tmp, "data", f"split{d}")
+            p.mkdir(parents=True)
+            for i in range(files):
+                (p / f"chunk_{i:04d}-of-{files:04d}.parquet").touch()
+            (p / "README.md").touch()
+        data = f"{tmp}/data"
+
+        def names():
+            return sum(len(os.listdir(f"{data}/{d}")) for d in os.listdir(data))
+
+        def wend_glob():
+            return list(shard.glob(root=tmp))
+
+        def listed():
+            """Every path at the depth the expression has, in path order."""
+            with os.scandir(data) as it:
+                ds = sorted(e.name for e in it if e.is_dir(follow_symlinks=False))
+            return [
+                f"{data}/{d}/{f}" for d in ds for f in sorted(os.listdir(f"{data}/{d}"))
+            ]
+
+        want = [(m["root"], m["split"], m["idx"], m["total"]) for m in wend_glob()]
+        assert len(want) == n
+        cases = {
+            "floor: os.listdir, names only": names,
+            "floor: every path as a str, in order": listed,
+            "wend glob (verified)": wend_glob,
+        }
+        try:
+            import polars as pl
+        except ImportError:
+            pl = None
+        if pl is not None:
+
+            def columnar(verified=True):
+                return polars_match(listed(), verified).drop_nulls()
+
+            assert columnar().select(SHARD_COLUMNS).rows() == want
+            cases |= {
+                "os.listdir + Polars (verified)": columnar,
+                "os.listdir + Polars (unverified)": lambda: columnar(False),
+            }
+        native = native_matcher()
+        if native is not None:
+
+            def walked(threads=None):
+                found = native(shard, listed(), threads=threads)
+                return found if pl is None else pl.DataFrame(found).drop_nulls()
+
+            if pl is not None:
+                assert walked().rows() == want
+            cases |= {
+                "os.listdir + wend_native, 1 thread (verified)": lambda: walked(1),
+                "os.listdir + wend_native (verified)": walked,
+            }
+        rows = interleaved(n, cases)
+        table(f"Files on disk to typed columns ({n:,} matching files; per file)", rows)
+
+
 def shapes() -> None:
     """Matching layouts beyond the README shard: SubPath, other int bases,
     choices, and a string field before other fields."""
@@ -401,8 +627,10 @@ WORKLOADS = {
     "batch": batch,
     "shared": shared,
     "matching": matching,
+    "match_columns": match_columns,
     "shapes": shapes,
     "discovery": discovery,
+    "walk_columns": walk_columns,
     "inference": inference,
     "symbolic": symbolic,
 }

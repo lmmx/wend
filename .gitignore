@@ -11,3 +11,7 @@ wheels/
 
 # Documentation site build output
 /site/
+
+# The native matcher's build output (native/)
+target/
+*.so

@@ -688,8 +688,9 @@ A path given without a kind (no trailing `/`, not a pair) matches layouts of eit
 - On an object store, `check(..., fs=)` cannot tell whether a write would succeed:
   `Writable` and `Creatable` raise `IndeterminateError` there (a refusal on read-only
   filesystems such as HTTP, and a pass on the memory filesystem).
-- The Rust backend sketched in the blog series is not implemented; see the journal for
-  what the measurements say a native backend would need to beat.
+- wend is pure Python. An experimental native matcher for many paths at once is in
+  [`native/`](https://github.com/lmmx/wend/tree/master/native), unreleased and not needed
+  by wend.
 
 Changes between releases (removed names and changed behaviour) are listed in
 [docs/MIGRATING.md](https://github.com/lmmx/wend/blob/master/docs/MIGRATING.md), and each

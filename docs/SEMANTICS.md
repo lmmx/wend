@@ -1261,9 +1261,11 @@ parameter of either expression.
      segments, plus what each *part of varying count* renders: a `SubPath`, a head
      parameter, or a deferred head other than those below. A changed name keeps its
      base's count, since pathlib replaces the last segment and refuses where there is
-     none; a parent has one fewer where its base has a segment of its own; a path made
-     relative to another has the difference of their counts, since pathlib refuses
-     unless the other is a prefix; a join onto a relative path has the sum. Under shared
+     none; a parent has one fewer where its base has a segment on every binding (a path
+     made relative to one of unknown count may be `.`, its own parent, so its parent's
+     count is not known); a path made relative to another has the difference of their
+     counts, since pathlib refuses unless the other is a prefix; a join onto a relative
+     path has the sum. Under shared
      bindings a part alike on both sides by (1) renders one count on both, so it
      cancels; otherwise each side's parts count apart, and a name with a different
      default on each side never cancels. Each part renders no segments or more, so

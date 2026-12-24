@@ -18,6 +18,7 @@ from ._lens import Lens, NoMatchError
 from ._match import Match
 from ._params import Absolute, AnyPath, Kind, Param, Segment, SubPath
 from ._relate import Relation, relate
+from ._runs import Differ, Same, relate_runs
 from ._union import Alt, PathUnion, U
 from .conditions import (
     Absent,
@@ -68,6 +69,7 @@ __all__ = [
     "Confirmed",
     "ContainmentError",
     "Creatable",
+    "Differ",
     "Dir",
     "Exists",
     "File",
@@ -96,6 +98,7 @@ __all__ = [
     "Query",
     "Readable",
     "Relation",
+    "Same",
     "Segment",
     "Step",
     "SubPath",
@@ -112,4 +115,5 @@ __all__ = [
     "counter",
     "glob",
     "relate",
+    "relate_runs",
 ]

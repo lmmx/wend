@@ -30,10 +30,14 @@ Who establishes what:
   own constructor, and each use of a recovered value against its fields;
 - **`Records` itself, once, when it is made**: that the class's fields are the
   expression's parameters and that the two declarations agree. It raises if
-  not, so a mistake in a module-level declaration fails at import. A layout
-  is called with parameters in place of values to find its expression, and
-  then with sample values, to see that it gives the paths the expression
-  does (`_traced`, `_compare`);
+  not, so a mistake in a module-level declaration fails at import;
+- **`Records`, by trying samples**: that a layout gives the paths of the
+  expression found by calling it with parameters in place of values
+  (`_traced`). It is called again with instances made of sample values, and
+  with those given as ``samples``, and a difference raises (`_compare`). This
+  is a test and no proof: a layout must place its fields and decide nothing
+  by them, and one that does so in a way no sample shows is not noticed.
+  ``render`` and ``match`` agree with each other even then;
 - **each match**: that every value is of its field's type, and that the
   instance, built by calling the class, renders to the path. No value is cast.
   An instance that holds the very values the expression read is known to.
@@ -49,13 +53,17 @@ it with a class of those.
 from __future__ import annotations
 
 import dataclasses
+import datetime
+import decimal
 import enum
 import inspect
+import itertools
 import os
 import types
 import typing
+import uuid
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path, PosixPath, PurePath, PurePosixPath
 from typing import (
     TYPE_CHECKING,
@@ -375,9 +383,25 @@ def _traced(cls: type, layout: Any, params: dict[str, Param]) -> Any:
     return e
 
 
+# Sample values of classes that are not made from "a" or 12.
+_SAMPLES: dict[type, tuple[Any, ...]] = {
+    datetime.date: (datetime.date(2026, 1, 2), datetime.date(2025, 12, 31)),
+    datetime.datetime: (
+        datetime.datetime(2026, 1, 2, 3, 4, 5),  # noqa: DTZ001 (as most fields hold)
+        datetime.datetime(2025, 12, 31, tzinfo=datetime.UTC),
+    ),
+    datetime.time: (datetime.time(3, 4, 5), datetime.time(23, 0)),
+    datetime.timedelta: (datetime.timedelta(1), datetime.timedelta(seconds=5)),
+    decimal.Decimal: (decimal.Decimal("1.5"), decimal.Decimal(12)),
+    uuid.UUID: (uuid.UUID(int=1), uuid.UUID(int=2**127)),
+}
+
+
 def _samples(t: _Type, kind: Kind) -> list[Any]:
     """Some values of a field, among them each one that is listed."""
-    out = list(t.listed or t.members)
+    if t.any:
+        return ["a", "b", 12, None]
+    out = list(t.members)
     for c in t.classes:
         if c is types.NoneType:
             out.append(None)
@@ -385,14 +409,108 @@ def _samples(t: _Type, kind: Kind) -> list[Any]:
             out.extend(c)
         elif c is bool:
             out += [True, False]
+        elif c in _SAMPLES:
+            out += _SAMPLES[c]
         else:
             texts = ["a/b", "."] if kind is Kind.SUBPATH else ["a", "b"]
-            for arg in (0, 12) if issubclass(c, (int, float)) else texts:
+            number = issubclass(c, (int, float))
+            for arg in (0, 1, 12, 2000) if number else texts:
                 try:
                     out.append(c(arg))
                 except Exception:  # a class made some other way: no sample
                     break
     return out
+
+
+def _rows(pools: dict[str, list[Any]]) -> Iterator[dict[str, Any]]:
+    """The combinations of the fields' samples: the first of each, then those
+    that differ from it in one field, in two, and so on."""
+    first = {f: v[0] for f, v in pools.items()}
+    for n in range(len(pools) + 1):
+        for fs in itertools.combinations(pools, n):
+            for xs in itertools.product(*(pools[f][1:] for f in fs)):
+                yield {**first, **dict(zip(fs, xs, strict=True))}
+
+
+def _made(cls: Any, row: dict[str, Any]) -> Any:
+    """The instance of a combination, or None if the class refuses it."""
+    try:
+        return cls(**row)
+    except Exception:
+        return None
+
+
+def _accepted(cls: Any, pools: dict[str, list[Any]]) -> dict[str, Any] | None:
+    """The first combination of samples that the class accepts."""
+    tries = itertools.islice(_rows(pools), 1000)
+    return next((row for row in tries if _made(cls, row) is not None), None)
+
+
+_COMBINED = 200
+
+
+def _sample_rows(
+    cls: Any, fields: dict[str, _Type], kinds: dict[str, Kind], given: list[Any]
+) -> Iterator[dict[str, Any]]:
+    """Combinations of values that the class accepts: one at least with each
+    sample of each field, and then up to `_COMBINED` that differ in several
+    fields, those that differ in type (None, for one) first.
+
+    RecordError if a field was left untried: no value of one of its classes
+    is known or accepted or, unless there are ``given`` instances to say what
+    the class accepts, a value its annotation lists is refused."""
+    envs = [object_bindings(g) for g in given]
+    pools = {
+        f: [e[f] for e in envs if f in e] + _samples(t, kinds[f])
+        for f, t in fields.items()
+    }
+
+    def untried(f: str, what: str) -> RecordError:
+        return RecordError(
+            f"The layout of {cls.__name__} cannot be tried: no instance with"
+            f" {what} for {f!r} could be made. Give some instances of"
+            f" {cls.__name__} as samples=[...]"
+        )
+
+    def of(c: type) -> str:
+        return "None" if c is types.NoneType else f"a {c.__name__}"
+
+    for f, t in fields.items():
+        for c in t.classes:
+            if not any(isinstance(x, c) for x in pools[f]):
+                raise untried(f, of(c))
+    base = _accepted(cls, pools)
+    if base is None:
+        raise untried(next(iter(fields), ""), "any sample")
+    # From here on, a sample is tried beside values known to be accepted.
+    pools = {
+        f: [base[f], *(x for x in v if x is not base[f])] for f, v in pools.items()
+    }
+    for f, t in fields.items():
+        tried = []
+        for x in pools[f]:
+            row = _accepted(cls, {**{g: [v] for g, v in base.items()}, f: [x]})
+            if row is None:
+                row = _accepted(cls, {**pools, f: [x]})
+            if row is not None:
+                tried.append(x)
+                yield row
+            elif not given and (
+                x is None or isinstance(x, (bool, enum.Enum)) or not t.classes
+            ):
+                raise untried(f, show(x))
+        for c in t.classes:
+            if not (given and c is types.NoneType) and not any(
+                isinstance(x, c) for x in tried
+            ):
+                raise untried(f, of(c))
+    by_type = {
+        f: [next(x for x in v if type(x) is c) for c in dict.fromkeys(map(type, v))]
+        for f, v in pools.items()
+    }
+    yield from itertools.islice(
+        itertools.chain(_rows(by_type), _rows(pools)), _COMBINED
+    )
 
 
 def _outcome(render: Callable[[], str]) -> str | None:
@@ -402,20 +520,15 @@ def _outcome(render: Callable[[], str]) -> str | None:
         return None
 
 
-def _compare(cls: Any, layout: Any, expr: Any, samples: dict[str, list[Any]]) -> None:
+def _compare(
+    cls: Any, layout: Any, expr: Any, rows: Iterator[dict[str, Any]], given: list[Any]
+) -> None:
     """Raise RecordError if ``layout`` of an instance and ``expr`` with its
-    fields give different paths, for instances made of ``samples``: a layout
-    that asks ``s.run is None`` was traced on one side of its question only.
-    Each sample of a field is tried with the first of every other."""
-    if not all(samples.values()):
-        return  # a class with no sample: nothing to try
-    first = {f: v[0] for f, v in samples.items()}
-    rows = [first, *({**first, f: x} for f, v in samples.items() for x in v[1:])]
-    for row in rows:
-        try:
-            record = cls(**row)
-        except Exception:  # noqa: S112 (the class refuses the sample)
-            continue
+    fields give different paths, for the ``given`` instances and those made
+    of ``rows``: a layout that asks ``s.run is None`` was traced on one side
+    of its question only."""
+    made = (_made(cls, row) for row in rows)
+    for record in itertools.chain(given, (r for r in made if r is not None)):
         env = object_bindings(record)
         want = _outcome(lambda env=env: expr.render(env))
         try:
@@ -424,10 +537,11 @@ def _compare(cls: Any, layout: Any, expr: Any, samples: dict[str, list[Any]]) ->
             raise RecordError(
                 f"The layout of {cls.__name__} fails for {record!r}: {err}"
             ) from err
-        if want is not None and got != want:
+        if got != want:
+            gives = ["no path" if x is None else repr(x) for x in (got, want)]
             raise RecordError(
                 f"The layout of {cls.__name__} is not one path: for {record!r} it"
-                f" gives {got!r}, and {want!r} by {expr.pattern!r}"
+                f" gives {gives[0]}, and {gives[1]} by {expr.pattern!r}"
             )
 
 
@@ -613,8 +727,14 @@ class Records(Generic[S, B, E]):  # noqa: UP046
     @overload
     def __init__(self, cls: Callable[S, B], layout: E) -> None: ...
     @overload
-    def __init__(self, cls: Callable[S, B], layout: Callable[[B], E]) -> None: ...
-    def __init__(self, cls: Any, layout: Any) -> None:
+    def __init__(
+        self,
+        cls: Callable[S, B],
+        layout: Callable[[B], E],
+        *,
+        samples: Iterable[B] = (),
+    ) -> None: ...
+    def __init__(self, cls: Any, layout: Any, *, samples: Iterable[Any] = ()) -> None:
         fields = self._fields = _fields(cls)
         self.cls = cls
         if isinstance(layout, PathExpr):
@@ -635,8 +755,11 @@ class Records(Generic[S, B, E]):  # noqa: UP046
             }
             # Called again, so that it is what the layout says and not a binding.
             self.expr = _traced(cls, layout, refined)
-            samples = {n: _samples(t, kinds[n]) for n, t in fields.items()}
-            _compare(cls, layout, self.expr, samples)
+            given = list(samples)
+            if not all(isinstance(g, cls) for g in given):
+                raise RecordError(f"samples: not all are a {cls.__name__}")
+            rows = _sample_rows(cls, fields, kinds, given)
+            _compare(cls, layout, self.expr, rows, given)
         else:
             raise RecordError(f"{layout!r} is neither a path expression nor a layout")
         self._text, self._read = _generate(cls, fields, self.expr)

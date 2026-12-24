@@ -52,16 +52,31 @@ Untreated, that is a cast in disguise: it would trace as `{root}/b` for every sp
 - **After tracing**, the layout is called as the ordinary function it is, on sample instances,
   and must give the path the expression gives. The samples include every member of a `Literal`
   or enumeration, both `bool`s, and `None` where it is allowed. This catches the questions a
-  parameter cannot refuse: `s.run is None` and `isinstance(s.idx, int)`.
+  parameter cannot refuse: `s.run is None`, `isinstance(s.idx, int)`, and `s.level.name`, which
+  a parameter answers with its own name.
 
 Both raise `RecordError` where the `Records` is made. `tests/records_test.py` has a layout for
 each of these ways.
 
-**What is left.** A question that no sample answers differently (`s.name is SENTINEL`, or a
-helper that catches the refusal) is not seen. The sample check is a test and not a proof. What
-stays certain is that `render` and `match` agree with each other, since both use the one
-expression. A class none of whose samples can be made (its constructor refuses them) gets the
-first check only.
+**[Refuted]** The first version of the second check had holes, found in review. It was skipped
+for the whole class if one field had no sample, as a `date` or a `UUID` had none, so a layout
+that dropped `run` where it was `None` was traced as `r/{day}/{run}` and gave `r/2026-01-02/None`.
+It varied one field at a time, so `s.a is None and s.b is None` passed. And it varied them from
+one instance, so a class that refused that instance was hardly tried. Now:
+- there are samples of `date`, `datetime`, `time`, `timedelta`, `Decimal` and `UUID`;
+- the samples are varied around an instance that the class accepts, each value of each field at
+  least once, then up to 200 combinations of several fields, `None` first;
+- what cannot be tried raises: a field of a class that `Records` cannot make, or a listed value
+  that the class always refuses. `Records(cls, layout, samples=[...])` takes instances that
+  answer for it.
+
+**What is left.** The sample check is a test and not a proof. **[Measured]** In 4,500 random
+classes of one to seven fields, with a layout that goes another way for one value of one field,
+or of two or three at once, those of one field were all noticed (2,294), and those of two and
+three were missed 2 times in 1,327 and 15 in 421. The 4,500 plain layouts were all accepted.
+A question that no sample answers differently (`s.name is SENTINEL`, or a helper that catches
+the refusal) is not noticed at all. What stays certain is that `render` and `match` agree with
+each other, since both use the one expression.
 
 ## 3. Where the time went
 
@@ -76,7 +91,8 @@ first check only.
 | a `NamedTuple` | 2.5 | 7.6 | |
 | a Pydantic model | 3.4 | 8.5 | |
 
-Making a `Records` takes 1 to 2 ms, once.
+Making a `Records` takes about 2 ms, once, and up to 17 for eight optional fields, which have
+the most combinations to try.
 
 - **Checks** of each field are generated for the class, exact type first. `render` is faster than
   the dynamic one because it goes straight to the compiled function, as `compile()` would.

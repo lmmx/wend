@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import enum
 from collections import namedtuple
-from dataclasses import InitVar, dataclass
+from dataclasses import InitVar, dataclass, make_dataclass
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict
+from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict, cast
+from uuid import UUID
 
 import attr
 import attrs
@@ -434,6 +437,104 @@ def test_a_layout_that_asks_what_a_value_is_is_refused():
         Records(Day, by_none)
     with pytest.raises(RecordError, match="is not one path"):
         Records(Shard, by_type)
+
+
+def drop_none(s: Any) -> PathExpr:
+    day = P("r") / T(t"{s.day}")
+    return day if s.run is None else day / T(t"{s.run}")
+
+
+@pytest.mark.parametrize(
+    "of", [date, datetime, time, timedelta, UUID, Decimal, Any, object]
+)
+def test_a_layout_is_tried_beside_a_field_of_any_class(of: Any):
+    cls = make_dataclass("R", [("day", of), ("run", int | None)])
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, drop_none)
+    whole = make_dataclass("R", [("day", of), ("run", int)])
+    Records(whole, lambda s: P("r") / T(t"{s.day}-{s.run}"))
+
+
+def test_a_layout_does_not_read_the_parameter():
+    # A Param has a name of its own, and so has a member of an Enum.
+    cls = make_dataclass("R", [("day", date), ("lv", Level)])
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, lambda s: P("r") / T(t"{s.day}{s.lv}") / T(t"{s.lv.name}"))
+
+
+def test_a_layout_that_asks_about_several_fields_is_refused():
+    names = ["a", "b", "c"]
+    cls = make_dataclass("R", [(n, int | None) for n in names])
+
+    def layout(s: Any) -> PathExpr:
+        if s.a is None and s.b is None and s.c is None:
+            return P("r/none")
+        return P("r") / T(t"{s.a}") / T(t"{s.b}") / T(t"{s.c}")
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(cls, layout)
+
+
+def test_a_layout_is_tried_with_what_the_class_accepts():
+    @dataclass
+    class Month:
+        day: int
+        end: int
+        run: int | None
+
+        def __post_init__(self) -> None:
+            if not 1 <= self.day < self.end:
+                raise ValueError(self.day)
+
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Month, lambda s: drop_none(s) / T(t"{s.end}"))
+    r = Records(Month, lambda s: P("r") / T(t"{s.day}-{s.end}-{s.run}"))
+    assert r.match("r/1-2-3") == Month(1, 2, 3)
+
+
+class Tag:
+    def __init__(self, *, text: str) -> None:
+        self.text = text
+
+    def __str__(self) -> str:
+        return self.text
+
+
+@dataclass
+class Tagged:
+    day: Tag | None
+    run: int | None
+
+
+def test_a_layout_that_cannot_be_tried_is_refused():
+    @dataclass
+    class Late:
+        year: int
+        split: Literal["train", "val"]
+
+        def __post_init__(self) -> None:
+            if self.year < 3000 or self.split == "val":
+                raise ValueError(self.year)
+
+    def tagged(s: Any) -> PathExpr:
+        return P("r") / T(t"{s.day}-{s.run}")
+
+    def late(s: Any) -> PathExpr:
+        return P("r") / T(t"{s.year}-{s.split}")
+
+    tag = Tagged(Tag(text="x"), 3)
+    with pytest.raises(RecordError, match=r"a Tag for 'day'.*samples"):
+        Records(Tagged, tagged)
+    assert Records(Tagged, tagged, samples=[tag]).text(tag) == "r/x-3"
+    with pytest.raises(RecordError, match="is not one path"):
+        Records(Tagged, drop_none, samples=[tag])
+
+    with pytest.raises(RecordError, match="samples"):
+        Records(Late, late)
+    r = Records(Late, late, samples=[Late(3001, "train")])
+    assert r.match("r/3002-train") == Late(3002, "train")
+    with pytest.raises(RecordError, match="not all are a Late"):
+        Records(Late, late, samples=cast("Any", [tag]))
 
 
 # -- the short way through match gives what the long way does ------------------

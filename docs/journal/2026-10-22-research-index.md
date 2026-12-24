@@ -471,11 +471,13 @@ The evidence is of four kinds, and each runs in a different place:
 
 The scripts are:
 - the benchmarks and probes of each entry;
-- `experiments/typed_core/check.py` (both checkers against the markers);
-- the mutation harness.
+- the typed harnesses, `experiments/typed_core/{check,soundness,pipelines,mutants}.py`
+  (Pyright and ty, against markers and against what generated programs do);
+- the mutation harness of `experiments/mutation`.
 
-None of them runs in CI. A figure from one is **[Measured]** on the machine and date its
-entry names, not continuously checked.
+Only the typed harnesses run in CI (the `types` job, since 2026-12-24). Any other
+figure is **[Measured]** on the machine and date its entry names, not continuously
+checked.
 
 **Kernels.** The tests have run on three: Linux 6.18 here, 6.17 on CI, and 7.0 on CI's
 newer runner image. Mechanisms were read in the 6.18, 6.19 and 7.0 sources. GitHub moves

@@ -1,4 +1,4 @@
-# 2026-12-24: A search for builtin values (#152)
+# 2026-12-24: A search for builtin values (#153)
 
 #136 put the oracle behind `relate(..., thorough=True)`. With `builtin_values=True` it
 left most of the `"unknown"` relations under independent bindings unknown: the oracle makes

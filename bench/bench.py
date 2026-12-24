@@ -5,7 +5,8 @@ Run with: uv run python bench/bench.py [--quick] [workload ...]
 Workloads: single, batch, shared, matching, match_columns, shapes, discovery,
 walk_columns, inference, symbolic (all by default). match_columns and
 walk_columns are the boundaries a native backend is judged on (#37): paths in,
-typed columns out.
+typed columns out. They time wend_native too where it is installed (native/README.md);
+nothing else here needs it. For one core: taskset -c 0 python bench/bench.py ...
 
 Every timing is the median of R repeats (min and max shown), each repeat timing
 a loop of N calls; values are nanoseconds per item. Absolute numbers are
@@ -53,6 +54,27 @@ def env_line() -> str:
 def bench(fn, number: int) -> tuple[float, float, float]:
     ts = [t / number * 1e9 for t in timeit.repeat(fn, number=number, repeat=R)]
     return statistics.median(ts), min(ts), max(ts)
+
+
+def interleaved(n: int, cases: dict) -> list[tuple[str, tuple[float, float, float]]]:
+    """Per item of ``n``, each case timed once per round, so that a machine whose speed
+    drifts slows every row alike and the rows can be compared."""
+    for fn in cases.values():
+        fn()  # warm up: imports, caches, thread pools
+    times: dict = {name: [] for name in cases}
+    for _ in range(R):
+        for name, fn in cases.items():
+            times[name].append(timeit.timeit(fn, number=1) / n * 1e9)
+    return [(k, (statistics.median(t), min(t), max(t))) for k, t in times.items()]
+
+
+def native_matcher():
+    """`wend_native.match_columns`, or None where it is not installed."""
+    try:
+        from wend_native import match_columns as native
+    except ImportError:
+        return None
+    return native
 
 
 def table(title: str, rows: list[tuple[str, tuple[float, float, float]]]) -> None:
@@ -319,33 +341,71 @@ def match_columns() -> None:
 
     want = [(m["root"], m["split"], m["idx"], m["total"]) for m in loop()]
     assert regex() == want
-    rows = [
-        ("wend match, one call per path (verified)", bench(loop, 1)),
-        ("baseline: hand-written re + int() (unverified)", bench(regex, 1)),
-    ]
+    cases = {
+        "wend match, one call per path (verified)": loop,
+        "baseline: hand-written re + int() (unverified)": regex,
+    }
+    native = native_matcher()
     try:
         import polars as pl
-
+    except ImportError:
+        pl = None
+    if native is not None:
+        assert (
+            list(zip(*native(shard, paths).to_pydict().values(), strict=True)) == want
+        )
+        cases |= {
+            "wend_native, list to lists, 1 thread (verified)": (
+                lambda: native(shard, paths, threads=1).to_pydict()
+            ),
+            "wend_native, from a list, 1 thread (verified)": (
+                lambda: native(shard, paths, threads=1)
+            ),
+            "wend_native, from a list (verified)": lambda: native(shard, paths),
+        }
+    if pl is not None:
         series = pl.Series("path", paths)
         assert polars_match(series).select(SHARD_COLUMNS).rows() == want
-        rows += [
-            (
-                "Polars, from a list (verified)",
-                bench(lambda: polars_match(paths), 1),
+        cases |= {
+            "Polars, from a list (verified)": lambda: polars_match(paths),
+            "Polars, from a Series (verified)": lambda: polars_match(series),
+            "Polars, from a Series (unverified)": (
+                lambda: polars_match(series, verified=False)
             ),
-            (
-                "Polars, from a Series (verified)",
-                bench(lambda: polars_match(series), 1),
-            ),
-            (
-                "Polars, from a Series (unverified)",
-                bench(lambda: polars_match(series, verified=False), 1),
-            ),
-        ]
-    except ImportError:
-        pass
-    rows = [(name, tuple(x / n for x in t)) for name, t in rows]  # type: ignore[misc]
-    table(f"Paths to typed columns ({n:,} paths; per path)", rows)
+        }
+        if native is not None:
+            assert pl.DataFrame(native(shard, series)).rows() == want
+            cases |= {
+                "wend_native, Series to DataFrame, 1 thread (verified)": (
+                    lambda: pl.DataFrame(native(shard, series, threads=1))
+                ),
+                "wend_native, Series to DataFrame (verified)": (
+                    lambda: pl.DataFrame(native(shard, series))
+                ),
+            }
+    table(f"Paths to typed columns ({n:,} paths; per path)", interleaved(n, cases))
+
+    # A layout that no regex reads exactly: a SubPath, a padded name whose fill the name
+    # may hold, and a repeated parameter. wend has no fast plan for it.
+    n //= 10
+    rel, name = SubPath("rel"), Param("name", type=str)
+    padded = root / rel / T(t"{name:_<12}") / T(t"{name}-{idx:+06d}.bin")
+    bound = padded.bind(root="/mnt/storage")
+    paths = [
+        f"/mnt/storage/a/b/{f'run_{i % 50}':_<12}/run_{i % 50}-{i:+06d}.bin"
+        for i in range(n)
+    ]
+    want = [bound.match(p).bindings for p in paths]
+    cases = {"wend match, one call per path": lambda: [bound.match(p) for p in paths]}
+    if native is not None:
+        columns = native(bound, paths)
+        assert columns.fallback is None and columns.referred == 0
+        assert columns.to_pydict() == {k: [m[k] for m in want] for k in want[0]}
+        cases["wend_native, 1 thread"] = lambda: native(bound, paths, threads=1)
+        cases["wend_native"] = lambda: native(bound, paths)
+    table(
+        f"A layout without a fast plan ({n:,} paths; per path)", interleaved(n, cases)
+    )
 
 
 def walk_columns() -> None:
@@ -377,31 +437,39 @@ def walk_columns() -> None:
 
         want = [(m["root"], m["split"], m["idx"], m["total"]) for m in wend_glob()]
         assert len(want) == n
-        rows = [
-            ("floor: os.listdir, names only", bench(names, 1)),
-            ("floor: every path as a str, in order", bench(listed, 1)),
-            ("wend glob (verified)", bench(wend_glob, 1)),
-        ]
+        cases = {
+            "floor: os.listdir, names only": names,
+            "floor: every path as a str, in order": listed,
+            "wend glob (verified)": wend_glob,
+        }
         try:
-            import polars  # noqa: F401
+            import polars as pl
+        except ImportError:
+            pl = None
+        if pl is not None:
 
             def columnar(verified=True):
                 return polars_match(listed(), verified).drop_nulls()
 
             assert columnar().select(SHARD_COLUMNS).rows() == want
-            rows += [
-                (
-                    "os.listdir + Polars (verified)",
-                    bench(columnar, 1),
-                ),
-                (
-                    "os.listdir + Polars (unverified)",
-                    bench(lambda: columnar(False), 1),
-                ),
-            ]
-        except ImportError:
-            pass
-        rows = [(name, tuple(x / n for x in t)) for name, t in rows]  # type: ignore[misc]
+            cases |= {
+                "os.listdir + Polars (verified)": columnar,
+                "os.listdir + Polars (unverified)": lambda: columnar(False),
+            }
+        native = native_matcher()
+        if native is not None:
+
+            def walked(threads=None):
+                found = native(shard, listed(), threads=threads)
+                return found if pl is None else pl.DataFrame(found).drop_nulls()
+
+            if pl is not None:
+                assert walked().rows() == want
+            cases |= {
+                "os.listdir + wend_native, 1 thread (verified)": lambda: walked(1),
+                "os.listdir + wend_native (verified)": walked,
+            }
+        rows = interleaved(n, cases)
         table(f"Files on disk to typed columns ({n:,} matching files; per file)", rows)
 
 

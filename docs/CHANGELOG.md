@@ -49,6 +49,13 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   parameters and gives another `Step`, with each path's conditions and tags kept. One
   declaration then gives a step for each run, for `EffectGraph` to relate.
 
+- **`relate_runs`** (#PRNUM). `relate_runs(out, out, Same("root"), Differ("year", "month"))`
+  says whether two different runs may write one path, without listing the runs.
+  `"never"` is a proof for values of builtin types, and `"sometimes"` comes with two runs
+  that meet. `relate` is unchanged: it ties the names two paths share, and
+  `relate_runs` frees each name no constraint mentions
+  ([SEMANTICS.md §15.7](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#157-two-different-runs)).
+
 ### Fixed
 
 - **`relate` gives the same answers whatever `PYTHONHASHSEED` is** (#126). Whether a

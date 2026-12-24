@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 from wend import (
     Absent,
     Creatable,
+    Differ,
     Exists,
     File,
     Listable,
@@ -21,22 +22,21 @@ from wend import (
     Param,
     PathExistsError,
     Readable,
+    Same,
     Segment,
     Step,
     SubPath,
     T,
     Under,
     relate,
+    relate_runs,
 )
 from wend._experimental.runs import (
-    Differ,
     Output,
     Runs,
-    Same,
     between,
     differ,
     kinds,
-    relate_runs,
 )
 from wend.effects import EffectGraph
 from wend.lineage import Ledger
@@ -541,6 +541,18 @@ def test_an_untyped_step_writes_beside_closed_outputs(lake):
         run["done"].touch()
     assert run.confirmed is not None and run.confirmed["done"].path == run["done"]
     assert len(ledger.records()) == 2
+
+
+def test_a_union_relates_as_its_alternatives_do():
+    at = [Same("root"), Differ("a")]
+    named, fixed = R / T(t"{a}.csv"), R / "all.csv"
+    assert relate_runs(named | (R / a / b), named, *at).same == "never"
+    r = relate_runs(named | fixed, fixed, *at)
+    (ex,) = r.examples
+    assert r.same == "sometimes" and ex.a_path == ex.b_path  # and never "always"
+    assert relate_runs(fixed, fixed, *at).same == "always"
+    assert r.assumptions == {"builtin_values"}
+    assert relate_runs("x/y", "x").inside == "always"  # path strings too
 
 
 # -- outputs a run may not make, and files it replaces ------------------------------

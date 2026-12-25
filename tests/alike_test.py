@@ -573,11 +573,11 @@ def test_analyses_and_matching_do_not_warn_of_values_nobody_bound(tmp_path):
     assert found == [1] and said == set()
 
 
-@pytest.mark.parametrize("declared", [{"type": int}, {"type": int, "choices": [1, 2]}])
-def test_relate_runs_neither_warns_nor_answers_by_the_warning_filter(declared):
-    # Its search renders runs of its own: at True, `n` meets the text "True"
-    root = P(Param("root"))
-    a, b = root / Param("a"), root / Param("n", **declared)
+@pytest.mark.parametrize("choices", [None, [1, 2], range(1, 4)])
+@pytest.mark.parametrize("below", [P(Param("root")), P(Param("root")) / "raw"])
+def test_relate_runs_neither_warns_nor_answers_by_the_warning_filter(below, choices):
+    # Its search renders runs of its own, some of them (not every case here) at n=True
+    a, b = below / Param("a"), below / Param("n", type=int, choices=choices)
 
     def ask():
         return relate_runs(a, b, Same("root"), Differ("a"))

@@ -1452,6 +1452,21 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
 
         return glob(self, mapping, **kw)
 
+    def glob_pattern(self, mapping: Any = None, /, **kw: Any) -> str:
+        """A glob pattern that every path this expression renders matches, for
+        code that lists files itself (``allow_patterns``, ``scan_parquet``).
+
+        Each run of fields within a segment is one ``*``, and literal ``*``,
+        ``?`` and ``[`` are escaped. A pattern may match other paths too
+        (``{n:04d}`` is ``*``): `match` tells them apart, and reads the
+        bindings. As for `glob`, the head must be bound or literal, and
+        defaults are not applied. A `SubPath` must be bound, since no pattern
+        for any number of segments means the same to every reader of globs.
+        """
+        from ._fs import glob_pattern
+
+        return glob_pattern(self, _make_env(mapping, kw))
+
     def compile(self) -> Any:
         """Compile to a specialised Python function, cached on the expression."""
         return self._compiled

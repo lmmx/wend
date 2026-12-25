@@ -11,7 +11,9 @@ walk reads the tree through a `wend.fs.FileSystem`: the local disk, unless
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable, Iterator
+from glob import escape
 from typing import Any, Literal
 
 from ._expr import (
@@ -21,6 +23,7 @@ from ._expr import (
     Root,
     Seg,
     Splice,
+    _combine,
     _make_env,
     _Rel,
     _render_deferred,
@@ -179,27 +182,7 @@ def _glob(
     if kind not in (None, "file", "dir"):
         raise ValueError("kind must be None, 'file' or 'dir'")
     e = expr.bind(given) if given else expr
-    h = e.head
-    if isinstance(h, _Rel):
-        base = "."
-    elif isinstance(h, Root):
-        base = h.anchor
-    elif isinstance(h, HeadParam):
-        hint = (
-            " (glob does not apply defaults; e.bind(e.defaults) does)"
-            if h.param.has_default
-            else ""
-        )
-        raise NotStaticError(
-            f"Bind {h.param.name!r} (the root of {e.pattern!r}) before globbing{hint}"
-        )
-    else:
-        assert isinstance(h, Deferred)
-        if PathExpr(h).param_names:
-            raise NotStaticError(
-                f"The start of {e.pattern!r} depends on unbound parameters"
-            )
-        base = _render_deferred(h, {})
+    base = _static_base(e)
     # The walk starts below the fixed prefix: the head and the literal
     # segments after it, which are resolved like any other path.
     parts = e.parts
@@ -225,6 +208,49 @@ def _glob(
         on_ambiguous,
         fs,
     )
+
+
+def _static_base(e: PathExpr) -> str:
+    """The path of ``e``'s head, which must not depend on a parameter."""
+    h = e.head
+    if isinstance(h, _Rel):
+        return "."
+    if isinstance(h, Root):
+        return h.anchor
+    if isinstance(h, HeadParam):
+        hint = (
+            " (glob does not apply defaults; e.bind(e.defaults) does)"
+            if h.param.has_default
+            else ""
+        )
+        raise NotStaticError(
+            f"Bind {h.param.name!r} (the root of {e.pattern!r}) before globbing{hint}"
+        )
+    assert isinstance(h, Deferred)
+    if PathExpr(h).param_names:
+        raise NotStaticError(
+            f"The start of {e.pattern!r} depends on unbound parameters"
+        )
+    return _render_deferred(h, {})
+
+
+def glob_pattern(expr: PathExpr, given: dict[str, Any]) -> str:
+    """`PathExpr.glob_pattern`, once its bindings are gathered."""
+    e = expr.bind(given) if given else expr
+    base = _static_base(e)
+    segs = []
+    for part in e.parts:
+        if isinstance(part, Splice):
+            raise NotStaticError(
+                f"Bind {part.param.name!r}, a SubPath, for a glob pattern of"
+                f" {e.pattern!r}: readers of globs differ on what matches any"
+                " number of segments"
+            )
+        text = "".join(escape(p) if isinstance(p, str) else "*" for p in part.pieces)
+        # Adjacent fields are one `*`, as `**` alone in a segment is recursive.
+        # A literal `*` is `[*]` by now.
+        segs.append(re.sub(r"\*\*+", "*", text))
+    return _combine(escape(base), segs)
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:

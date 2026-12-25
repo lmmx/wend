@@ -191,6 +191,23 @@ data/tiny/test/shard-00002-of-00003.parquet 3
 Bindings given to `glob` fix those parameters before the walk, so this call lists only
 `data/tiny`.
 
+## Patterns for code that lists files itself
+
+Some libraries take a glob pattern and do the listing: `allow_patterns` in
+`huggingface_hub`, or `scan_parquet` in Polars.
+[`glob_pattern`][wend.PathExpr.glob_pattern] writes one from the expression, so the layout
+is not spelled a second time:
+
+```pycon
+>>> shard.glob_pattern(root="data", dataset="tiny")
+'data/tiny/*/shard-*-of-*.parquet'
+```
+
+Every path the expression renders matches the pattern. Other paths may match too, since
+`*` does not check a number's padding, so read what comes back with `match`. In code that
+matches with `fnmatch`, as `huggingface_hub` does, `*` also crosses `/`. `glob.glob` skips
+names that begin with a dot unless given `include_hidden=True`.
+
 ## Numbered files without a total
 
 A log directory grows one file at a time, so its names have no total. Without

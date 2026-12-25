@@ -9,6 +9,11 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ### New
 
+- **`PathExpr.glob_pattern()`** (#141) gives a glob pattern that every path of an expression
+  matches, for code that lists files itself: `allow_patterns` of `huggingface_hub`,
+  `pl.scan_parquet`, `HfFileSystem.glob`. Without it such a pattern is a second spelling
+  of the layout, kept in step by hand. Literal wildcards are escaped, and an unbound head
+  or `SubPath` raises `NotStaticError`.
 - **`builtin_values=True` relates a field in either role** (#125). A parameter alone in
   a segment (`P(root) / split`, or `T(t"{split}")`) and the same parameter plainly in
   text (`T(t"{split}.json")`) render one text for a value of a builtin type. With

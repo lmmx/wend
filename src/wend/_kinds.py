@@ -1,6 +1,6 @@
 """What the type of an expression says it declares, and the evidence a
-check produces (research branch; see docs/journal/2026-10-22-typed-core.md
-and docs/journal/2026-10-22-evidence.md).
+check produces (docs/SEMANTICS.md §10.2 and §10.3; how it was found is in
+docs/journal/2026-10-22-typed-core.md and docs/journal/2026-10-22-evidence.md).
 
 `PathExpr` has three phantom type parameters, a Hoare triple's {C} e {Q}:
 

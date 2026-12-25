@@ -3,7 +3,7 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
-## From 0.5 to the next release
+## From 0.5 to 0.6
 
 | change | 0.5 | now | why |
 |---|---|---|---|
@@ -18,8 +18,15 @@ the behaviour it changed, and why. Newest first.
 | `choices=[1, True]`: listed choices that are equal but differ in type or `repr` | the first kept, silently | the same, with a `WendWarning` | the other was declared and lost; a later release will refuse it (#95) |
 | `match` and `glob` for `type=SomeEnum` whose members are not read by `SomeEnum(text)` (`Colour.RED`, an `IntEnum`'s `1`), and `type=Path` at a head or in a `SubPath` | no match | the member, or a `Path` | `render` wrote those paths (#95) |
 | `match` where two members of declared `Enum`s render alike: under a spec (`{split:.1}` for `train` and `t`), or as equal members of two classes (`type=I \| J`) | the one read by its value, or no match | `AmbiguousMatchError` | both render the path (#95) |
+| `match` where a `Decimal` or `float` choice has a spec for numbers (`{c:+}` for `Decimal("1.5")`) | no match | the choice | `render` wrote those paths (#95) |
+| `joinpath` below an expression that declares `File` | accepted by type checkers, refused when run | an error to a type checker, as `/` is | nothing lies below a file |
+| `relate`, and so `EffectGraph`, on paths it left `"unknown"` | `"unknown"`, counted as a possible link | often `"never"`, so a graph may have fewer links and wider `stages()`; rarely the reverse, a `"sometimes"` now `"unknown"`, which still counts as a link | more is proved (#119's samples lose over a thousand `"unknown"`s to #127, #128 and #131) |
 
 ### Finding and fixing `WendWarning`s
+
+`WendWarning` is a `FutureWarning`, so Python shows it by default, and a test suite that turns every
+warning into an error (pytest's `filterwarnings = error`) fails where a test binds such a value. To
+see them without failing, add `"default::wend.WendWarning"` after `"error"`.
 
 A `WendWarning` changes no path in this release. To find what a later release will refuse, run the
 program or its tests with the warnings as errors:

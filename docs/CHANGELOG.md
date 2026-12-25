@@ -7,8 +7,53 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+This release asks questions of a pipeline's *runs*: `Step.bind` turns one declared step into
+a step for each run, and `relate_runs` says whether two different runs may write one path,
+before either starts. It also makes more of what wend renders read back, and warns where a
+value will not.
+
+**Before upgrading:**
+- A test suite that turns warnings into errors may fail on the new `WendWarning`. It marks
+  bindings a later release will refuse, most often `1.0` where `1` was declared, as pandas
+  gives for an integer column with missing values.
+- `with_stem` and `with_name` now refuse bindings that name a path `..`, and evidence checked on
+  another filesystem no longer opens as a local file.
+
+[MIGRATING.md](https://github.com/lmmx/wend/blob/master/docs/MIGRATING.md#from-05-to-06) lists
+every change in behaviour, and how to find the code it affects.
+
+What `relate`, `relate_runs` and `EffectGraph` prove is about declared paths, compared as
+text. They do not look at a disk, nor check that a step does what it declares.
+
 ### New
 
+- **`Step.bind`** (#138). `step.bind(root="/data", day="mon")` fixes some of a step's
+  parameters and gives another `Step`, with each path's conditions and tags kept. One
+  declaration then gives a step for each run, for `EffectGraph` to relate.
+- **`relate_runs`** (#150). `relate_runs(out, out, Same("root"), Differ("year", "month"))`
+  says whether two different runs may write one path, without listing the runs.
+  `"never"` is a proof for values of builtin types, and `"sometimes"` comes with two runs
+  that meet. `relate` is unchanged: it ties the names two paths share, and
+  `relate_runs` frees each name no constraint mentions
+  ([SEMANTICS.md §15.7](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#157-two-different-runs)).
+- **`WendWarning`: values that render unlike their declaration** (#95). `choices` accepts
+  what equals a choice and `type` what is an instance, so `1.0` for `choices={1}` rendered
+  `x/1.0` and `True` for `type=int` rendered `x/True`, which nothing reads back. Paths do
+  not change, but such a binding now warns, on every route that renders or binds, and a
+  later release will refuse it. A value that renders as its choice does (`Split.TRAIN`
+  for `"train"`, `True` in `{n:d}`) is fine. Listing equal choices of different types,
+  such as `[1, True]`, warns too. [MIGRATING.md](https://github.com/lmmx/wend/blob/master/docs/MIGRATING.md#finding-and-fixing-wendwarnings)
+  says how to find and fix
+  them.
+- **`relate(..., thorough=True)`** (#136). Where wend's rules leave a relation
+  `"unknown"`, or only `"sometimes"`, it is decided on automata of what each side can
+  render (the language oracle of #129 to #135, now `wend._languages`). Its `"never"`
+  is a proof; its `"sometimes"` and `"always"` come with a binding wend renders. The work
+  is bounded by a count of steps, not a time, so answers stay a function of the
+  expressions, but a pair can take seconds. `EffectGraph(..., thorough=True)` relates its
+  ports so, and is slow on a large graph. On #119's samples, under
+  shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
+  751 `"sometimes"` and 2 `"always"`.
 - **`builtin_values=True` relates a field in either role** (#125). A parameter alone in
   a segment (`P(root) / split`, or `T(t"{split}")`) and the same parameter plainly in
   text (`T(t"{split}.json")`) render one text for a value of a builtin type. With
@@ -36,33 +81,6 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   relations: `({root}/{n:d}.{p}/{s...}).with_suffix("")` is never
   `{root}/{n:d}.{p}/{n:d}.{p}/{s...}`. On #119's samples, 282 more `"unknown"` answers
   are now `"never"`.
-- **`relate(..., thorough=True)`** (#136). Where wend's rules leave a relation
-  `"unknown"`, or only `"sometimes"`, it is decided on automata of what each side can
-  render (the language oracle of #129 to #135, now `wend._languages`). Its `"never"`
-  is a proof; its `"sometimes"` and `"always"` come with a binding wend renders. The work
-  is bounded by a count of steps, not a time, so answers stay a function of the
-  expressions. `EffectGraph(..., thorough=True)` relates its ports so. On #119's samples, under
-  shared bindings, it settles 997 of the 1,210 relations left `"unknown"`: 244 `"never"`,
-  751 `"sometimes"` and 2 `"always"`.
-- **`Step.bind`** (#138). `step.bind(root="/data", day="mon")` fixes some of a step's
-  parameters and gives another `Step`, with each path's conditions and tags kept. One
-  declaration then gives a step for each run, for `EffectGraph` to relate.
-
-- **`relate_runs`** (#150). `relate_runs(out, out, Same("root"), Differ("year", "month"))`
-  says whether two different runs may write one path, without listing the runs.
-  `"never"` is a proof for values of builtin types, and `"sometimes"` comes with two runs
-  that meet. `relate` is unchanged: it ties the names two paths share, and
-  `relate_runs` frees each name no constraint mentions
-  ([SEMANTICS.md §15.7](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#157-two-different-runs)).
-
-- **`WendWarning`: values that render unlike their declaration** (#95). `choices` accepts
-  what equals a choice and `type` what is an instance, so `1.0` for `choices={1}` rendered
-  `x/1.0` and `True` for `type=int` rendered `x/True`, which nothing reads back. Paths do
-  not change, but such a binding now warns, on every route that renders or binds, and a
-  later release will refuse it. A value that renders as its choice does (`Split.TRAIN`
-  for `"train"`, `True` in `{n:d}`) is fine. Listing equal choices of different types,
-  such as `[1, True]`, warns too. [MIGRATING.md](MIGRATING.md) says how to find and fix
-  them.
 
 ### Fixed
 
@@ -73,11 +91,6 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   are now refused, in `render`, `bind`, compiled functions and Polars. `with_stem("..")`
   of a literal name without a suffix is refused as well; `with_name("..")`, written
   literally, is kept. 0.5.0 was affected.
-- **The documentation says where an operation can leave a literal base.** It said that no
-  binding of a segment or a sub-path leads outside one, whatever the operations. An
-  empty `SubPath` leaves only the base, so `(P("/srv/static") / SubPath("d"))`'s `parent`
-  is then `/srv`, and `with_name("x")` gives `/srv/x`, as in pathlib. SEMANTICS §8 now
-  says so. Declare `Under` on such a path. Behaviour is unchanged.
 - **Evidence at entry no longer says that a path is a file because its step will make
   one.** `e.checked()` was typed `Checked[..., IsFile]` where `File` was only *ensured*, so
   both Pyright and ty accepted it where evidence of a file was asked, though a directory
@@ -90,32 +103,6 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   TypeError where it is not the local disk. `open(e.checked(fs=store))` opened the local
   file of that name.
 - **`joinpath` below a declared `File` is an error to a type checker**, as `/` is.
-
-- **`relate` gives the same answers whatever `PYTHONHASHSEED` is** (#126). Whether a
-  bounded search found an example, and so `"sometimes"` or `"unknown"`, could depend on
-  string hashing. A parameter's `choices` were tried in set order, and the names `relate`
-  makes up for its own reasoning came from `hash()`. Choices are now tried in a fixed
-  order, and those names are numbered. They also never take the name of a parameter of
-  either expression, which `hash()` made unlikely but did not rule out.
-
-- **`relate` no longer takes minutes over many finite choices** (#125). With
-  `builtin_values=True`, each `SubPath` or parameter with `choices` multiplies the
-  shapes the overlap analysis pairs, and keeping its candidate paths took quadratic
-  time. An expression with five `SubPath`s of three choices took longer than two
-  minutes; it now takes a third of a second, and no answer changes.
-
-- **Rendering always returns a plain `str`.** A path made of one parameter alone returned
-  the bound value itself where that was a `str` subclass: with `class SM(str, Enum)`,
-  `P(root).render(root=SM.A)` equalled its text but printed as `SM.A`. `render`, compiled
-  renderers and `resolve(cls=str)` now return the text, as every longer path did.
-- **`bind` checks a parameter inside a format spec** (#138). With
-  `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
-  `bind` and refused by `render`. Both now raise `InvalidBindingError`.
-
-- **A `Decimal` or `float` choice under a spec for numbers reads back** (#95).
-  `choices=[Decimal("1.5")]` in `{c:+}` rendered `+1.5` and did not match it: the
-  matcher looked for the characters of an integer alone.
-
 - **Values of an `Enum` or `Path` type read back** (#95). `Param("c", type=Colour)` and an
   `IntEnum` type rendered paths that `match` and `glob` never found, as did a head declared
   `type=Path`. An `Enum` type's members are now read as choices are, and a head or `SubPath`
@@ -123,63 +110,49 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   reads `1` as the str alone. No reading there was before changes, but a spec that renders
   two members alike (`{split:.1}` for `train` and `t`) is now ambiguous where `t` alone was
   read.
-
+- **A `Decimal` or `float` choice under a spec for numbers reads back** (#95).
+  `choices=[Decimal("1.5")]` in `{c:+}` rendered `+1.5` and did not match it: the
+  matcher looked for the characters of an integer alone.
 - **An ambiguity between two choices says so** (#95). Where `choices=["1", 1]` make a path
   ambiguous, `AmbiguousMatchError` advised constraining the parameter with `choices=`. It
   now names the choices that render alike.
+- **Rendering always returns a plain `str`.** A path made of one parameter alone returned
+  the bound value itself where that was a `str` subclass: with `class SM(str, Enum)`,
+  `P(root).render(root=SM.A)` equalled its text but printed as `SM.A`. `render`, compiled
+  renderers and `resolve(cls=str)` now return the text, as every longer path did.
+- **`bind` checks a parameter inside a format spec** (#138). With
+  `Param("wid", type=int)`, binding `wid="3"` in `T(t"{n:0{wid}d}")` was accepted by
+  `bind` and refused by `render`. Both now raise `InvalidBindingError`.
+- **`relate` gives the same answers whatever `PYTHONHASHSEED` is** (#126). Whether a
+  bounded search found an example, and so `"sometimes"` or `"unknown"`, could depend on
+  string hashing. A parameter's `choices` were tried in set order, and the names `relate`
+  makes up for its own reasoning came from `hash()`. Choices are now tried in a fixed
+  order, and those names are numbered. They also never take the name of a parameter of
+  either expression, which `hash()` made unlikely but did not rule out.
+- **`relate` no longer takes minutes over many finite choices** (#125). With
+  `builtin_values=True`, each `SubPath` or parameter with `choices` multiplies the
+  shapes the overlap analysis pairs, and keeping its candidate paths took quadratic
+  time. An expression with five `SubPath`s of three choices took longer than two
+  minutes; it now takes a third of a second, and no answer changes.
+- **The documentation says where an operation can leave a literal base.** It said that no
+  binding of a segment or a sub-path leads outside one, whatever the operations. An
+  empty `SubPath` leaves only the base, so `(P("/srv/static") / SubPath("d"))`'s `parent`
+  is then `/srv`, and `with_name("x")` gives `/srv/x`, as in pathlib. SEMANTICS §8 now
+  says so. Declare `Under` on such a path. Behaviour is unchanged.
 
 ### Research, in the repository but not the wheel
 
-- **An exact oracle for `relate(shared=False)`** (#129). `src/wend/_experimental/lang_oracle.py` turns
-  an expression into the regular language of the paths it renders, built from wend's
-  interpreter and pathlib's rules, and nothing of `relate`'s. On the expressions that
-  use no name twice, it decides each relation exactly, with bindings that wend renders
-  to show every relation it finds possible. `tests/lang_oracle_test.py` checks the
-  oracle against rendering and `relate` against the oracle. `bench/relate_oracle.py`
-  compares them on #119's samples. Over 8,688 answers, `relate`
-  contradicts the oracle nowhere, and leaves 1,575 to settle, 1,402 of them `"sometimes"`
-  answers its search misses.
-- **The oracle decides names used twice** (#130). Two uses of a name render one text
-  where they render it the same way: as a path or a segment, or formatted with one
-  conversion and spec. Read apart, then held to each text a use can take, such pairs are
-  decided as well, and `"never"` stays exact. On #119's samples the oracle now decides
-  4,427 of 4,500 pairs, and finds no contradiction with `relate` in 13,281 answers.
-- **The oracle under shared bindings** (#132). `relate_shared` ties each name of
-  both sides as one name's uses, and decides a name both sides default both bound and
-  unbound. Where both begin with the same head and parts, it also decides what follows,
-  since in a free monoid a shared prefix cancels. That checks `relate`'s default mode,
-  whose `"never"` answers pipelines rely on. On #119's samples it decides 4,419
-  of 4,500 pairs, finds no contradiction with `relate`, and settles 892 of its
-  `"unknown"` answers.
-- **Exchange-and-validate is fooled by a reused inode number** (#133). `publish`'s
-  `expect=(st_dev, st_ino)` names a number, which ext4 gives to a new object once the
-  observed one is gone, so a writer can replace another's update, told nothing changed:
-  with two writers. `publish.identity()` adds the inode's generation, and an `expect`
-  given as an identity tells the two apart. A draft whose exchange or replacement
-  failed after its link can no longer be named, and `publish` now refuses it with that
-  reason instead of a later `ENOENT`. The three-writer test failed in 38 of 40 runs on
-  ext4 for this reason; it now holds the observed object open.
-- **The oracle counts characters and segments** (#135). Uses of one name in one
-  shape render one text, so they emit as many characters, and as many separators where
-  both render segments. Where some weighting of their differences is positive on every
-  walk of the intersection automaton, the relation never holds. The bench now sorts
-  each pair where `relate` says `"always"` and the oracle `"never"`: a contradiction
-  where a pooled binding renders both; vacuous where a side's language proves that
-  nothing renders it; otherwise unresolved. On #119's samples the oracle now
-  confirms 9,565 of `relate(shared=True)`'s 9,703 `"never"` answers, where it confirmed
-  8,670 of the same pairs before, and contradicts none.
-- **Runs of one step** (#140). `wend._experimental.runs` prototypes two gaps the taxi
-  demonstration found. `Runs(step, key=..., open=...)` says which parameters tell one run
-  from another and which only the data decides. `crossings()` then says whether two
-  different runs may touch each other's paths, without listing the runs; `enter()` runs
-  a step whose output paths the data decides, confirming each file as it is written.
-- **Constraints between two runs** (#146). `relate_runs(a, b, Same("root"),
-  Differ("year", "month"))` relates one run's path to another's over the pairs of runs that
-  meet every constraint, and replaces the `shared=` and `distinct=` keywords of #140.
-  `Runs` takes outputs a run may skip (`optional=`) and outputs that keep nothing an
-  earlier run left (`replace=`), refused where the files deleted could be another run's.
-  `between` relates the runs of two steps. `bench/runs_wikidata_pq.py` holds a real
-  pipeline's code against its declarations.
+`wend._experimental` ships in the sdist and not the wheel, and none of it is a supported API.
+The [research index](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-22-research-index.md)
+and the journals hold the detail.
+
+- **An exact oracle for `relate`** (#129, #130, #132, #135), built from wend's interpreter and
+  pathlib's rules and nothing of `relate`'s own. On #119's samples it contradicts no answer of
+  `relate`. `thorough=True` is built on it.
+- **Runs of one step** (#140, #146): `Runs` runs a step whose outputs the data decides. Only
+  `relate_runs`, `Same` and `Differ` came out of it as public API.
+- **Publication by exchange is fooled by a reused inode number** (#133), and
+  `publish.identity()` tells the two objects apart.
 
 ## 0.5.0
 

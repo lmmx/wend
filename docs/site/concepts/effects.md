@@ -425,7 +425,8 @@ hold at a later step is a question about the whole pipeline: see
 [`wend.fs.FileSystem`][wend.fs.FileSystem]: the local disk by default, or the filesystem
 given with `fs=`. With the `fsspec` extra, [`url_to_fs`][wend.fs.url_to_fs] gives an
 [`FsspecFS`][wend.fs.FsspecFS] for an object store and the path within it. `check`,
-`confirm`, `Step`, `first`, `Tree.validate`, `Tree.scaffold` and `Ledger` use the local
+`confirm`, `checked`, `confirmed`, a `Step` and `first` also take `fs=`, and use the local
+filesystem without it. `Tree.validate`, `Tree.scaffold` and `Ledger` always use the local
 filesystem.
 
 ## Reference

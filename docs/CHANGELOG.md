@@ -9,6 +9,29 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ### Fixed
 
+- `EffectGraph` puts a step that checks it may create a path (`Creatable`, `Writable`) in
+  another stage than one that declares a path with no conditions below the same directory,
+  where that directory may be missing. Such a path's effect is unknown, so the step may make
+  the directory, which changes what the check finds.
+
+### Changed
+
+- `EffectGraph` finds the directory two paths share in more cases, by the values their
+  parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
+  `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`
+  (`builtin_values=True`).
+- `relate(..., thorough=True)` answers `"never"` where a name's uses leave a remainder: two
+  uses of a `SubPath` are an even number of segments, so `b/{s...}/{s...}/x` and
+  `b/{s...}/{s...}` are never one path, whatever each side's `s`.
+- `relate_runs` proves more runs apart: a key written with different padding or letter case on
+  each side (`{n:04d}` and `{n:d}`, `{n:x}` and `{n:04X}`), and a run's directory against
+  whatever another run writes below its own (`{day}/{rest...}` and `{day}`). It also finds
+  examples for keys that a format shortens or pads, as `{x:.1f}`.
+
+## 0.6.1
+
+### Fixed
+
 - **`relate`, `relate_runs` and `EffectGraph` no longer answer `"never"` for paths that
   meet.** Three kinds of declaration accept values the analysis did not count, so two steps
   that write one path could be reported apart, and share a stage. 0.4.0 to 0.6.0 were
@@ -26,30 +49,12 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 - **`relate` takes an `int` choice too large for a `float`.** It raised `OverflowError`.
 - **`relate(..., thorough=True)` takes a parameter whose `type` is an `Enum`.** It raised
   `AttributeError` where the rules had not settled the answer.
-- `EffectGraph` puts a step that checks it may create a path (`Creatable`, `Writable`) in
-  another stage than one that declares a path with no conditions below the same directory,
-  where that directory may be missing. Such a path's effect is unknown, so the step may make
-  the directory, which changes what the check finds.
 - `relate(..., thorough=True)`, and `EffectGraph` and `relate_runs` with it, could answer
   `"never"` for paths that do meet, where a name operation or a second `parent` was applied to
   the parent of a path ending in a `SubPath`: with `e = P(root) / SubPath("s")`, `e` against
   `e.parent.with_name(n)`. The default analysis was not affected.
 - `relate(..., thorough=True)` raised `InvalidBindingError` where a parameter's default was one
   its own field refuses. It now leaves the answer to the default analysis.
-
-### Changed
-
-- `EffectGraph` finds the directory two paths share in more cases, by the values their
-  parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
-  `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`
-  (`builtin_values=True`).
-- `relate(..., thorough=True)` answers `"never"` where a name's uses leave a remainder: two
-  uses of a `SubPath` are an even number of segments, so `b/{s...}/{s...}/x` and
-  `b/{s...}/{s...}` are never one path, whatever each side's `s`.
-- `relate_runs` proves more runs apart: a key written with different padding or letter case on
-  each side (`{n:04d}` and `{n:d}`, `{n:x}` and `{n:04X}`), and a run's directory against
-  whatever another run writes below its own (`{day}/{rest...}` and `{day}`). It also finds
-  examples for keys that a format shortens or pads, as `{x:.1f}`.
 
 ## 0.6.0
 

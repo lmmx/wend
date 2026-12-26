@@ -26,6 +26,12 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 - **`relate` takes an `int` choice too large for a `float`.** It raised `OverflowError`.
 - **`relate(..., thorough=True)` takes a parameter whose `type` is an `Enum`.** It raised
   `AttributeError` where the rules had not settled the answer.
+- `relate(..., thorough=True)`, and `EffectGraph` and `relate_runs` with it, could answer
+  `"never"` for paths that do meet, where a name operation or a second `parent` was applied to
+  the parent of a path ending in a `SubPath`: with `e = P(root) / SubPath("s")`, `e` against
+  `e.parent.with_name(n)`. The default analysis was not affected.
+- `relate(..., thorough=True)` raised `InvalidBindingError` where a parameter's default was one
+  its own field refuses. It now leaves the answer to the default analysis.
 
 ## 0.6.0
 

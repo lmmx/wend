@@ -2,6 +2,7 @@
 ``relate(shared=False)`` against the oracle."""
 
 import itertools
+from pathlib import PurePosixPath
 
 from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
@@ -16,6 +17,7 @@ from wend._languages import (
     Side,
     Unsupported,
     _count_dims,
+    _emitted,
     _lang,
     _least_walk,
     _relate,
@@ -24,8 +26,10 @@ from wend._languages import (
     chars,
     encode,
     language,
+    product,
     relate_independent,
     relate_shared,
+    word,
 )
 from wend._relate import lexically
 from wend.errors import WendError
@@ -395,6 +399,95 @@ def test_counts_rule_out_what_no_candidate_settles():
     # Different names are not tied: {x}{y} is {y}, with x empty.
     o = relate_shared(P("d") / T(t"{x}{y}"), P("d") / y)
     assert o.same in POSSIBLE
+
+
+def emits(e, env):
+    """Whether some walk that reads what ``e`` renders with ``env`` has every use
+    of a name emit as many characters, and separators, as its value has: what
+    `_counted_never` takes for granted. ``env`` binds strings."""
+    sd = Side("a")
+    lang = _lang(e, sd)
+    want = {}
+    for (name, _), uses in sd.uses.items():
+        path = PurePosixPath(env[name])
+        parts = [x for x in path.parts if x != path.anchor]
+        for key in (k for k in sd.kinds if k[1] == name):
+            in_path = sd.kinds[key] in ("head", "splice")
+            want[key, "chars"] = sum(map(len, parts)) if in_path else len(env[name])
+            want[key, "seps"] = len(parts) if in_path else 0
+        assert uses
+    n = product(lang, word(encode(e.render(env))))
+    order = sorted(want, key=repr)
+    start = (n.start, (0,) * len(order))
+    seen, todo = {start}, [start]
+    while todo:
+        at, counts = todo.pop()
+        if at in n.finals and counts == tuple(want[k] for k in order):
+            return True
+        for lab, t, fx in n.edges[at]:
+            got = _emitted(lab, fx)
+            now = tuple(c + got.count(k) for c, k in zip(counts, order, strict=True))
+            if all(c <= want[k] for c, k in zip(now, order, strict=True)):
+                if (t, now) not in seen:
+                    seen.add((t, now))
+                    todo.append((t, now))
+    return False
+
+
+STACKED = [
+    lambda e: e.parent,
+    lambda e: e.parent,
+    lambda e: e.with_name("k"),
+    lambda e: e.with_name(Param("p")),
+    lambda e: e.with_suffix(".b"),
+    lambda e: e.with_stem("k"),
+    lambda e: e / SubPath("s"),
+    lambda e: e / Param("p"),
+]
+
+
+@settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
+@given(
+    ops=st.lists(st.sampled_from(STACKED), min_size=1, max_size=5),
+    root=st.sampled_from(["", "r", "x/y", "/r", "//x/a"]),
+    s_=st.sampled_from(["", "a", "x/a.c", "a/a/b"]),
+    p=st.sampled_from(["a", "x.c", "bb"]),
+)
+def test_a_use_emits_all_its_value_under_stacked_operations(ops, root, s_, p):
+    env = {"root": root, "s": s_, "p": p}
+    e = P(Param("root")) / SubPath("s")
+    try:
+        for op in ops:
+            e = op(e)
+        e.render(env)
+    except WendError, ValueError:
+        assume(False)
+    assert emits(e, env), (e.pattern, env)
+
+
+def test_what_an_inner_operation_drops_is_still_counted():
+    # parent() drops the last segment on edges that read no character, after the
+    # last separator the path keeps. An operation on that path once stopped at
+    # the separator, so what those edges emit went uncounted, and the counts
+    # "proved" never what these bindings render (0.6.0).
+    root, n = Param("root"), Param("n")
+    e = P(root) / SubPath("s")
+    for a, b, how, env in (
+        (e.parent, e.parent.parent, "inside", {"root": "r", "s": "a"}),
+        (e, e.parent.with_name(n), "inside", {"root": "r", "s": "a/a", "n": "a"}),
+        (e.parent, e.parent.with_name(n), "same", {"root": "r", "s": "a/b", "n": "a"}),
+    ):
+        assert lexically(a.render(own(a, env)), b.render(own(b, env))) == how
+        assert relate(a, b, thorough=True)[how] == "sometimes"
+
+
+def test_a_default_its_own_field_refuses_is_no_error():
+    # Unbound, each side takes its own default; "a" is one {n:d} refuses. The
+    # oracle leaves such a pair to the rules rather than raise.
+    n = Param("n", default="a")
+    a, b = P("d") / T(t"{n}{n:>3}"), P("d") / T(t"{n:d}")
+    r = relate(a, b, thorough=True)
+    assert (r.same, r.inside) == (relate(a, b).same, "never")
 
 
 def test_the_least_walk_has_no_bound_below_a_negative_cycle():

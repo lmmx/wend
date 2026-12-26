@@ -65,6 +65,7 @@ from wend._expr import (
     format_field,
 )
 from wend._params import Kind, Param
+from wend.errors import InvalidBindingError
 
 
 class Unsupported(Exception):
@@ -482,8 +483,6 @@ def _last(n: NFA, fst: FST) -> NFA:
             todo.append(key)
         return index[key]
 
-    accept = out.new()
-    out.finals = {accept}
     out.start = state(("pre", n.start, False))
     while todo:
         key = todo.popleft()
@@ -499,15 +498,25 @@ def _last(n: NFA, fst: FST) -> NFA:
                     at = isinstance(lab, Tok) or lab == SEP
                     out.add(s, lab, state(("pre", t, at)), fx)
             continue
+        if key[0] == "end":
+            # No character is left, but unlabelled edges may be: they hold what
+            # an operation within this one dropped, which its parameters emitted.
+            _, q = key
+            if q in n.finals:
+                out.finals.add(s)
+            for lab, t, fx in n.edges[q]:
+                if lab is None:
+                    out.add(s, None, state(("end", t)), fx)
+            continue
         _, q, f = key
         for lab, t, fx in n.edges[q]:
             if lab is None:
                 out.add(s, None, state(("seg", t, f)), fx)
-            elif lab == SEP and f in fst.finals and n.closure({t}) & n.finals:
+            elif lab == SEP and f in fst.finals:
                 if fst.sep:
-                    out.add(s, SEP, accept, fx)
+                    out.add(s, SEP, state(("end", t)), fx)
                 else:
-                    out.add(s, None, accept, hidden(fx, SEP))
+                    out.add(s, None, state(("end", t)), hidden(fx, SEP))
         for f0, inl, emit, f1 in fst.edges:
             if f0 != f:
                 continue
@@ -1247,8 +1256,11 @@ def relate_shared(a: PathExpr, b: PathExpr, *, depth: int = 2) -> Answer:
     cases = []
     for k in range(len(split) + 1):
         for unbound in itertools.combinations(split, k):
-            a_ = a.bind({n: pa[n].default for n in unbound}) if unbound else a
-            b_ = b.bind({n: pb[n].default for n in unbound}) if unbound else b
+            try:
+                a_ = a.bind({n: pa[n].default for n in unbound}) if unbound else a
+                b_ = b.bind({n: pb[n].default for n in unbound}) if unbound else b
+            except InvalidBindingError as e:
+                raise Unsupported(f"a default is refused where it is used: {e}") from e
             tied = frozenset(common) - set(unbound)
             r = _relate(a_, b_, depth, {}, tied)
             rest = _cancelled(a_, b_)

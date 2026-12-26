@@ -75,3 +75,30 @@ name operations and 500 other pairs, each against every binding of small domains
   reports nothing confirms nothing.
 - **[Open]** Abort, retry and replacement have no counterpart in #147.
 - **[Open]** `EffectGraph` compares every two runs: 3.2 s for the taxi demo's 144.
+
+## 5. Six later checkpoints, asked of the core
+
+`dependent-key-families`, `whole-step-evidence`, `data-dependent-outcomes`,
+`dynamic-invalidation`, `quantified-disjointness` and `resumable-parallel-semantics` were
+pushed later the same day. None changes a core module.
+
+**[Fact]** Their counterexamples that the core can be asked about give the same answers in
+0.6.0, on master and here, and each is right. After `make; touch; use`, the read's `exists`
+is at risk. A second serial turn that deletes what the first needed is refuted. `ß` and
+`SS` are two names. Equal values of unequal text, as `1` and `1.0` or `0.0` and `-0.0`, are
+never read back as one text.
+
+**[Fact]** `Same("n")` was described as "one value", which left open whether `1` and `1.0`
+are one. They are not: it ties `n`'s text too. SEMANTICS §15.7 now says so.
+
+**[Measured]** Pairs over `int`, `float`, `complex`, `bool`, `Enum`, `StrEnum`, mixed
+`choices` and undeclared names, from 2,000 seeds, gave no wrong answer. A `_one_value`
+without its read-back check gave 13 on the same seeds.
+
+**[Fact]** The other counterexamples are of designs outside the core: #145 accepts a stale
+file as made, and a port whose ending nobody named; the refuted parts of §3; and recovery
+after a crash, which nothing here claims.
+
+**[Fact]** A step that rewrites a file it declares only as
+`requires(File, Exists).ensures(File, Exists)` is read as one that changes nothing, and may
+share a stage with a reader. It has to declare `Writable`: §15.4 rests on declarations.

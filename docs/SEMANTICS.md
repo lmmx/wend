@@ -1556,7 +1556,7 @@ binding, that meet every constraint:
 
 | constraint | holds of a pair of runs when |
 |---|---|
-| `Same("root", ...)` | each of the names has one value in both |
+| `Same("root", ...)` | each of the names has one value in both, as if both bound one object: `1` and `1.0`, or `0.0` and `-0.0`, are equal and are not one value |
 | `Differ("year", "month")` | at least one of the names differs: its two values are unequal, and so are their texts (`str`), so `1`, `True` and `"1"` name one run |
 
 A name no constraint mentions is free. Several `Differ`s must each hold, so `Differ("a"),

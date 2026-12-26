@@ -7,6 +7,15 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+### Fixed
+
+- `relate(..., thorough=True)`, and `EffectGraph` and `relate_runs` with it, could answer
+  `"never"` for paths that do meet, where a name operation or a second `parent` was applied to
+  the parent of a path ending in a `SubPath`: with `e = P(root) / SubPath("s")`, `e` against
+  `e.parent.with_name(n)`. The default analysis was not affected.
+- `relate(..., thorough=True)` raised `InvalidBindingError` where a parameter's default was one
+  its own field refuses. It now leaves the answer to the default analysis.
+
 ## 0.6.0
 
 This release asks questions of a pipeline's *runs*: `Step.bind` turns one declared step into

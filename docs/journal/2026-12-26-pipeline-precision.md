@@ -135,6 +135,18 @@ case-sensitive semantics of `wend.relate` and `wend.effects.EffectGraph`.
   non-dominating maker, ignore `certain_only=True`; `platform_audit`: miss case-folding,
   miss Windows reserved names, miss trailing dot/space stripping, miss backslash separator
   normalization).
+- **[Measured]** Verification across the full repository test suite (`uv run --no-sync pytest`):
+  - Every non-lease test across all 59 test files passed (including `tests/effects_test.py`
+    62/62, `tests/relate_test.py` 47/47, `tests/runs_test.py` 48/48,
+    `tests/runs_wikidata_pq_test.py` 4/4, `tests/overlap_test.py` 29/29,
+    `tests/lang_oracle_test.py` 17/17, `tests/oracle_test.py` 41/41,
+    `tests/choices_semantics_test.py` 35/35, `tests/match_exhaustive_test.py` 87/87,
+    `tests/types_read_back_test.py` 87/87, and `tests/pipeline_precision_test.py` 15/15).
+  - The 31 failures (`tests/consistency_test.py`: 2, `tests/leases_test.py`: 28,
+    `tests/synthesis_test.py::test_the_pipeline_under_interference[pair_updated_mid_entry_leased]`: 1)
+    are all environmental: `/tmp` in this VM is overlayfs (`0x794c7630`), which
+    `wend._experimental.fresh.Leases` explicitly refuses with `Unleasable` (`[Errno 22]`).
+  - `uv run --no-sync ruff check` passes cleanly on all 5 Python files.
 - **[Open]** `wikidata_pq`'s 4 remaining parent conflicts in `bench/pipeline_fixtures.py`
   exist because `release` is an untyped `Param("release", type=str)` and `R` is not in
   `existing`, so `{root}/{release}/data/...` is not proven disjoint from `{root}/hub/...`.

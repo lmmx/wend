@@ -108,6 +108,9 @@ jobs:
       - name: Accepted uses and marked misuses
         run: uv run python experiments/typed_core/check.py
 
+      - name: Data-dependent steps
+        run: uv run python experiments/typed_core/data_steps.py
+
       - name: Generated expressions
         run: uv run python experiments/typed_core/soundness.py 400 1
 

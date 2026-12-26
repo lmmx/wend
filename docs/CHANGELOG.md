@@ -7,6 +7,20 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+### Fixed
+
+- `EffectGraph` puts a step that checks it may create a path (`Creatable`, `Writable`) in
+  another stage than one that declares a path with no conditions below the same directory,
+  where that directory may be missing. Such a path's effect is unknown, so the step may make
+  the directory, which changes what the check finds.
+
+### Changed
+
+- `EffectGraph` finds the directory two paths share in more cases, by the values their
+  parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
+  `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`
+  (`builtin_values=True`).
+
 ## 0.6.0
 
 This release asks questions of a pipeline's *runs*: `Step.bind` turns one declared step into

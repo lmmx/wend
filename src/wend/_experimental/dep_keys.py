@@ -143,6 +143,9 @@ class EmptyFamilyError(DepKeyError, ValueError):
 class AliasError(DepKeyError, ContainmentError):
     """A symlink or realpath alias/escape was found under a family root."""
 
+    def __init__(self, path: str, message: str) -> None:
+        super().__init__(path, "no_alias", message)
+
 
 class UnreconciledFamilyError(DepKeyError, ConditionError):
     """Reconciliation failed due to unlisted, missing, stray, or aliased paths."""
@@ -161,7 +164,14 @@ class UnreconciledFamilyError(DepKeyError, ConditionError):
                 parts.append(f"{len(report.aliased)} aliased")
             detail = ", ".join(parts) or "unreconciled"
             message = f"family reconciliation failed: {detail}"
-        super().__init__(message)
+        sample_path = ""
+        if report.unlisted:
+            sample_path = str(report.unlisted[0][1])
+        elif report.strays:
+            sample_path = str(report.strays[0])
+        elif report.aliased:
+            sample_path = str(report.aliased[0][0])
+        super().__init__(sample_path, "reconciled", message)
 
 
 # ---------------------------------------------------------------------------
@@ -291,12 +301,17 @@ class FamilyDecl(Generic[KeyT, C, K, Q]):  # noqa: UP046
     def bind_sibling(self, fixed_env: Mapping[str, Any]) -> PathExpr[Any, Any, Any] | None:
         if self.sibling_expr is None:
             return None
-        needed = self.sibling_expr.param_names
+        scope = (
+            self.scan_root.param_names
+            if self.scan_root is not None
+            else (self.sibling_expr.param_names - self.open_set)
+        )
+        needed = self.sibling_expr.param_names & scope
         sub_env = {k: v for k, v in fixed_env.items() if k in needed}
         defaults = {
             n: p.default
             for n, p in self.sibling_expr.params.items()
-            if p.has_default and n not in sub_env
+            if p.has_default and n in scope and n not in sub_env
         }
         return self.sibling_expr.bind({**defaults, **sub_env})
 

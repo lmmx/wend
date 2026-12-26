@@ -99,6 +99,10 @@ MUTANTS = [
 ]
 
 
+# What the harnesses read: check.py checks files of all three.
+EXPERIMENTS = ("typed_core", "synthesis", "typed_bindings")
+
+
 def run(where: Path, harness: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
     script, *args = harness
     here = where / "experiments/typed_core"
@@ -119,7 +123,7 @@ def attempt(n: int, base: Path) -> tuple[str, bool, str]:
     if n >= 0:
         what, file, old, new, harness = MUTANTS[n]
     where = base / str(n)
-    for part in ("src", "experiments/typed_core", "experiments/synthesis"):
+    for part in ("src", *(f"experiments/{d}" for d in EXPERIMENTS)):
         shutil.copytree(ROOT / part, where / part)
     if file:
         text = (where / file).read_text()

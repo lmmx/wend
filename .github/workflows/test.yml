@@ -117,5 +117,8 @@ jobs:
             uv run python experiments/typed_core/pipelines.py 60 $seed
           done
 
+      - name: Generated classes and bindings, right and wrong
+        run: uv run python experiments/typed_bindings/soundness.py 150 0
+
       - name: Each broken rule is caught
         run: uv run python experiments/typed_core/mutants.py

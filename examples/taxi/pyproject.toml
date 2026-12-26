@@ -1,0 +1,9 @@
+[project]
+name = "taxi-lake"
+version = "0"
+description = "A partitioned NYC taxi dataset whose paths are declared once, with wend"
+requires-python = ">=3.14"
+dependencies = ["wend==0.6.0", "polars>=2.2"]
+
+[dependency-groups]
+test = ["pytest>=8"]

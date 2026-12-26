@@ -1,0 +1,39 @@
+1. PLAN: relate every run before any starts
+   one file name per month:   3 conflicts
+     e.g. partition green 2024-01.out and partition green 2024-02.out write one path, on some runs: WORK/naive/trips/service=green/year={year:04d}/month={month:02d}/part-0.parquet (e.g. month=1, year=2: WORK/naive/trips/service=green/year=0002/month=01/part-0.parquet)
+   name carries its source:   0 conflicts, stages:
+     ['partition green 2024-01', 'partition green 2024-02', 'partition green 2024-03']
+     ['compact green 2024-01', 'purge green 2024-01', 'compact green 2024-02', 'purge green 2024-02', 'compact green 2024-03', 'purge green 2024-03']
+
+2. WRITE: the planned order, against two plausible mistakes
+   monthly rows                         2024-01   2024-02   2024-03
+   planned                               56,555    53,578    57,447
+   month-by-month loop                   56,549    53,571    57,447
+   one file name per month                    6         7    57,447
+
+3. DISCOVER: read typed bindings back from the tree
+   8 files, 5 holding trips from outside their file's month:
+     2008-12 from file 2024-03: 2 trips
+     2023-12 from file 2024-01: 2 trips
+     2024-01 from file 2024-02: 6 trips
+     2024-02 from file 2024-03: 7 trips
+     2024-04 from file 2024-03: 1 trips
+
+4. ADOPT: a tree Polars partitioned, with its own spelling (month=1)
+     service=green/year=2008/month=12/00000000.parquet  ->  monthly/green/2008-12.parquet
+     service=green/year=2023/month=12/00000000.parquet  ->  monthly/green/2023-12.parquet
+     service=green/year=2024/month=1/00000000.parquet  ->  monthly/green/2024-01.parquet
+     service=green/year=2024/month=2/00000000.parquet  ->  monthly/green/2024-02.parquet
+     service=green/year=2024/month=3/00000000.parquet  ->  monthly/green/2024-03.parquet
+     service=green/year=2024/month=4/00000000.parquet  ->  monthly/green/2024-04.parquet
+   Polars' own partitioning agrees with the planned run: True
+
+5. REBASE: the same dataset under another root
+   11 files copied, digests equal, every new path maps back to its old one
+
+6. VALIDATE: the moved tree, then the same tree damaged
+   Report('WORK/archive/v2': ok, 17 paths in 4 entries)
+   Report('v2': 2 extra, 1 missing)
+     <missing 'v2/trips/service=green/year=2024/month=04/from-{file_year:04d}-{file_month:02d}.parquet' [trips]>
+     <extra 'v2/trips/service=green/year=2024/month=1'>
+     <extra 'v2/trips/service=green/year=2024/month=01/from-2024-01.parquet.tmp' [month_dir]>

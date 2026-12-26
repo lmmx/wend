@@ -199,8 +199,10 @@ class History:
         seen = {x.id for x in todo}
         while todo:
             x = todo.pop()
-            for p, f in x.endings or {}:
-                if not x.ports[p].needs:
+            for (p, f), end in (x.endings or {}).items():
+                port, before = x.ports[p], x.named[p, f]["before"]
+                added = port.verbs & PUTS and not port.makes and before is not None
+                if not port.needs and not (added and end != "retained"):
                     continue
                 last: dict[str, tuple[int, Run]] = {}
                 loose = []
@@ -220,11 +222,12 @@ class History:
                 if any(end > last.get(f, (0, None))[0] for end in loose):
                     return False
                 for _, y in last.values():
+                    if self.flaw(y, {q for q, g in y.endings or {} if g in last}):
+                        return False
                     if y.id in seen:
                         continue
                     seen.add(y.id)
-                    made = {q for q, g in y.endings or {} if g in last}
-                    if self.flaw(y, made | {q for q, v in y.ports.items() if v.needs}):
+                    if self.flaw(y, {q for q, v in y.ports.items() if v.needs}):
                         return False
                     todo.append(y)
         return True
@@ -357,12 +360,21 @@ def steps() -> dict[str, tuple[list[str], object]]:
         "drop": (list("0123"), lambda n: {"old": port([NAMES[int(n)]], "delete")}),
         # Two whose runs share what they write: by any name, and in place.
         "loose": (two, lambda k: {"out": port(["b/0", "b/1"], "create", searched=False)}),
+        # One that makes a file and may leave another as it was, one that adds to
+        # what is there, and one that reads both.
+        "two": (two, lambda k: {"src": port([f"in/{k}"], "read", needs=True),
+                                "one": port([f"m/{k}"], "create"),
+                                "out": port([f"n/{k}"], "create", makes=False)}),
+        "add": (two, lambda k: {"out": port([f"m/{k}"], "write")}),
+        "both": (two, lambda k: {"one": port([f"m/{k}"], "read", needs=True),
+                                 "two": port([f"n/{k}"], "read", needs=True),
+                                 "out": port([f"o/{k}"], "create")}),
         "note": (two, lambda k: {"src": port([f"in/{k}"], "read", needs=True),
                                  "out": port(["log"], "write", needs=True)}),
     }  # fmt: skip
 
 
-GATHERED = ("split", "join", "sample", "eat", "list", "copy", "last", "note")
+GATHERED = "split join sample eat list copy last note add both".split()
 
 
 def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
@@ -377,6 +389,15 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
     zombies: list[Run] = []
     doubted: dict[int, tuple[dict, list[bool]]] = {}
     chosen = rnd.sample(sorted(steps()), 5)
+    # Some worlds have few runs at a time, which fail often, on the same files.
+    close, most = rnd.random() < 0.5, 3
+    fails, waits = 0.15, [0, 1000, 10**6, 10**8, 3 * 10**9]
+    if close:
+        chosen = rnd.choice(
+            [["two", "both"], ["two", "add", "both"], ["split", "join", "last"]]
+        )
+        most, fails = rnd.choice([1, 2, 3]), 0.4 if "two" in chosen else 0.15
+        waits = rnd.choice([waits, waits[3:]])
 
     def look(f: str) -> Look:
         x = w.seen(f)
@@ -390,9 +411,15 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
 
     def honest(x: Run, f: str) -> bool:  # T7
         """Whether what ``x`` read of ``f`` was written by runs that succeeded,
-        each having read all there was, or was kept by one, back to the start."""
+        each having read all there was, or was kept by one, back to the start,
+        and the last run that had it as an output did not leave it unverified."""
         *_, read = next(s for s in sealed if s[0] is x)
         for g, _, y in read.get(f, ()):
+            had = [e for z, *_ in sealed if z is not x and z.end < x.sealing
+                   for (q, a), e in z.endings.items()
+                   if a == g and z.ports[q].verbs & PUTS and g in z.wrote]  # fmt: skip
+            if had and had[-1] == "unverified":
+                return False
             kept = [z for z, *_ in sealed if z.end < x.end
                     and "retained" in [e for (_, q), e in z.endings.items() if q == g]]  # fmt: skip
             if y in (-1, -2, x.id) or kept:
@@ -400,15 +427,17 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
             z = h.runs[y]
             if z.endings is None:
                 return False
+            if "unverified" in [e for (_, q), e in z.endings.items() if q == g]:
+                return False
             for q, v in z.ports.items():
                 if v.needs and not v.searched:
                     return False
-                if v.needs and not all(honest(z, a) for r, a in z.endings if r == q):
+                if not all(honest(z, a) for r, a in z.endings if r == q):
                     return False
         return True
 
     for _ in range(60):
-        w.now += rnd.choice([0, 1000, 10**6, 10**8, 3 * 10**9])
+        w.now += rnd.choice(waits)
         roll = rnd.random()
         if breaks == "closed world" and roll < 0.1:
             f = rnd.choice(NAMES)
@@ -421,10 +450,10 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                 w.delete(f) if "delete" in q.verbs else w.write(f, y.id, rnd)
         elif breaks == "declared effects" and roll < 0.1 and live:
             w.write(rnd.choice(NAMES), live[0][0].id, rnd)
-        elif roll < 0.35 and len(live) < 3:
+        elif roll < 0.35 and len(live) < most:
             name = rnd.choice(chosen)
             keys, ports = steps()[name]
-            key = rnd.choice(keys)
+            key = keys[0] if close else rnd.choice(keys)
             at = h.latest.get((name, key))
             if at is not None and h.runs[at].end is None:
                 continue
@@ -446,9 +475,9 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                         "before": x.found[p].get(f), "since": w.now, "keep": False,
                         "folder": f in w.folders, "read": w.state(f),
                     }  # fmt: skip
-            live.append((x, w.now, dict(w.version)))
+            live.append((x, w.now, dict(w.version), {f: w.state(f) for f in w.files}))
         elif roll < 0.8 and live:
-            x, since, _ = rnd.choice(live)
+            x, since, _, was = rnd.choice(live)
             p = rnd.choice(sorted(x.ports))
             port = x.ports[p]
             f = rnd.choice(sorted(port.files))
@@ -469,14 +498,15 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                     before = x.found[p].get(f)
                 x.named[p, f] = {
                     "before": before, "since": since, "keep": bool(keep),
-                    "folder": f in w.folders, "read": w.state(f),
+                    "folder": f in w.folders,
+                    "read": was.get(f, []) if puts else w.state(f),
                 }  # fmt: skip
             if aside:
                 w.back(f, aside)
             if gone:
                 w.delete(f)
         elif live:
-            x, _, then = live.pop(rnd.randrange(len(live)))
+            x, _, then, _ = live.pop(rnd.randrange(len(live)))
             x.sealing = h.tick()
             listing = {
                 p: None if rnd.random() < 0.02
@@ -484,13 +514,13 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                 for p, q in x.ports.items() if q.searched
             }  # fmt: skip
             looks = {(p, f): look(f) for p, f in x.named}
-            ok = rnd.random() < 0.85 and h.seal(x, looks, listing)
+            ok = rnd.random() < (1 - fails) and h.seal(x, looks, listing)
             x.end = h.tick()
             zombies.append(x)
             if ok and x.endings is not None:
-                read = {
-                    f: n["read"] for (p, f), n in x.named.items() if x.ports[p].needs
-                }
+                read = {f: n["read"] for (p, f), n in x.named.items()
+                        if x.ports[p].needs or x.ports[p].verbs & PUTS
+                        and not x.ports[p].makes and x.endings[p, f] != "retained"}  # fmt: skip
                 for (p, f), how in x.endings.items():
                     if how == "produced":  # T1
                         note(how, w.by[f] == x.id and w.version[f] != then.get(f))
@@ -526,14 +556,16 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                 continue
             mine = [h.runs[h.latest[step, k]] for k in of]
             family = set().union(*(x.ports["out"].files for x in mine))
-            fine = step != "sample" and set(got) == {f for f in family if f in w.files}
+            fine = step != "sample" and set(got) & set(w.files) == {
+                f for f in family if f in w.files
+            }
             for x in mine:  # and each is of its inputs as they are: T6
                 read = next(s[2] for s in sealed if s[0] is x)
                 for p, q in x.ports.items():
                     if q.needs and not q.verbs & CHANGES:
                         now = {f: w.state(f) for f in q.files if w.seen(f) is not None}
                         fine &= all(set(v) <= set(read.get(f, ())) for f, v in now.items())  # fmt: skip
-                    if q.needs:
+                    if q.needs or not q.makes:
                         fine &= all(honest(x, f) for r, f in x.endings or {} if r == p)
                 fine &= "unverified" not in (x.endings or {}).values()
             note("whole", fine)

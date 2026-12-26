@@ -5,11 +5,11 @@ Six research branches were pushed as checkpoints on 2026-12-26, each with a prot
 `data-dependent-outcomes` (2aa51e69), `dynamic-invalidation` (305f49ce),
 `quantified-disjointness` (0d4f2b43) and `resumable-parallel-semantics` (db0a21e7). This entry
 takes what holds in the first five into one model, `wend._experimental.data_steps`, of about
-1,400 lines. No prototype is merged, no core module changes, and nothing here is in the wheel.
+1,300 lines. No prototype is merged, no core module changes, and nothing here is in the wheel.
 The branches are kept as they were pushed.
 
 Revised the same day on three decisions of Louis's, which are marked **[Decided]**, and then after an
-adversarial review, whose findings are in §3. The rules are in `experiments/data_steps/semantics.md`,
+adversarial review in two passes, whose findings are in §3. The rules are in `experiments/data_steps/semantics.md`,
 as R1 to R7 and what follows from them, T1 to T7.
 
 Labels: **[Decided]**, **[Definition]**, **[Fact]**, **[Refuted]**, **[Measured]**, **[Open]**, **[Proposal]**.
@@ -52,7 +52,7 @@ it exists, that its time is recent, and that only its ctime moved show nothing: 
 and says why. `keep` declares what the run means to do. With a file that is seen not to have
 changed, it gives `Retained`, which says nothing of the contents. A file that a step may write but
 does not say it makes, and one written in place, are outputs too. Left alone and not kept, they
-are `Unverified`.
+are `Unverified`. A path that declares nothing that is done there is refused by `Runs`.
 
 **[Decided]** *A family that is read is read whole.* Every file that is there under an open path that
 the run reads has to be named, at the entry and at the exit, whether or not other runs read it too
@@ -87,7 +87,7 @@ that name, there or not. `gather` takes the runs that make up a whole from the c
 if one was not entered, is open, aborted or in doubt, may have left files out, or has one
 unverified. It also refuses if an input was written since, as when a rerun of `partition` adds
 to a month already compacted. That an input was deleted since takes nothing from an output.
-Then it goes back through the history. What each run read must have been written by a run that
+Then it goes back through the history. What each run read, or added to, must have been written by a run that
 left nothing out and vouches for it, and not have been left by one that failed. A file from before
 the history is taken as given, and a kept one at its word.
 
@@ -156,6 +156,16 @@ The same attack found nothing wrong in quantified-disjointness: 0 of 116 `"never
 - *The keys `1` and `1.0` are one.* They are one for `Differ`, and name two files.
 - *The assumptions were all named.* The clock, and times set by hand, were not.
 
+**[Refuted]** Found by its second pass, each now a test:
+- *A run is asked about once.* A run made one file and left another `Unverified`. A step that read both
+  was whole if the good one was looked at first: 130 false wholes in the reviewer's 600 seeds, and
+  none in them now. The rules had the same fault, so replaying wend against them could not show it.
+  The worlds had no step that reads two outputs of one run, and now have.
+- *Only a declared input is one.* What a run appended to a half-written file, by a path declared only
+  as `Writable` or `Creatable`, was `Produced`, and whole.
+- *A path that declares nothing may have any effect*, and is safe for that. Its run was sealed and
+  nothing was said of the path. It is refused when the `Runs` is made.
+
 **[Refuted]** Found by the random worlds, once they had those moves in them: *a run that failed
 matters only once it is over.* A run read a file that another was still writing, which failed later.
 What was made from it was refused, and what was made from that was not.
@@ -202,17 +212,18 @@ rerun that leaves a stale file is refused in each of the three kinds tried.
 
 - **[Measured]** *Random traces.* Overlapping runs of six steps, which lie about what they wrote,
   keep, sample, fail or stay open, against a model of the files that shares no code with wend and
-  knows who wrote each. In 600 traces: 5,380 receipts, 3,972 files
-  produced, 227 retained and 130,758 answers that a receipt still stands, none false. With a
+  knows who wrote each. In 600 traces: 5,487 receipts, 3,931 files
+  produced, 266 retained and 130,240 answers that a receipt still stands, none false. With a
   writer the history does not know of, false answers appear, so the closed world is needed.
-- **[Measured]** *The rules alone.* `model.py` holds T1 to T7 against random worlds of ten steps, with
+- **[Measured]** *The rules alone.* `model.py` holds T1 to T7 against random worlds of thirteen steps, with
   clocks of 1 ns, 4 ms and 1 s, looks that fail, files set aside and put back, directories, and
-  writes in place: in 20,000, 1.05 million answers that a receipt stands, 36,946 files produced,
-  2,975 retained and 141,031 wholes, none false. Without the closed world, without effects ending
+  writes in place: in 20,000, 634,578 answers that a receipt stands, 33,344 files produced,
+  2,811 retained and 143,659 wholes, none false. Half of the worlds have few runs at a time, on the
+  same files: without that, two broken rules were not caught. Without the closed world, without effects ending
   with the run, or without declared effects, there are false ones.
-- **[Measured]** *wend against the rules.* In 300 traces of runs on the disk, all 48,449 verdicts
+- **[Measured]** *wend against the rules.* In 300 traces of runs on the disk, all 49,006 verdicts
   (exits, standings and wholes) are what the rules give. Twelve such traces are in `traces.jsonl`.
-- **[Measured]** *Broken rules.* 72 changes to the source, 25 to the rules, and 5 replaced while the
+- **[Measured]** *Broken rules.* 77 changes to the source, 27 to the rules, and 5 replaced while the
   traces run: all caught. Some of them only after a test or a claim was added for them.
 - **[Measured]** *`retry`.* Every pair of small port declarations, stopped after every order of every
   subset of their changes: no refused second entry without a link.
@@ -220,8 +231,8 @@ rerun that leaves a stale file is refused in each of the three kinds tried.
   (`experiments/typed_core/data_steps.py`, now in CI). Among them: evidence of entry used as
   evidence of exit, a run used as its receipt, a kept or unverified file
   used as one produced, and a receipt used as a whole.
-- **[Measured]** *Cost.* 144 runs of two files each: 0.42 s to enter, write and seal, 0.10 s to
-  gather, and 0.11 s to ask what stands of all of them. 288 runs: 0.84, 0.37 and 0.41 s.
+- **[Measured]** *Cost.* 144 runs of two files each: 0.44 s to enter, write and seal, 0.10 s to
+  gather, and 0.11 s to ask what stands of all of them. 288 runs: 0.85, 0.36 and 0.41 s.
 
 ## 6. What it does not say
 
@@ -233,6 +244,11 @@ rerun that leaves a stale file is refused in each of the three kinds tried.
   `purge` asks for `compact` and for `partition`.
 - That a run which found nothing looked properly. A body that names no output and leaves none is
   sealed, and what it found is nothing.
+- That nothing is missing upstream. A step that reads a family reads what is there. If a run that should
+  have added to it failed before it wrote, or a file of it was deleted, the step's output is still
+  whole. Gathering the step before, for every key, shows it, as `purge` does.
+- That a path which says it makes a file did not add to one instead. With `ensures(File, Exists)` alone,
+  what was there before is taken as replaced.
 - That nothing starts between the last check and the act that rests on it, as a deletion.
 - That two paths are two files. `data` and `/abs/data` are two. A symlinked directory is looked into, and a file reached by a
   second name counts as not named; hard links and bind mounts are not seen.

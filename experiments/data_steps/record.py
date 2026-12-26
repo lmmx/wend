@@ -1,4 +1,4 @@
-"""Runs of nine steps on the disk, recorded with every verdict wend gave, for a
+"""Runs of twelve steps on the disk, recorded with every verdict wend gave, for a
 model that shares no code with it to replay (`semantics.md` has the format).
 
     python experiments/data_steps/record.py <traces> > <file>
@@ -17,6 +17,7 @@ from typing import Any
 
 from wend import (
     Absent,
+    Creatable,
     Dir,
     Exists,
     File,
@@ -48,6 +49,10 @@ done = (P(root) / "some" / T(t"{p}.csv")).requires(File, Exists, Readable)
 page, copy = (
     (P(root) / d / T(t"{p}.csv")).ensures(File, Exists) for d in ("page", "copy")
 )
+M, N_ = P(root) / "m" / T(t"{k}.csv"), P(root) / "n" / T(t"{k}.csv")
+one, two, more = M.ensures(File, Exists), N_.requires(Creatable), M.requires(Writable)
+one_, two_ = (e.requires(File, Exists, Readable) for e in (M, N_))
+both = (P(root) / "o" / T(t"{k}.csv")).ensures(File, Exists)
 STEPS = {
     "split": Runs(Step(src=src, out=mid), key=["k"], open=["p"]),
     "join": Runs(Step(src=part, out=out), key=["p"], open=["k"]),
@@ -56,11 +61,14 @@ STEPS = {
     "list": Runs(Step(src=folder, out=page), key=["p"]),
     "note": Runs(Step(src=part, out=note), key=["p"], open=["k"]),
     "copy": Runs(Step(src=done, out=copy), key=["p"]),
+    "two": Runs(Step(src=src, one=one, out=two), key=["k"]),
+    "add": Runs(Step(out=more), key=["k"]),
+    "both": Runs(Step(one=one_, two=two_, out=both), key=["k"]),
     "drop": Runs(Step(old=MID.ensures(Absent)), key=["k", "p"]),
     "loose": Runs(Step(src=src, out=loose), key=["k"], open=["p"]),
 }
 N = 3
-OF = {"split": ("k", "out")} | dict.fromkeys(
+OF = dict.fromkeys(("split", "add", "both"), ("k", "out")) | dict.fromkeys(
     ("join", "sample", "eat", "list", "note", "copy"), ("p", "out")
 )
 
@@ -181,6 +189,9 @@ def record(at: Path, rnd: random.Random) -> list[dict]:
     for n in range(N):
         put(at / "in" / f"{n}.csv", rnd)
     put(at / "log", rnd)
+    chosen = sorted(STEPS)
+    if rnd.random() < 0.3:
+        chosen = ["add", "both", "two"]
     real = data_steps._look
 
     def look(path: Path, fs: Any) -> Any:
@@ -194,7 +205,7 @@ def record(at: Path, rnd: random.Random) -> list[dict]:
             if roll < 0.06:
                 time.sleep(0.03)
             elif roll < 0.35 and len(live) < 3:
-                name = rnd.choice(sorted(STEPS))
+                name = rnd.choice(chosen)
                 b = {n: rnd.randrange(N) for n in STEPS[name].key}
                 with contextlib.suppress(UnsettledError, ConditionError):
                     live.append((name, *r.enter(name, b)))
@@ -208,12 +219,20 @@ def record(at: Path, rnd: random.Random) -> list[dict]:
                     path.unlink(missing_ok=True)
                     continue
                 port = run.runs.step.paths[q]
-                keep = q == "out" and path.exists() and rnd.random() < 0.4
-                if q == "out" and not keep and rnd.random() < 0.9:
+                keep = (
+                    q in run.runs._changers(data_steps._PUTS)
+                    and path.exists()
+                    and rnd.random() < 0.4
+                )
+                if (
+                    q in run.runs._changers(data_steps._PUTS)
+                    and not keep
+                    and rnd.random() < 0.9
+                ):
                     put(path, rnd)
                 aside = (
                     path.with_name("aside")
-                    if q == "out" and rnd.random() < 0.1
+                    if q in run.runs._changers(data_steps._PUTS) and rnd.random() < 0.1
                     else None
                 )
                 if aside and path.exists():

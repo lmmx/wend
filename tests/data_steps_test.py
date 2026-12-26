@@ -909,6 +909,88 @@ def test_a_whole_rests_on_what_was_read_and_not_on_what_came_after(env):
         h.gather(join, out, of=[{"root": at, "p": 1}])
 
 
+MADE, LEFT = P(root) / "m" / T(t"{k}.csv"), P(root) / "n" / T(t"{k}.csv")
+made_, left_ = MADE.ensures(File, Exists), LEFT.requires(Creatable)
+pair = Runs(Step(src=src, made=made_, left=left_), key=["k"])
+
+
+def test_each_file_of_a_run_is_asked_about(env):
+    """One that it made says nothing of another that it left as it was."""
+    h, at = History(), env["root"]
+    put(at / "n/1.csv", "stale")
+    settle()
+    with pair.enter(env, history=h) as run:
+        put(run[made_].path)
+    assert kinds(run, made_) == [Produced] and kinds(run, left_) == [Unverified]
+    g = Param("g")
+    read = (P(root) / g / T(t"{k}.csv")).requires(File, Exists, Readable)
+    last = (P(root) / "last" / T(t"{g}-{k}.csv")).ensures(File, Exists)
+    copy = Runs(Step(src=read, out=last), key=["g", "k"])
+    for name in "mn":
+        with copy.enter(env, g=name, history=h) as run:
+            put(run[last].path)
+    both = Runs(
+        Step(a=MADE.requires(File, Exists), b=LEFT.requires(File, Exists), o=extra),
+        key=["k"],
+    )
+    with both.enter(env, history=h) as run:
+        put(run[extra].path)
+    with pytest.raises(UnsettledError, match="rests on.*unverified"):
+        h.gather(both, extra, of=[env])
+    assert len(h.gather(copy, last, of=[{**env, "g": "m"}])) == 1
+    for of in ("n", "mn", "nm"):
+        with pytest.raises(UnsettledError, match="rests on.*unverified"):
+            h.gather(copy, last, of=[{**env, "g": name} for name in of])
+    for of in ([made_, left_], [left_, made_]):  # and of a run asked for itself
+        with pytest.raises(UnsettledError):
+            [h.gather(pair, port, of=[env]) for port in of]
+
+
+@pytest.mark.parametrize("needs", [(Writable,), (Creatable,), (File, Exists, Writable)])
+def test_what_is_added_to_is_an_input(env, needs):
+    """A change does not show that the run wrote all that is there."""
+    h, at = History(), env["root"]
+    begun = Runs(Step(o=made_), key=["k"])
+    more = MADE.requires(*needs)
+    add = Runs(Step(o=more), key=["k"])
+
+    def go(n):
+        settle()
+        with add.enter(root=at, k=n, history=h) as run:
+            with open(MADE.resolve(root=at, k=n), "a") as f:
+                f.write("more")
+        assert kinds(run, more) == [Produced]
+        return h.gather(add, more, of=[{"root": at, "k": n}])
+
+    put(MADE.resolve(root=at, k=0))  # from before the history
+    assert len(go(0)) == 1
+    with begun.enter(root=at, k=1, history=h) as run:
+        put(run[made_].path)
+    assert len(go(1)) == 1
+    with pytest.raises(ZeroDivisionError):
+        with begun.enter(root=at, k=2, history=h) as run:
+            put(run[made_].path, "half")
+            raise ZeroDivisionError
+    with pytest.raises(UnsettledError, match="aborted> may have left"):
+        go(2)
+    if File in needs:
+        return
+    with pytest.raises(ZeroDivisionError):  # nothing was there to add to
+        with begun.enter(root=at, k=3, history=h):
+            raise ZeroDivisionError
+    (at / "m").mkdir(exist_ok=True)
+    if needs == (Creatable,):
+        assert len(go(3)) == 1
+    with pytest.raises(ZeroDivisionError):
+        with begun.enter(root=at, k=4, history=h) as run:
+            put(run[made_].path, "all")
+            raise ZeroDivisionError
+    settle()
+    with add.enter(root=at, k=4, history=h) as run:
+        run.keep(more)  # taken at its word
+    assert len(h.gather(add, more, of=[{"root": at, "k": 4}])) == 1
+
+
 def test_a_file_that_another_run_may_have_deleted(env):
     h, at = History(), env["root"]
     other = Runs(Step(o=(P(root) / "x.csv").ensures(Absent)), key=[])
@@ -1143,13 +1225,11 @@ def test_a_run_still_open_counts(env):
         Path(MID.resolve(root=at, k=1, p=1)).unlink()
 
 
-def test_a_run_that_declares_no_effect_may_have_had_any(env):
-    h, at = History(), env["root"]
-    r = one(h, at, 1).receipt
-    unknown = Runs(Step(d=P(root) / "mid"), key=[])
-    with unknown.enter(root=at, history=h) as run:
-        pass
-    assert [d.by for d in h.since(r).doubts] == [run]
+def test_a_path_that_says_nothing_is_refused(env):
+    """What a run did there could be neither counted nor credited."""
+    for bare in (MID, MID.requires(File), P(root) / "mid"):
+        with pytest.raises(ValueError, match="does not say"):
+            Runs(Step(d=bare, out=out), key=[], open={"k", "p"} & bare.param_names)
 
 
 def test_runs_in_threads(env):
@@ -1500,6 +1580,8 @@ def test_retry_misses_nothing_an_attempt_can_break(tmp_path):
         for name, e, i in (("x", names[n % 3], a), ("y", names[(n + 1) % 3], b)):
             if set(pre[i % 4]) & {Exists} and post[i // 4] == () and i % 4 == 1:
                 continue
+            if Exists not in pre[i % 4] and post[i // 4] in ((), pre[i % 4]):
+                continue  # it does not say what is done there, and is refused
             ports[name] = e.requires(*pre[i % 4]).ensures(*post[i // 4])
         if not ports or not any("k" in e.param_names for e in ports.values()):
             continue

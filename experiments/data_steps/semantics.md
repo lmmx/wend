@@ -105,13 +105,16 @@ each such run
 3. has no doubt, for `port` by any change and for its inputs by `create` or `write`;
 4. has no ending `unverified` for `port` or its inputs.
 
-5. *rests on* nothing worse, as follows. Take each file `f` that `x` named of an input. Every run
+5. *rests on* nothing worse, as follows. Take each file `f` that `x` named of an input, or of an
+   output that does not `makes`, unless it was not there before or is `retained`: what a run adds to
+   is an input, whether or not it says so. Every run
    `y ≠ x` entered before `x.end` that was not over at `x.sealing`, and may put `f`, is refused. Of
    the others, let `w` be the last to end that is sealed and named `f`, or a file that touches it,
    as an output that was there. (Of a directory, take the last for each file in it.) A run that
    ended after `w`, and may have put `f` without saying so, is refused: one aborted, or sealed with
    the port not searched. Then `w` itself has to meet 2 and 4, for the port of `f` and its inputs,
-   and in turn 5. Where no run wrote `f`, it was there before the history, and is taken as given.
+   and in turn 5. The port of `f` is asked about each time, also of a run that was met before by
+   another of its files. Where no run wrote `f`, it was there before the history, and is taken as given.
 
 Otherwise it is refused. So is an empty `keys`.
 
@@ -137,10 +140,12 @@ but a write moves a file's mtime (*times not set by hand*).
   them unverified, and nothing that is there of their inputs was written since they read it.
 - **T7** What those runs read was written before the history, or by a sealed run that searched each
   of its inputs, or was kept by a sealed run; and so, in turn, of what the runs that wrote it read.
+  The last sealed run before that had it as an output did not leave it `unverified`.
 
 What does *not* follow, and is claimed nowhere: that a file's contents are right, that a kept
 file is up to date, that a run read all that is in a directory it took as one input, that what
-an output was made from is itself up to date more than one step back, that `keys` are all the keys there are, or anything from a `partial` port
+an output was made from is itself up to date more than one step back, that `keys` are all the keys there are, that a file which
+should have been among the inputs was not deleted, or never written by a run that failed, or anything from a `partial` port
 other than about the files named.
 
 `python experiments/data_steps/model.py 2000` holds T1 to T7 against random worlds, and shows

@@ -180,6 +180,12 @@ class Runs:
                     raise ValueError(f"{name} and {other} are declared alike")
             seen.append((name, e))
         self._verbs = {e.name: e.verbs for e in step.effects()}
+        for name, e in step.paths.items():
+            if not self._verbs[name] and "exists" not in e.declares.requires:
+                raise ValueError(
+                    f"{name} does not say what a run does there: declare that it"
+                    " is read, made, written or deleted, or at least there"
+                )
         for name in self.partial:
             if self._settled(name) or self._verbs[name] & {"create", "write"}:
                 raise ValueError(f"partial: {name} is not a family that a run reads")
@@ -297,14 +303,8 @@ class Runs:
         )
 
     def _changers(self, how: frozenset[str] = _CHANGES) -> list[str]:
-        """The paths a run may change in one of the ways ``how``: as in
-        `EffectGraph`, one that declares nothing at all has an unknown effect."""
-        return [
-            k
-            for k, verbs in self._verbs.items()
-            if verbs & how
-            or not (verbs or "exists" in self.step.paths[k].declares.requires)
-        ]
+        """The paths a run may change in one of the ways ``how``."""
+        return [k for k, verbs in self._verbs.items() if verbs & how]
 
     def _env(self, mapping: Any, kw: dict[str, Any]) -> dict[str, Any]:
         env = _make_env(mapping, kw)
@@ -1186,7 +1186,14 @@ def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
         until, sealing = mine.end or 0, mine.sealing or 0
         inputs = r.run.runs._inputs()
         for o in r.outcomes:
-            if o.port not in inputs:
+            # What a run adds to is an input too, whether or not it said so.
+            added = (
+                r.run.runs._outputs(o.port)
+                and not r.run.runs._makes(o.port)
+                and o.change not in ("absent", "created")
+                and not isinstance(o, Retained)
+            )
+            if o.port not in inputs and not added:
                 continue
             last: dict[Path, tuple[int, Receipt]] = {}
             above = [x for p in o.path.parents for x in wrote.get(p, ()) if x[1] == p]
@@ -1208,14 +1215,14 @@ def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
                     )
                     break
             for _, by in last.values():
-                if id(by) in seen:
-                    continue
-                seen.add(id(by))
-                made = {x.port for x in by.outcomes if x.path in last}
-                if why := _flaw(by, by.run.runs._inputs() | made):
-                    wrong.append(f"{first.run!r}, which rests on {by.run!r}, {why}")
-                else:
+                # Asked each time: another file of a run seen before may be worse.
+                why = _flaw(by, {x.port for x in by.outcomes if x.path in last})
+                if not why and id(by) not in seen:
+                    seen.add(id(by))
+                    why = _flaw(by, by.run.runs._inputs())
                     todo.append((by, first))
+                if why:
+                    wrong.append(f"{first.run!r}, which rests on {by.run!r}, {why}")
     return wrong
 
 

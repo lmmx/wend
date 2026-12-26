@@ -51,9 +51,6 @@ from .. import _languages as L
 from .. import _overlap
 from .._alike import quietly
 from .._expr import (
-    _NAME_OPS,
-    REL,
-    Const,
     Deferred,
     Field,
     HeadParam,
@@ -61,7 +58,6 @@ from .._expr import (
     Root,
     Seg,
     Splice,
-    Text,
     _Rel,
 )
 from .._params import Kind as ParamKind
@@ -82,11 +78,7 @@ from .._relate import (
     _plain_field,
     _roles,
     _same_value,
-    _split_alike,
-    _split_base,
-    _tagged_cases,
     _view,
-    lexically,
 )
 
 
@@ -2391,42 +2383,36 @@ def _base_rules_pair(
     if _depths_never(a, b, how, shared, memo):
         return "never", "base"
     va, vb = _view(a, memo), _view(b, memo)
-    if isinstance(va.head, (_Rel, Root)) and isinstance(vb.head, (_Rel, Root)):
-        if va.head == vb.head:
-            bad = (
-                frozenset()
-                if (not shared or cfg.ignore_conflicting_defaults)
-                else _conflicting_defaults(va, vb)
-            )
-            # Check leading equal prefix
-            i = 0
-            while i < min(len(va.parts), len(vb.parts)):
-                pa, pb = va.parts[i], vb.parts[i]
-                if not shared and not (
-                    isinstance(pa, Seg)
-                    and pa.literal is not None
-                    and isinstance(pb, Seg)
-                    and pb.literal is not None
-                ):
-                    break
-                if pa != pb:
-                    break
-                if bad and (
-                    (isinstance(pa, Seg) and pa.param_names & bad)
-                    or (isinstance(pb, Seg) and pb.param_names & bad)
-                    or (isinstance(pa, Splice) and pa.param.name in bad)
-                ):
-                    break
-                i += 1
-            ra, rb = va.parts[i:], vb.parts[i:]
-            if not ra and not rb:
-                if how == "same":
-                    return "always", "base"
-                return "never", "base"
-            if not ra and any(isinstance(p, Seg) for p in rb):
-                return ("always" if how == "contains" else "never"), "base"
-            if not rb and any(isinstance(p, Seg) for p in ra):
-                return ("always" if how == "inside" else "never"), "base"
+    bad = (
+        frozenset()
+        if (not shared or cfg.ignore_conflicting_defaults)
+        else _conflicting_defaults(va, vb)
+    )
+    from .._relate import _alike
+
+    if (shared or isinstance(va.head, (_Rel, Root))) and _alike(va.head, vb.head, bad, memo):
+        i = 0
+        while i < min(len(va.parts), len(vb.parts)):
+            pa, pb = va.parts[i], vb.parts[i]
+            if not shared and not (
+                isinstance(pa, Seg)
+                and pa.literal is not None
+                and isinstance(pb, Seg)
+                and pb.literal is not None
+            ):
+                break
+            if not _alike(pa, pb, bad, memo):
+                break
+            i += 1
+        ra, rb = va.parts[i:], vb.parts[i:]
+        if not ra and not rb:
+            if how == "same":
+                return "always", "base"
+            return "never", "base"
+        if not ra and any(isinstance(p, Seg) for p in rb):
+            return ("always" if how == "contains" else "never"), "base"
+        if not rb and any(isinstance(p, Seg) for p in ra):
+            return ("always" if how == "inside" else "never"), "base"
     return "unknown", None
 
 

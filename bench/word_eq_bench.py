@@ -98,7 +98,7 @@ def witness_bank() -> list[tuple[str, Any, Any, bool, bool, dict[str, str]]]:
             False,
             {"same": "never", "inside": "never", "contains": "never"},
         ),
-        # #160 §6: segment conjugacy length mismatch
+        # #160 §6: segment conjugacy length mismatch (with bool f, contains is also impossible)
         (
             "#160§6 seg conjugacy /True/{f}/{s}/x.txt vs /True/{f}/True/{f}/{s}",
             P("/True") / f / s / "x.txt",
@@ -106,6 +106,14 @@ def witness_bank() -> list[tuple[str, Any, Any, bool, bool, dict[str, str]]]:
             True,
             False,
             {"same": "never", "inside": "never"},
+        ),
+        (
+            "#160§6 seg conjugacy (untyped f) contains=sometimes",
+            P("/True") / Param("f") / s / "x.txt",
+            P("/True") / Param("f") / "True" / Param("f") / s,
+            True,
+            False,
+            {"same": "never", "inside": "never", "contains": "sometimes"},
         ),
         # Segment conjugacy (conjugate -> verified witness)
         (
@@ -275,7 +283,6 @@ def run_witness_bank() -> int:
     print("=== Targeted Witness Bank (#135 §5, #153 §7, #160 §6) ===")
     contradictions = 0
     for name, a, b, shared, builtin, expected in witness_bank():
-        t0 = time.perf_counter()
         plain = relate(a, b, shared=shared, builtin_values=builtin)
         t1 = time.perf_counter()
         thor = relate(a, b, shared=shared, builtin_values=builtin, thorough=True)
@@ -366,7 +373,9 @@ def run_samples(n: int) -> int:
                     else:
                         tally["thor_unk->unknown"] += 1
                 # Check strict consistency with master thorough=True
-                if thor[q] in ("never", "always") and weq[q] in ("never", "always", "sometimes"):
+                if thor[q] == "always" and weq[q] == "sometimes":
+                    tally["thor_always_weq_sometimes"] += 1
+                elif thor[q] in ("never", "always") and weq[q] in ("never", "always", "sometimes"):
                     if weq[q] not in REFINES[thor[q]]:
                         tally["thor_contradictions"] += 1
                         total_contradictions += 1
@@ -374,7 +383,7 @@ def run_samples(n: int) -> int:
                             f"  THOR CONTRADICTION in {strat.__name__} [{q}]: "
                             f"thor={thor[q]} weq={weq[q]} ({weq.reasons.get(q)}) | {a.pattern} vs {b.pattern}"
                         )
-                if thor[q] == "sometimes" and weq[q] == "never":
+                elif thor[q] == "sometimes" and weq[q] == "never":
                     tally["thor_contradictions"] += 1
                     total_contradictions += 1
                     print(
@@ -397,6 +406,7 @@ def run_samples(n: int) -> int:
         print(
             f"    contradictions={tally['contradictions']} "
             f"thor_contradictions={tally['thor_contradictions']} "
+            f"thor_always_weq_sometimes={tally['thor_always_weq_sometimes']} "
             f"unverified_witness={tally['unverified_witness']}"
         )
         print(

@@ -874,7 +874,7 @@ Same(*names: str)
 
 Bases: `_Names`
 
-Each of these names has one value in both runs (`relate_runs`).
+Each of these names has one value in both runs (`relate_runs`), as if both bound the same object. Values that are only equal are not one value: `1`, `1.0` and `True` render three texts, and `0.0` and `-0.0` two.
 
 ### wend.Differ
 

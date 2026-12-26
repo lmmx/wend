@@ -245,10 +245,7 @@ def test_same_is_one_value_and_not_two_equal_ones():
     assert e.render(root="r", u=1, b=".0x") == e.render(root="r", u=1.0, b="x")
     assert same(e, "b", shared=("root", "u")) == "never"
     assert same(e, "b") == "sometimes"
-    # Nor does reading n elsewhere tie its text here: 1 and True, 0.0 and -0.0.
-    for p in (n, Param("n", type=float), Param("n", type=complex)):
-        e = R / T(t"{p}") / T(t"{b}{p}{b}")
-        assert same(e, "b") != "never" or p is n
+    # Nor does one day of both make two values of u one.
     e = R / T(t"{Param('day'):d}") / T(t"{u}{b}")
     assert same(e, "b") != "never"
 

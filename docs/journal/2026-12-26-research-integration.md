@@ -102,3 +102,8 @@ after a crash, which nothing here claims.
 **[Fact]** A step that rewrites a file it declares only as
 `requires(File, Exists).ensures(File, Exists)` is read as one that changes nothing, and may
 share a stage with a reader. It has to declare `Writable`: §15.4 rests on declarations.
+
+**[Fact]** Likewise a port declared only `requires(Creatable)` has the effect `create`, and
+not `delete`, though its step may end by removing the path. `whole-step-evidence` calls
+this a fault of `Step.effects`. The step never declared the removal: an optional output
+has to declare each way it may end.

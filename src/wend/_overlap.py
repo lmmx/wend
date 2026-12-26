@@ -437,18 +437,43 @@ TOP = Shape(ALL_ANCHORS, (Item(PATH_SEGMENT, run=True),))
 def _numeric_twins(c: Any) -> list[Any]:
     """The builtin numbers equal to ``c`` (so equal as choices: ``1 in {1.0}``
     and ``True in {1}`` hold), each of which renders its own way."""
-    if not isinstance(c, (int, float, complex)) or isinstance(c, complex) and c.imag:
+    if not isinstance(c, (int, float, complex)):
+        return []
+    if isinstance(c, complex) and c.imag:
+        if c.real == 0 and c.imag == c.imag:
+            return [complex(0.0, c.imag), complex(-0.0, c.imag)]
         return []
     real = c.real if isinstance(c, complex) else c
-    if real != real or real in (float("inf"), float("-inf")):
-        return [complex(real)] if not isinstance(c, complex) else [real]
-    out: list[Any] = [float(real), complex(real)]
-    if real == int(real):
-        out.append(int(real))
-        if real in (0, 1):
-            out.append(bool(real))
-        if real == 0:
-            out += [-0.0, complex(-0.0)]
+    if real != real:
+        return []
+    if real in (float("inf"), float("-inf")):
+        return [float(real), complex(real, 0.0), complex(real, -0.0)]
+    if real == 0:
+        return [
+            0,
+            False,
+            0.0,
+            -0.0,
+            complex(0.0, 0.0),
+            complex(0.0, -0.0),
+            complex(-0.0, 0.0),
+            complex(-0.0, -0.0),
+        ]
+    out: list[Any] = []
+    try:
+        f = float(real)
+    except OverflowError:
+        f = None
+    if f is not None and f == real:
+        out.extend((f, complex(f, 0.0), complex(f, -0.0)))
+    try:
+        i = int(real)
+    except OverflowError, ValueError:
+        i = None
+    if i is not None and i == real:
+        out.append(i)
+        if i == 1:
+            out.append(True)
     return out
 
 

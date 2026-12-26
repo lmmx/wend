@@ -61,7 +61,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from ._expr import Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
+from . import _overlap
+from ._expr import REL, Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
 from ._overlap import _alternatives
 from ._relate import (
     Analysis,
@@ -427,31 +428,44 @@ class EffectGraph:
             s: [p for p in self.ports if p.step == s and p.requires & _PRESENT]
             for s in self.steps
         }
+        def _parent_conflict(x: Port, y: Port) -> None:
+            missing, parent = self._shared_parent(x.expr, y.expr)
+            if missing and parent is not None:
+                missing = not any(
+                    self._analysis(parent, p.expr)("contains") == "always"
+                    for p in (*present[x.step], *present[y.step])
+                )
+            if missing:
+                a = self._analysis(x.expr, y.expr)
+                self.conflicts.append(
+                    Conflict(
+                        "unknown",
+                        a,
+                        (),
+                        first=x,
+                        second=y,
+                        via="parent",
+                        parent=parent,
+                    )
+                )
+
         for n, x in enumerate(suppliers):
             for y in suppliers[n + 1 :]:
                 if id(x) not in checking and id(y) not in checking:
                     continue
                 if x.step == y.step or (id(x), id(y)) in joined:
                     continue
-                missing, parent = self._shared_parent(x.expr, y.expr)
-                if missing and parent is not None:
-                    missing = not any(
-                        self._analysis(parent, p.expr)("contains") == "always"
-                        for p in (*present[x.step], *present[y.step])
-                    )
-                if missing:
-                    a = self._analysis(x.expr, y.expr)
-                    self.conflicts.append(
-                        Conflict(
-                            "unknown",
-                            a,
-                            (),
-                            first=x,
-                            second=y,
-                            via="parent",
-                            parent=parent,
-                        )
-                    )
+                _parent_conflict(x, y)
+        # An unassigned port that requires no existence may create its path
+        # and missing parents too, racing with a creation check below a shared
+        # missing directory.
+        for x in suppliers:
+            if id(x) not in checking:
+                continue
+            for y in unknown:
+                if x.step == y.step or (id(x), id(y)) in joined:
+                    continue
+                _parent_conflict(x, y)
 
     def _index_key(self, e: Any) -> tuple[Any, tuple[str, ...]] | None:
         """The head (with its default, if any) and the literal segments after
@@ -570,6 +584,22 @@ class EffectGraph:
         last = len(ra) == len(rb) == 1 and all(
             isinstance(x, Seg) for x in (ra[0], rb[0])
         )
+        if (
+            not diverge
+            and not last
+            and self.builtin_values
+            and isinstance(ra[0], Seg)
+            and isinstance(rb[0], Seg)
+        ):
+            diverge = (
+                _overlap.overlaps(
+                    PathExpr(REL, (ra[0],)),
+                    PathExpr(REL, (rb[0],)),
+                    shared=self.shared,
+                    builtin_values=True,
+                ).verdict
+                == "no"
+            )
         if not (diverge or last):
             return True, None
         parent = PathExpr(a.head, a.parts[:k])

@@ -127,13 +127,22 @@ class InvalidEndingError(ValueError):
 class StaleOutputError(ConditionError):
     """Raised when a materialized ending matches its pre-write snapshot."""
 
+    def __init__(self, message: str, *, path: str = "", condition: str = "write_attributed") -> None:
+        super().__init__(path, condition, message)
+
 
 class UncleanTempError(ConditionError):
     """Raised when a temp port file still exists at `finish()`."""
 
+    def __init__(self, message: str, *, path: str = "", condition: str = "temp_absent") -> None:
+        super().__init__(path, condition, message)
+
 
 class AttributionError(ConditionError):
     """Raised when strict attribution rejects a symlink target swap."""
+
+    def __init__(self, message: str, *, path: str = "", condition: str = "attribution") -> None:
+        super().__init__(path, condition, message)
 
 
 # ---------------------------------------------------------------------------
@@ -232,7 +241,10 @@ def _capture_snapshot(
     path: Path, *, fs: Any = None, hash_contents: bool = True
 ) -> PreSnapshot:
     if fs is not None:
-        return _capture_fs_snapshot(path, fs)
+        from ..fs import LocalFS
+
+        if not isinstance(fs, LocalFS):
+            return _capture_fs_snapshot(path, fs)
 
     p_str = str(path)
     lstat_res: os.stat_result | None = None
@@ -297,8 +309,9 @@ def _capture_snapshot(
 
 def _capture_fs_snapshot(path: Path, fs: Any) -> PreSnapshot:
     p_str = str(path)
+    raw = getattr(fs, "fs", fs)
     try:
-        info = fs.info(p_str)
+        info = raw.info(p_str)
     except FileNotFoundError:
         return PreSnapshot(
             path=path,
@@ -1038,8 +1051,8 @@ class TempCleanupReceipt:
 class BranchOutcome:
     """Base for discriminated sum-outcome values on sealed receipts."""
 
-    tag: str
     receipt: ExitReceipt
+    tag: str = ""
     descendant_invalidations: tuple[DescendantInvalidation, ...] = ()
 
     @property
@@ -1126,7 +1139,9 @@ def _evaluate_attribution(
 
     if expect_absent:
         if post.lstat_exists:
-            raise ConditionError(f"{path}: expected Absent at finish, still exists")
+            raise ConditionError(
+                str(path), Absent, f"{path}: expected Absent at finish, still exists"
+            )
         if pre.lstat_exists:
             return AttributionReport(
                 path=path,
@@ -1687,7 +1702,9 @@ class InFlight:
                     )
                 if post.indeterminate:
                     raise IndeterminateError(
-                        f"temp port {handle.port_name!r}: cannot confirm {handle.path} absent"
+                        str(handle.path),
+                        Absent,
+                        f"temp port {handle.port_name!r}: cannot confirm {handle.path} absent",
                     )
                 conf = Confirmed(handle.path, frozenset({"absent"}), fs=self._fs)
                 attr = _evaluate_attribution(

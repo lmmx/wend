@@ -1333,6 +1333,12 @@ def _refined(whole: Answer, rest: Answer) -> Answer:
 # no word has them all zero: the relation never holds. The walks' least
 # weight is a shortest path, with -infinity where a negative cycle lies on
 # one (Bellman-Ford): a Farkas certificate for the counts' integer program.
+#
+# That argument ignores remainders: a count which every walk leaves odd has
+# walks of either sign and is still never zero. So the counts are also read as
+# integer vectors. Each walk's sum is the sum along one fixed walk to its last
+# state, plus whole multiples of the differences the other edges make, and
+# where no such total is zero the relation never holds.
 
 
 def _emitted(lab: Label | None, fx: tuple[Effect, ...]) -> list[tuple[Any, str]]:
@@ -1459,6 +1465,59 @@ def _cycles_below(comp: list[int], w: dict[tuple[int, int], int], n: NFA) -> boo
     return any(v == {-1} for v in signs.values())
 
 
+def _reduced(v: list[int], basis: dict[int, list[int]]) -> list[int]:
+    """``v`` less whole multiples of ``basis``'s rows, each kept by the place
+    of its first nonzero entry: all zero just where ``v`` is an integer
+    combination of them."""
+    v = list(v)
+    for i, row in sorted(basis.items()):
+        if any(v[:i]):
+            break  # no later row reaches an entry before its own first
+        q = v[i] // row[i]
+        if q:
+            v = [x - q * y for x, y in zip(v, row, strict=True)]
+    return v
+
+
+def _widened(v: list[int], basis: dict[int, list[int]]) -> None:
+    """Add ``v`` to the integer combinations that ``basis`` spans (Euclid's
+    algorithm on the rows that share a first entry)."""
+    while any(v):
+        i = next(j for j, x in enumerate(v) if x)
+        row = basis.get(i)
+        if row is None:
+            basis[i] = v if v[i] > 0 else [-x for x in v]
+            return
+        q = v[i] // row[i]
+        v = [x - q * y for x, y in zip(v, row, strict=True)]
+        if v[i]:  # a smaller first entry: it becomes the row
+            basis[i], v = v, row
+
+
+def _off_lattice(n: NFA, vec: dict[tuple[int, int], list[int]], m: int) -> bool:
+    """Whether no walk of ``n`` from its start to a final state sums ``vec``
+    to zero, by the integer combinations its edges allow. A walk's order and
+    the sign of each multiple are ignored, so ``False`` shows nothing."""
+    zero = [0] * m
+    at: dict[int, list[int]] = {n.start: zero}
+    todo = deque([n.start])
+    basis: dict[int, list[int]] = {}
+    while todo:
+        s = todo.popleft()
+        _spend(1 + len(n.edges[s]))
+        for j, (_, t, _) in enumerate(n.edges[s]):
+            to = [x + y for x, y in zip(at[s], vec.get((s, j), zero), strict=True)]
+            if t not in at:
+                at[t] = to
+                todo.append(t)
+            elif to != at[t]:
+                _spend(m)
+                _widened([x - y for x, y in zip(to, at[t], strict=True)], basis)
+                if len(basis) == m and all(basis[i][i] == 1 for i in range(m)):
+                    return False  # every vector is reached
+    return not any(f in at and not any(_reduced(at[f], basis)) for f in n.finals)
+
+
 def _counted_never(
     both: NFA,
     sides: dict[str, tuple[PathExpr, Side]],
@@ -1492,6 +1551,8 @@ def _counted_never(
     if not vec:
         return False
     m = len(index)
+    if _off_lattice(n, vec, m):
+        return True
     comp = _components(n)
     if m <= 4:
         ys = [

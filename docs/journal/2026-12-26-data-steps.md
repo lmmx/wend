@@ -19,7 +19,9 @@ none included; an `optional` path names one or none.
 
 ```python
 split = Runs(
-    Step(src=raw, out=trips), key=["service", "file_year", "file_month"], open=["year", "month"]
+    Step(src=raw, out=trips),
+    key=["service", "file_year", "file_month"],
+    open=["year", "month"],
 )
 history = History()
 with split.enter(source, history=history) as run:

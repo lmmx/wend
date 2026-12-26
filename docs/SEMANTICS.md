@@ -1406,7 +1406,7 @@ if one is shown on some binding, and `"unknown"` otherwise.
 | hazard | a reader, lister or `Exists` requirer, and a deleter | they touch: the reader runs before |
 | conflict, `via="path"` | two suppliers; a supplier and a deleter; two deleters | they touch: never at once |
 | conflict, `via="path"` | a port with no known effect, and any other | they touch: never at once |
-| conflict, `via="parent"` | two suppliers, one checking `Creatable` or `Writable` | a directory above both may be missing (below): never at once |
+| conflict, `via="parent"` | a supplier checking `Creatable` or `Writable`, and another supplier or a port with no known effect | a directory above both may be missing (below): never at once |
 
 Two deletions conflict because a step that deletes a path its neighbour already deleted
 may fail. A port with no known effect may write: it is kept apart from every port it
@@ -1421,7 +1421,7 @@ reads it from the declarations as follows:
 | requires its parent directory to exist | the parent as a port: `requires(Exists, Dir)` | the step runs after every step that may make the parent: one that creates it (as sure as their paths' relation), or that creates a path below it (`"unknown"`: only if the parent was missing); and before every step that may delete it |
 | makes missing parents idempotently (`os.makedirs(..., exist_ok=True)`) | nothing: assumed for every parent a step does not declare | two such creations below one missing directory do not conflict |
 | makes a directory exclusively (plain `mkdir`), or requires it absent | the directory as a port: `requires(Absent)`, `ensures(Exists, Dir)` | the directory's port touches every path below it, so every step that touches them is linked to it |
-| checks it may create or write a path (`Creatable`, `Writable`) | the check | it conflicts (`"unknown"`, `via="parent"`) with a creation in another step below a directory above both that may be missing: making that directory changes which ancestor the check finds; unless either step requires a path inside that directory to exist (below) |
+| checks it may create or write a path (`Creatable`, `Writable`) | the check | it conflicts (`"unknown"`, `via="parent"`) with a creation in another step, or a path of no known effect, below a directory above both that may be missing: making that directory changes which ancestor the check finds; unless either step requires a path inside that directory to exist (below) |
 | has effects it does not declare | cannot be | outside the graph: nothing is promised |
 
 **A step that needs the directory makes nothing there.** Where either of the two steps
@@ -1431,7 +1431,8 @@ directory is missing, that path is too, so the step's check fails whatever the o
 does, and its code, which runs only once its checks pass, makes nothing; once the
 directory exists, neither step makes it. Where the other step makes that very path, a
 dependency links the two already. The shared directory is the one before the first
-position at which the two paths' segments differ on every run (§15.3, 5).
+position at which the two paths' segments differ on every run, by their structure
+(§15.3, 5) or by the values their parameters may take (§15.5).
 
 A directory *may be missing* unless it is the anchor (`/`, or the working directory for a
 relative path), or lies at or above a path given in `EffectGraph(..., existing=[...])`:
@@ -1441,7 +1442,7 @@ delete one of them, or a directory above it, makes the graph raise `ValueError`.
 creation check under `{root}` then conflicts with every other creation there. With
 `existing=[P(root)]`, only creations below one directory under the root, which may be
 missing, conflict with creation checks below it. The bound is exact where the two paths
-part at a literal segment or are siblings, and conservative (a conflict) where their
+part at a segment that differs on every run or are siblings, and conservative (a conflict) where their
 structure does not say which directory they share.
 
 A pair whose relation is `"never"` has no link, and nothing else is dropped: `"always"`,
@@ -1466,8 +1467,8 @@ hundreds of bindings and checks, path against path:
 - a step reading what another deletes comes before it;
 - two steps whose paths touch, where either changes its path or has no known effect,
   never share a stage;
-- nor do two that create paths below a directory other than the anchor, where either
-  checks it may create its own.
+- nor do two that create paths below a directory other than the anchor, or may (a port
+  with no known effect), where either checks it may create its own.
 
 Identity is lexical: rendered paths are compared as strings, not as filesystem objects,
 so two spellings of one file (a symlink, a relative and an absolute path, `..`, case on a
@@ -1555,7 +1556,7 @@ binding, that meet every constraint:
 
 | constraint | holds of a pair of runs when |
 |---|---|
-| `Same("root", ...)` | each of the names has one value in both |
+| `Same("root", ...)` | each of the names has one value in both, as if both bound one object: `1` and `1.0`, or `0.0` and `-0.0`, are equal and are not one value |
 | `Differ("year", "month")` | at least one of the names differs: its two values are unequal, and so are their texts (`str`), so `1`, `True` and `"1"` name one run |
 
 A name no constraint mentions is free. Several `Differ`s must each hold, so `Differ("a"),
@@ -1572,13 +1573,15 @@ Values are assumed to be of builtin types, and `Relation.assumptions` always say
    text that both parts of a pair may render, it renders one text in both runs. This is
    decided on automata of the two parts.
 3. That text fixes the name's value, up to what `Differ` tells apart, where it is the whole
-   value (`{x}`), an `int` under `d` or `0Nd`, or one of `choices` whose texts all differ.
+   value (`{x}`), an `int` under `d`, `x`, `X`, `o` or `b`, padded with zeros or not
+   (`04d`), or one of `choices` whose texts all differ. An integer is read back across two
+   formats of one base too: `{n:04d}` and `{n:d}` with one text are one `n`.
 4. What is settled so cancels in the other parts, as a tied name does, until nothing changes.
 
 If every name of one `Differ` is read back, one path means runs alike in all of them, and no
-two runs that meet the constraints render it. Where both paths start at one head the runs
-share and have no `SubPath`, `inside` and `contains` reduce to `same` of the one directory
-above the longer path that the shorter can be.
+two runs that meet the constraints render it. Where one path is
+below the other, only the parts paired from the start render one text, so `inside` and
+`contains` are proved by reading the names back from those.
 
 `{a}-{b}.csv` under `Differ("a", "b")` is `"sometimes"`: `x-y`, `z` and `x`, `y-z` meet. That
 the values hold no hyphen has to be declared, by `choices` or a type. Which names tell two

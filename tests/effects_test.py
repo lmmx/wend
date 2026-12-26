@@ -800,6 +800,12 @@ def changes(port):
     return port.supplies or port.deletes or not (port.verbs or port.observes)
 
 
+def makes(port):
+    """Whether the port may create its path, and so the directories above it: it
+    says so, or says nothing of what it does."""
+    return port.supplies or not (port.verbs or port.observes)
+
+
 def watches(port):
     """Whether the port only requires its path to exist."""
     return port.observes and not port.verbs
@@ -846,6 +852,13 @@ def needs_inside(port, path, directory):
         ),
     }
 )
+# s1 says nothing of what it does to data/a, so it may make data/.
+@example(
+    s={
+        "s0": Step(p0=P("data/b").requires(Creatable).ensures(File)),
+        "s1": Step(p0=P("data/a")),
+    }
+)
 # What s1 reads is not below a/, or only for some p: either may make a/.
 @example(
     s={
@@ -887,7 +900,7 @@ def test_order_and_stages_hold_for_every_rendered_run(s):
                 continue
             how = lexically(px, py)
             if how is None:
-                if x.supplies and y.supplies and (d := shared_parent(px, py)):
+                if makes(x) and makes(y) and (d := shared_parent(px, py)):
                     if (x.checks_creation or y.checks_creation) and not any(
                         needs_inside(p, path, d)
                         for p, path in paths
@@ -920,6 +933,64 @@ def test_order_and_stages_hold_for_every_rendered_run(s):
         u, v = sorted(pair)
         assert stage[u] != stage[v], (pair, stages)
         assert not g.independent(u, v)
+
+
+def test_a_path_of_unknown_effect_may_make_a_missing_parent():
+    # Making out/ changes what the check of out/a.csv finds, and a step that says
+    # nothing of what it does to out/b.csv may create it.
+    out = P("out")
+    check = Step(o=(out / "a.csv").requires(Creatable).ensures(File))
+    steps = {"check": check, "unknown": Step(x=out / "b.csv")}
+    (c,) = EffectGraph(steps).conflicts
+    assert (c.via, c.certainty, c.parent.pattern) == ("parent", "unknown", "out")
+    assert not EffectGraph(steps).independent("check", "unknown")
+    assert EffectGraph(steps, existing=[out]).independent("check", "unknown")
+    # One that requires its path to exist fails while out/ is missing.
+    steps["unknown"] = Step(x=(out / "b.csv").requires(Exists))
+    assert EffectGraph(steps).independent("check", "unknown")
+    # With no check, two creations below one directory do not conflict.
+    steps = {
+        "make": Step(o=(out / "a.csv").ensures(File)),
+        "unknown": Step(x=out / "b"),
+    }
+    assert EffectGraph(steps).independent("make", "unknown")
+
+
+def test_paths_part_where_their_values_cannot_agree():
+    # wikidata-pq: a table's directory is never the manifest beside it, though
+    # only the tables' names say so. The directory both share is then data/,
+    # which exists.
+    data, n, flag = P("data"), Param("n", type=int), Param("flag", type=bool)
+    table = Param("table", choices=["claims", "links"])
+
+    def graph(directory, **options):
+        chunk = data / directory / T(t"chunk_{n}.parquet")
+        return EffectGraph(
+            {
+                "chunk": Step(o=chunk.requires(Creatable).ensures(File, Exists)),
+                "manifest": Step(
+                    o=(data / "manifest.jsonl")
+                    .requires(Creatable)
+                    .ensures(File, Exists)
+                ),
+            },
+            existing=[data],
+            **options,
+        )
+
+    assert graph(table, builtin_values=True).conflicts == []
+    # A value equal to a choice may render as it likes, "manifest.jsonl" included.
+    assert [c.via for c in graph(table).conflicts] == ["path"]
+    # A bool renders as True or False whatever is assumed.
+    assert graph(T(t"{flag}.d")).conflicts == []
+    # Where they may agree, neither the directory nor its existence is known.
+    a, b = data / Param("x") / "a", data / Param("y") / "b"
+    steps = {
+        k: Step(o=e.requires(Creatable).ensures(File))
+        for k, e in {"a": a, "b": b}.items()
+    }
+    (c,) = EffectGraph(steps, existing=[data], builtin_values=True).conflicts
+    assert c.via == "parent" and c.parent is None
 
 
 def everything(g):

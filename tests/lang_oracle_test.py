@@ -20,6 +20,7 @@ from wend._languages import (
     _emitted,
     _lang,
     _least_walk,
+    _off_lattice,
     _relate,
     accepts,
     budget,
@@ -500,6 +501,55 @@ def test_the_least_walk_has_no_bound_below_a_negative_cycle():
     n.finals = {end}
     assert _least_walk(n, {(0, 0): 100, (1, 0): -1}) == float("-inf")
     assert _least_walk(n, {(0, 0): 100, (1, 0): 1}) == 100
+
+
+def test_remainders_rule_out_what_signs_do_not():
+    # Two uses of a SubPath are an even number of segments, so one more is odd:
+    # the difference is positive on some walks and negative on others, but
+    # never zero.
+    twice = P("b") / SubPath("s") / SubPath("s")
+    for a, b in ((twice / "x", twice), (twice, twice / "x")):
+        assert relate(a, b, shared=False, thorough=True).same == "never"
+        assert relate(a, b, shared=False).same == "unknown"
+    thrice = twice / SubPath("s")
+    assert relate(thrice / "x/y", thrice, shared=False, thorough=True).same == "never"
+    # Three uses and two are of one length at every multiple of six.
+    assert relate(thrice, twice, shared=False, thorough=True).same != "never"
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    edges=st.lists(
+        st.tuples(
+            st.integers(0, 3),
+            st.integers(0, 3),
+            st.tuples(st.integers(-3, 3), st.integers(-3, 3)),
+        ),
+        min_size=1,
+        max_size=6,
+    )
+)
+@example(edges=[(0, 1, (1, 0)), (1, 1, (2, 0)), (1, 1, (-2, 0))])
+@example(edges=[(0, 1, (1, 1)), (1, 1, (2, 1)), (1, 1, (0, 3))])
+def test_no_walk_sums_to_zero_where_the_lattice_says_so(edges):
+    n, vec = NFA(), {}
+    states = [n.new() for _ in range(4)]
+    n.start, n.finals = states[0], {states[1]}
+    for u, v, x in edges:
+        vec[(u, len(n.edges[u]))] = list(x)
+        n.add(u, chars("a"), v)
+    # Every sum a walk of up to eight edges can reach at each state.
+    seen = reached = {(states[0], (0, 0))}
+    for _ in range(8):
+        reached = {
+            (v, (x + dx, y + dy))
+            for s_, (x, y) in reached
+            for u, v, (dx, dy) in edges
+            if u == s_
+        }
+        seen = seen | reached
+    if _off_lattice(n, vec, 2):
+        assert (states[1], (0, 0)) not in seen
 
 
 def test_a_bool_used_twice_is_not_counted():

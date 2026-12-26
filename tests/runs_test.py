@@ -140,6 +140,43 @@ def test_two_ports_are_read_side_by_side():
     assert same(x, "a", f=R / T(t"{Param('a', type=int)}.csv")) != "never"
 
 
+@pytest.mark.parametrize(
+    "x, y",
+    [
+        (t"{n:04d}", t"{n:d}"),
+        (t"{n:04d}", t"{n}"),
+        (t"{n:x}", t"{n:04X}"),
+        # `d` takes no other builtin value, whatever is declared
+        (t"{n:04d}", t"{Param('n'):d}"),
+    ],
+)
+def test_an_integer_is_read_back_across_its_formats(x, y):
+    x, y = R / T(x), R / T(y)
+    assert same(x, "n", f=y) == same(y, "n", f=x) == "never"
+
+
+@pytest.mark.parametrize(
+    "x, y, ea, eb",
+    [
+        # 10 is ten or sixteen
+        (R / T(t"{n:d}"), R / T(t"{n:x}"), {"n": 10}, {"n": 16}),
+        # `04` pads a string too, at its end
+        (R / T(t"{n:04}"), R / T(t"{Param('n'):04}"), {"n": 1000}, {"n": "10"}),
+        # one n in both runs has two texts, so it does not cancel after b
+        (
+            R / T(t"{n:d}") / T(t"{b}{n:d}"),
+            R / T(t"{n:d}") / T(t"{b}{n:02d}"),
+            {"n": 1, "b": "k0"},
+            {"n": 1, "b": "k"},
+        ),
+    ],
+)
+def test_an_integers_formats_are_not_confused(x, y, ea, eb):
+    assert x.render(ea, root="r") == y.render(eb, root="r")
+    (key,) = [k for k in ea if differ(ea[k], eb[k])]
+    assert same(x, key, f=y) != "never"
+
+
 def test_one_use_may_cover_more_than_the_other():
     x, y = R / T(t"{a}-1"), R / T(t"{a}")
     assert same(x, "a", f=y) == same(y, "a", f=x) == "sometimes"  # x and x-1
@@ -200,6 +237,19 @@ def test_without_a_constraint_it_is_relate_with_independent_bindings():
         )
 
 
+def test_same_is_one_value_and_not_two_equal_ones():
+    # n=1, b=".0x" and n=1.0, b="x" write one path. Same("n") leaves them out:
+    # it ties n's text with its value. Free, they are found.
+    u = Param("u")
+    e = R / T(t"{u}{b}")
+    assert e.render(root="r", u=1, b=".0x") == e.render(root="r", u=1.0, b="x")
+    assert same(e, "b", shared=("root", "u")) == "never"
+    assert same(e, "b") == "sometimes"
+    # Nor does one day of both make two values of u one.
+    e = R / T(t"{Param('day'):d}") / T(t"{u}{b}")
+    assert same(e, "b") != "never"
+
+
 def test_two_values_of_one_text_are_one_run():
     assert not differ(1, "1") and not differ(1, True) and differ(1, 2)
 
@@ -209,6 +259,10 @@ def test_a_directory_named_by_a_key_holds_no_other_keys_files():
     r = relate_runs(R / a / b, R / a, *at)
     assert (r.inside, r.contains) == ("never", "never")
     assert relate_runs(R / a, R / a / b, *at).contains == "never"
+    # whatever is below it, on either side
+    under = R / a / SubPath("s")
+    assert relate_runs(under, R / a, *at).kind == "disjoint"
+    assert relate_runs(under / "x", R / a / SubPath("t"), *at).kind == "disjoint"
     # the directory says too little, or the file may be any depth below
     assert relate_runs(R / T(t"{a:.1}") / b, R / T(t"{a:.1}"), *at).inside != "never"
     assert relate_runs(R / a / b, R, *at).inside == "always"
@@ -222,7 +276,7 @@ VALUES = {
     "root": ["/d", ".", "/d/x"],
     "a": ["x", "y", "x-y", "y-x", "x.y", "1", "aaaa", "aaab", "-"],
     "b": ["x", "y", "x-y", "y-x", "-x", "2", "aaaa"],
-    "n": [0, 1, 10, 100, -1, 12, True],
+    "n": [0, 1, 10, 100, -1, 12, 16, True],
     "c": ["p", "p-q", "q"],
     "s": [".", "x", "x/y", "p/x-y"],
 }
@@ -230,6 +284,7 @@ choice = Segment("c", choices=VALUES["c"])
 FIELDS = [
     *(t"{a}", t"{b}", t"{n}", t"{choice}", t"{n:03d}", t"{n:0<3d}"),
     *(t"{a:.2}", t"{a!r}", t"{choice:_<3}", t"{n:x}", t"{a:>3}"),
+    *(t"{n:d}", t"{n:02d}", t"{n:03X}"),
     *(t"-", t"x", t".", t"_", t"1"),
 ]
 texts = st.lists(st.sampled_from(FIELDS), min_size=1, max_size=4)

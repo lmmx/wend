@@ -61,8 +61,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from ._expr import Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
-from ._overlap import _alternatives
+from ._expr import REL, Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
+from ._overlap import _alternatives, overlaps
 from ._relate import (
     Analysis,
     Certainty,
@@ -427,8 +427,10 @@ class EffectGraph:
             s: [p for p in self.ports if p.step == s and p.requires & _PRESENT]
             for s in self.steps
         }
-        for n, x in enumerate(suppliers):
-            for y in suppliers[n + 1 :]:
+        # A port of unknown effect may create its path, and so its parents.
+        makers = suppliers + unknown
+        for n, x in enumerate(makers):
+            for y in makers[n + 1 :]:
                 if id(x) not in checking and id(y) not in checking:
                     continue
                 if x.step == y.step or (id(x), id(y)) in joined:
@@ -562,18 +564,24 @@ class EffectGraph:
         # The paths part at the first remaining part: two segments that render
         # different text on every run, or the last segment of each.
         bad = _conflicting_defaults(a, b) if self.shared else frozenset()
-        diverge = (
-            isinstance(ra[0], Seg)
-            and isinstance(rb[0], Seg)
-            and _apart_segments(ra[0], rb[0], self.shared, bad, self._memo)
-        )
-        last = len(ra) == len(rb) == 1 and all(
-            isinstance(x, Seg) for x in (ra[0], rb[0])
-        )
-        if not (diverge or last):
+        if not (isinstance(ra[0], Seg) and isinstance(rb[0], Seg)):
+            return True, None
+        if not (
+            len(ra) == len(rb) == 1
+            or _apart_segments(ra[0], rb[0], self.shared, bad, self._memo)
+            or self._never_one(ra[0], rb[0])
+        ):
             return True, None
         parent = PathExpr(a.head, a.parts[:k])
         return not self._exists(parent), parent
+
+    def _never_one(self, x: Seg, y: Seg) -> bool:
+        """Whether two segments render different text on every run by what
+        their values may be (§15.5): ``{table}``, of a few choices, is never
+        ``manifest.jsonl``."""
+        a, b = PathExpr(REL, (x,)), PathExpr(REL, (y,))
+        found = overlaps(a, b, shared=self.shared, builtin_values=self.builtin_values)
+        return found.verdict == "no"
 
     # -- reading the graph ---------------------------------------------------------
 

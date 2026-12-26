@@ -7,6 +7,8 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+## 0.6.0
+
 This release asks questions of a pipeline's *runs*: `Step.bind` turns one declared step into
 a step for each run, and `relate_runs` says whether two different runs may write one path,
 before either starts. It also makes more of what wend renders read back, and warns where a

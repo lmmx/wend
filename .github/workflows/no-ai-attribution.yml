@@ -5,7 +5,9 @@
 #
 # No `paths` filter, so that a change to CI alone is checked too. The checker comes from
 # master, so a pull request that edits it is judged by the one it would replace. It can still
-# edit this file: tests/attribution_test.py holds the triggers and the job's name in place.
+# edit this file, so this job is not the required check. attribution-verdict.yml is: it runs
+# from master when this ends, checks again, and reports the status `no-ai-attribution`. A pull
+# request that removes or renames this workflow gets no verdict, and so cannot merge.
 #
 # The title and body are read live, not from the event: an integration that appends a footer
 # leaves the event stale once the footer is stripped, and a re-run replays the event. The
@@ -28,7 +30,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  no-ai-attribution:
+  attribution:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -61,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           changed=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/no-ai-attribution.yml \
-            .github/check_attribution.py .github/strip_ai_footer.py tests/attribution_test.py)
+            .github/workflows/attribution-verdict.yml .github/check_attribution.py .github/strip_ai_footer.py tests/attribution_test.py)
           for f in $changed; do
             echo "::warning file=$f::this pull request changes the attribution gate"
           done

@@ -35,6 +35,7 @@ PRE_COMMIT = (
 CLAUDE = ("Claude", "noreply@anthropic.com")
 GUEST = ("Claude Shannon", "shannon@example.org")
 SESSION = "https://claude.ai/code/session_0123456789abcdef"
+MARKER = '<!-- claude-projects-attribution: {"github_login":"someone"} -->'
 FOOTER = "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
 
 GOOD_COMMITS = [
@@ -51,6 +52,7 @@ BAD_COMMITS = [
     (f"feat: a\n\nClaude-Session: {SESSION}\n", OWNER, OWNER),
     (f"feat: a\n\nMore.\n\n{SESSION}\n\nAnd more.\n", OWNER, OWNER),
     (f"feat: a\n\n{FOOTER}\n", OWNER, OWNER),
+    (f"feat: a\n\n{MARKER}\n", OWNER, OWNER),
     ("feat: a\n", CLAUDE, OWNER),
     ("feat: a\n", OWNER, CLAUDE),
     ("feat: a\n", ("Codex", "codex@example.org"), OWNER),
@@ -230,28 +232,40 @@ class Footer(unittest.TestCase):
                 "A\n\n---\n\nB\n",
             ),
             (f"{FOOTER}\n\n{SESSION}", ""),
+            (f"{MARKER}\n\nA thing.\n\nMore.\n", "A thing.\n\nMore.\n"),
         ]:
             with self.subTest(given):
                 self.assertEqual(strip(given), want)
 
 
-class Workflow(unittest.TestCase):
-    """What a required check needs of its workflow, so that no edit loses it unnoticed."""
+class Workflows(unittest.TestCase):
+    """What the required status needs of its workflows, so that no edit loses it unnoticed."""
 
-    def test_nothing_filters_the_job_out(self):
-        text = (ROOT / ".github/workflows/no-ai-attribution.yml").read_text(
-            encoding="utf-8"
-        )
-        for needed in (
+    def holds(self, name, *needed):
+        text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        for part in needed:
+            self.assertIn(part, text)
+        self.assertNotIn("continue-on-error", text)
+
+    def test_nothing_filters_the_check_out(self):
+        self.holds(
+            "no-ai-attribution.yml",
+            "\nname: no AI attribution\n",
             "on:\n  pull_request:\n    types: [opened, synchronize, reopened, edited]\n"
             "  push:\n    branches: [master]\n\n",
-            "\njobs:\n  no-ai-attribution:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+            "\njobs:\n  attribution:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
             "    steps:\n",
             '"$GATE/check_attribution.py" pr ',
             '"$GATE/check_attribution.py" push ',
-        ):
-            self.assertIn(needed, text)
-        self.assertNotIn("continue-on-error", text)
+        )
+
+    def test_the_verdict_comes_after_every_run_of_it(self):
+        self.holds(
+            "attribution-verdict.yml",
+            'on:\n  workflow_run:\n    workflows: ["no AI attribution"]\n    types: [completed]\n\n',
+            "-f context=no-ai-attribution",
+            ".github/check_attribution.py pr ",
+        )
 
 
 if __name__ == "__main__":

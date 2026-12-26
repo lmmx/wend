@@ -33,9 +33,11 @@ import wend
 from wend import (
     AmbiguousMatchError,
     AnyPath,
+    Differ,
     InvalidBindingError,
     P,
     Param,
+    Same,
     Step,
     SubPath,
     T,
@@ -43,6 +45,7 @@ from wend import (
     WendWarning,
     compile_many,
     relate,
+    relate_runs,
 )
 
 
@@ -568,6 +571,22 @@ def test_analyses_and_matching_do_not_warn_of_values_nobody_bound(tmp_path):
     e = P(tmp_path) / T(t"{c}")
     found, said = warned(lambda: [m["c"] for m in e.glob()])
     assert found == [1] and said == set()
+
+
+@pytest.mark.parametrize("choices", [None, [1, 2], range(1, 4)])
+@pytest.mark.parametrize("below", [P(Param("root")), P(Param("root")) / "raw"])
+def test_relate_runs_neither_warns_nor_answers_by_the_warning_filter(below, choices):
+    # Its search renders runs of its own, some of them (not every case here) at n=True
+    a, b = below / Param("a"), below / Param("n", type=int, choices=choices)
+
+    def ask():
+        return relate_runs(a, b, Same("root"), Differ("a"))
+
+    answer, messages = warned(ask)
+    assert messages == set() and answer.same == "sometimes"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", WendWarning)
+        assert repr(ask()) == repr(answer)
 
 
 def test_glob_reports_a_reading_that_is_not_declared(tmp_path):

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import _languages as L
+from ._alike import quietly
 from ._expr import REL, Field, PathExpr, Seg
 from ._overlap import _alternatives
 from ._params import Param
@@ -71,6 +72,7 @@ class Differ(_Names):
 Constraint = Same | Differ
 
 
+@quietly  # it renders runs of its own, whose values nobody bound
 def relate_runs(
     a: Any, b: Any, *constraints: Constraint, thorough: bool = False
 ) -> Relation:

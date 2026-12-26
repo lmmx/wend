@@ -40,6 +40,7 @@ The fragment, with ``builtin_values=False``:
 
 from __future__ import annotations
 
+import enum
 import itertools
 from collections import deque
 from collections.abc import Generator, Iterable
@@ -609,7 +610,10 @@ FINITE_TYPES = {bool: (False, True)}
 def _value_text(p: Param, key: Any, render: Any) -> NFA:
     """Any text, emitted by ``key``: a value's ``__format__`` and
     ``__fspath__`` may return anything. A declared type narrows nothing,
-    as long as it may be subclassed."""
+    as long as it may be subclassed, which an ``Enum`` with members may not
+    (and `_value` makes no members of one without)."""
+    if isinstance(p.type, enum.EnumType):
+        raise Unsupported(f"type {p.type!r} is an Enum")
     if p.type is not None:
         try:
             type("_Sub", (p.type,), {})

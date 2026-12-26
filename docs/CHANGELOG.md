@@ -7,6 +7,24 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+### Fixed
+
+- **`relate`, `relate_runs` and `EffectGraph` no longer answer `"never"` for paths that
+  meet.** Three kinds of declaration accept values the analysis did not count, so two steps
+  that write one path could be reported apart, and share a stage. 0.4.0 to 0.6.0 were
+  affected.
+  - `type=` an `enum.Flag` or `IntFlag`, with any options: `Perm.R | Perm.W` and `Perm(0)`
+    are instances and not members. So was `type=enum.Enum` itself.
+  - `choices` with a member of a `(str, Enum)` class, under `builtin_values=True` and in
+    `relate_runs`: `"dark"` equals `Shade.DARK`, and renders `dark` in text where the member
+    renders `Shade.DARK`.
+  - `choices` with a number, under the same: a `complex` equal to it may hold a negative
+    zero, as `(1-0j)` for `1`, and a `float` may equal a `Fraction`. A choice whose type has
+    an `==` of its own (a tuple, a NumPy scalar) now proves nothing.
+- **`relate` takes an `int` choice too large for a `float`.** It raised `OverflowError`.
+- **`relate(..., thorough=True)` takes a parameter whose `type` is an `Enum`.** It raised
+  `AttributeError` where the rules had not settled the answer.
+
 ## 0.6.0
 
 This release asks questions of a pipeline's *runs*: `Step.bind` turns one declared step into

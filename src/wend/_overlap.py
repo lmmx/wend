@@ -29,12 +29,12 @@ them. The languages are built from the expression's terms:
   which no formatted segment renders (§4);
 - a field whose parameter has a finite domain is the set of texts wend
   renders for its values. ``type=bool`` and an ``Enum`` type are finite
-  under the contract. ``choices=`` are not: membership is ``value in
-  choices``, so ``1.0`` and ``True`` pass for ``choices={1}`` (and render
-  as ``1.0`` and ``True``), and a ``str`` subclass equal to a choice may
-  format however it likes. Choices are finite only with
-  ``builtin_values=True``, where each stands for itself and the builtin
-  numbers equal to it. Where every parameter of a segment is finite and
+  under the contract (not a ``Flag``, whose members combine). ``choices=``
+  are not: membership is ``value in choices``, so ``1.0`` and ``True`` pass
+  for ``choices={1}`` (and render as ``1.0`` and ``True``), and a ``str``
+  subclass equal to a choice may format however it likes. Choices are finite
+  only with ``builtin_values=True``, where each stands for itself and the
+  builtin values equal to it. Where every parameter of a segment is finite and
   the product is small, the segment is the exact set of its renderings,
   so repeated parameters inside it are exact too;
 - any other field is every string without ``/`` or NUL, without ``.`` when
@@ -76,7 +76,7 @@ import itertools
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import PosixPath, PurePosixPath
 from typing import Any, Literal
 
 from ._alike import quietly
@@ -103,9 +103,9 @@ Verdict = Literal["yes", "no", "maybe"]
 
 # Bounds on enumeration. Above them the analysis widens to a coarser shape
 # (still sound) rather than enumerating.
-MAX_DOMAIN = 256  # values of one finite parameter
+MAX_DOMAIN = 384  # values of one finite parameter (an int choice has four)
 MAX_SHAPES = 256  # shapes of one expression
-MAX_SEGMENT_PRODUCT = 512  # renderings enumerated for one segment
+MAX_SEGMENT_PRODUCT = 1024  # renderings enumerated for one segment
 
 
 # -- character sets and segment automata ---------------------------------------
@@ -434,40 +434,73 @@ PATH_SEGMENT = _any_segment(("", "."))  # a PATH value's segments may be ".."
 TOP = Shape(ALL_ANCHORS, (Item(PATH_SEGMENT, run=True),))
 
 
-def _numeric_twins(c: Any) -> list[Any]:
-    """The builtin numbers equal to ``c`` (so equal as choices: ``1 in {1.0}``
-    and ``True in {1}`` hold), each of which renders its own way."""
-    if not isinstance(c, (int, float, complex)) or isinstance(c, complex) and c.imag:
+def _twins(c: Any) -> list[Any] | None:
+    """The values of builtin types equal to ``c`` (so equal as choices: ``1 in
+    {1.0}`` and ``True in {1}`` hold), each of which renders its own way: every
+    text they have between them, or None where ``c``'s type does not say what
+    equals it."""
+    from datetime import date
+    from decimal import Decimal
+    from fractions import Fraction
+    from uuid import UUID
+
+    kind = type(c)
+    eq = kind.__eq__
+    if c is None or eq is object.__eq__:
         return []
-    real = c.real if isinstance(c, complex) else c
-    if real != real or real in (float("inf"), float("-inf")):
-        return [complex(real)] if not isinstance(c, complex) else [real]
-    out: list[Any] = [float(real), complex(real)]
-    if real == int(real):
-        out.append(int(real))
-        if real in (0, 1):
-            out.append(bool(real))
-        if real == 0:
-            out += [-0.0, complex(-0.0)]
-    return out
+    if kind in (PurePosixPath, PosixPath, date, UUID):
+        return []  # equal only to its own kind, with the same text
+    if eq is str.__eq__:  # a str, or a member of a str Enum
+        return [str.__str__(c)]
+    if eq is int.__eq__:
+        c = int.__int__(c)
+    elif eq is float.__eq__:
+        c = float.__float__(c)
+    elif eq is complex.__eq__:
+        c = complex.__complex__(c)
+    elif kind not in (Decimal, Fraction):
+        return None  # its own __eq__ may accept anything
+    if isinstance(c, complex) and c.imag:
+        found: list[Any] = [complex(x, c.imag) for x in _signs(c.real)]
+    else:
+        real, found = c.real, []
+        for convert in (float, complex, int, bool):
+            try:
+                found.append(convert(real))
+            except OverflowError, ValueError:
+                pass  # too large for a float, or an infinity or NaN as an int
+        # The sign of a zero shows, in a complex number's either part.
+        for x in [x for x in found if type(x) is float]:
+            found += _signs(x)
+            found += [complex(u, v) for u in _signs(x) for v in (0.0, -0.0)]
+    return [x for x in found if x == c]  # less those a conversion rounded
+
+
+def _signs(x: float) -> tuple[float, ...]:
+    return (0.0, -0.0) if x == 0 else (x,)
 
 
 def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
     """Every value ``p`` accepts, when they are few and known.
 
     ``type=bool`` and an ``Enum`` type are exhaustive (neither has other
-    instances). ``choices`` are not, under the contract alone: membership
-    is ``value in choices``, so ``1.0`` and ``True`` are accepted for
-    ``choices={1}`` and render as ``1.0`` and ``True``, and a ``str``
-    subclass equal to a choice may format however it likes. With
+    instances), except a ``Flag``, of which ``R | W`` is an instance and not a
+    member, and an ``Enum`` without members, which other classes extend.
+    ``choices`` are not, under the contract alone: membership is ``value in
+    choices``, so ``1.0`` and ``True`` are accepted for ``choices={1}`` and
+    render as ``1.0`` and ``True``, and a ``str`` subclass equal to a choice
+    may format however it likes. With
     ``assumed.builtin`` (builtin values only) a choice stands for itself and
-    the builtin numbers equal to it. With ``assumed`` None the same values
-    are returned for searches, which verify what they find by rendering.
+    the builtin values equal to it (`_twins`). With ``assumed`` None the values
+    known are returned, all or not, for searches, which verify what they find
+    by rendering.
     """
     if p.type is bool:
         values: list[Any] = [False, True]
     elif isinstance(p.type, type) and issubclass(p.type, enum.Enum):
         values = list(p.type)
+        if not values or (assumed is not None and issubclass(p.type, enum.Flag)):
+            return None
     elif p.choices is not None:
         if assumed is not None:
             if not assumed.builtin:
@@ -475,11 +508,16 @@ def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
             assumed.used.add("builtin_values")
         # In a fixed order, whatever the hash of a string: samples come from it.
         values = sorted(p.choices, key=lambda v: (type(v).__name__, repr(v)))
+        seen = {(type(v), repr(v)) for v in values}
         for c in list(values):
-            for twin in _numeric_twins(c):
-                if not any(
-                    type(v) is type(twin) and repr(v) == repr(twin) for v in values
-                ):
+            twins = _twins(c)
+            if twins is None:
+                if assumed is not None:
+                    return None
+                continue
+            for twin in twins:
+                if (type(twin), repr(twin)) not in seen:
+                    seen.add((type(twin), repr(twin)))
                     values.append(twin)
         if p.type is not None:
             values = [v for v in values if isinstance(v, p.type)]

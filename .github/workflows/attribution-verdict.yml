@@ -47,8 +47,10 @@ jobs:
               -f context=no-ai-attribution -f target_url="$RUN" > /dev/null
           }
           report pending "Checking"
-          # Whatever stops this script before its last line is a failure.
-          trap 'report failure "Refused, or could not be checked"' EXIT
+          # Whatever stops this script before its last line is a failure of the pull request.
+          # The job itself then passes: GitHub shows this run on master's head, which is not
+          # at fault. It fails only if the status cannot be reported.
+          trap 'report failure "Refused, or could not be checked" && exit 0' EXIT
           gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
             --jq '.[] | select(.head.sha == env.HEAD) | .number' > "$RUNNER_TEMP/prs"
           if [ ! -s "$RUNNER_TEMP/prs" ]; then

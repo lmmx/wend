@@ -13,6 +13,12 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   another stage than one that declares a path with no conditions below the same directory,
   where that directory may be missing. Such a path's effect is unknown, so the step may make
   the directory, which changes what the check finds.
+- `relate(..., thorough=True)`, and `EffectGraph` and `relate_runs` with it, could answer
+  `"never"` for paths that do meet, where a name operation or a second `parent` was applied to
+  the parent of a path ending in a `SubPath`: with `e = P(root) / SubPath("s")`, `e` against
+  `e.parent.with_name(n)`. The default analysis was not affected.
+- `relate(..., thorough=True)` raised `InvalidBindingError` where a parameter's default was one
+  its own field refuses. It now leaves the answer to the default analysis.
 
 ### Changed
 

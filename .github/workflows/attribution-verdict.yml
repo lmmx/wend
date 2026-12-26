@@ -1,0 +1,69 @@
+# Reports the status `no-ai-attribution`, which master requires, on a pull request's head.
+#
+# A `pull_request` workflow runs as the pull request has it, so one that edits its own check
+# can pass it. This one always runs as master has it: `workflow_run` takes the default
+# branch's file, and the checkout is master's. It never runs anything from the pull request,
+# whose commits it only reads. (`pull_request_target` would do, but public repositories block
+# it by default.)
+#
+# Deploy Release reports the same status on its own commit (.just/ship.just).
+name: attribution verdict
+
+on:
+  workflow_run:
+    workflows: ["no AI attribution"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: attribution-verdict-${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  verdict:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEAD: ${{ github.event.workflow_run.head_sha }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Check the open pull requests with this head
+        id: check
+        run: |
+          set -euo pipefail
+          report() {
+            gh api "repos/$REPO/statuses/$HEAD" -f state="$1" -f description="$2" \
+              -f context=no-ai-attribution -f target_url="$RUN" > /dev/null
+          }
+          report pending "Checking"
+          # Whatever stops this script before its last line is a failure.
+          trap 'report failure "Refused, or could not be checked"' EXIT
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.sha == env.HEAD) | .number' > "$RUNNER_TEMP/prs"
+          if [ ! -s "$RUNNER_TEMP/prs" ]; then
+            echo "::error::no open pull request has the head $HEAD"
+            exit 1
+          fi
+          while read -r pr; do
+            meta="$RUNNER_TEMP/pr-$pr.json"
+            gh api "repos/$REPO/pulls/$pr" > "$meta"
+            base=$(jq -er .base.ref "$meta")
+            own=()
+            if [ "$(jq -r .head.repo.full_name "$meta")" = "$REPO" ]; then own=(--own-branch); fi
+            git fetch --quiet origin "refs/pull/$pr/head"
+            python3 .github/check_attribution.py pr --head "$HEAD" --base "origin/$base" \
+              --base origin/master --meta "$meta" "${own[@]}"
+          done < "$RUNNER_TEMP/prs"
+          report success "Commits, title and body are clean"
+          trap - EXIT

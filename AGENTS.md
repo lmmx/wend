@@ -13,4 +13,6 @@
   included. Give the title and message explicitly rather than letting GitHub compose them, and
   check them first: `python3 .github/check_attribution.py message < message.txt`. Then check the
   commit that landed, with `push` as above.
+- `no-ai-attribution` is a status that `attribution-verdict.yml` reports from master, some
+  seconds after the pull request's own `attribution` job ends. Wait for it.
 - Do not rewrite `master` or a published tag, even to remove attribution that got through.

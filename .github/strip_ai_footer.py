@@ -20,7 +20,9 @@ import sys
 PATTERN = re.compile(
     r"Claude-Session:|claude\.ai/code|noreply@anthropic\.com"
     r"|Co-authored-by:.*(Claude|Anthropic|GPT|Gemini|Copilot|Codex)"
-    r"|Generated (with|by) \[?(Claude|ChatGPT|Gemini)|🤖",
+    r"|Generated (with|by) \[?(Claude|ChatGPT|Gemini)|🤖"
+    # The hidden comment that a cloud session puts at the top of a pull request's body.
+    r"|claude-projects-attribution",
     re.IGNORECASE,
 )
 
@@ -34,6 +36,9 @@ def strip(body: str) -> str:
     # Drop what the footer leaves dangling at the end: blank lines and a rule.
     while kept and (not kept[-1].strip() or kept[-1].strip() == "---"):
         kept.pop()
+    # And at the start, where a hidden marker was.
+    while kept and not kept[0].strip():
+        del kept[0]
     return "\n".join(kept) + ("\n" if kept else "")
 
 

@@ -14,7 +14,9 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   that write one path could be reported apart, and share a stage. 0.4.0 to 0.6.0 were
   affected.
   - `type=` an `enum.Flag` or `IntFlag`, with any options: `Perm.R | Perm.W` and `Perm(0)`
-    are instances and not members. So was `type=enum.Enum` itself.
+    are instances and not members. So was any `Enum` type whose `_missing_` makes
+    instances, and `type=enum.Enum` itself. An `Enum` type with a `_missing_` of its own
+    is now never taken to be only its members.
   - `choices` with a member of a `(str, Enum)` class, under `builtin_values=True` and in
     `relate_runs`: `"dark"` equals `Shade.DARK`, and renders `dark` in text where the member
     renders `Shade.DARK`.

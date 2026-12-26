@@ -29,7 +29,8 @@ them. The languages are built from the expression's terms:
   which no formatted segment renders (§4);
 - a field whose parameter has a finite domain is the set of texts wend
   renders for its values. ``type=bool`` and an ``Enum`` type are finite
-  under the contract (not a ``Flag``, whose members combine). ``choices=``
+  under the contract (not one with a ``_missing_``, as a ``Flag`` has, which
+  may make instances that are not members). ``choices=``
   are not: membership is ``value in choices``, so ``1.0`` and ``True`` pass
   for ``choices={1}`` (and render as ``1.0`` and ``True``), and a ``str``
   subclass equal to a choice may format however it likes. Choices are finite
@@ -458,7 +459,10 @@ def _twins(c: Any) -> list[Any] | None:
         c = float.__float__(c)
     elif eq is complex.__eq__:
         c = complex.__complex__(c)
-    elif kind not in (Decimal, Fraction):
+    elif kind is Decimal:
+        if c.is_finite() and c.adjusted() >= 640:
+            return None  # an int too long to write out, or slow to make
+    elif kind is not Fraction:
         return None  # its own __eq__ may accept anything
     if isinstance(c, complex) and c.imag:
         found: list[Any] = [complex(x, c.imag) for x in _signs(c.real)]
@@ -480,12 +484,22 @@ def _signs(x: float) -> tuple[float, ...]:
     return (0.0, -0.0) if x == 0 else (x,)
 
 
+def _open_enum(cls: type[enum.Enum]) -> bool:
+    """Whether ``cls`` may have instances that are not members: its
+    ``_missing_`` may make them, as ``Flag``'s does for ``R | W``."""
+    ours = enum.Enum.__dict__["_missing_"]
+    found = next(
+        k.__dict__["_missing_"] for k in cls.__mro__ if "_missing_" in k.__dict__
+    )
+    return found is not ours
+
+
 def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
     """Every value ``p`` accepts, when they are few and known.
 
     ``type=bool`` and an ``Enum`` type are exhaustive (neither has other
-    instances), except a ``Flag``, of which ``R | W`` is an instance and not a
-    member, and an ``Enum`` without members, which other classes extend.
+    instances), except one whose ``_missing_`` may make more (a ``Flag``'s
+    makes ``R | W``), and an ``Enum`` without members, which others extend.
     ``choices`` are not, under the contract alone: membership is ``value in
     choices``, so ``1.0`` and ``True`` are accepted for ``choices={1}`` and
     render as ``1.0`` and ``True``, and a ``str`` subclass equal to a choice
@@ -499,7 +513,7 @@ def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
         values: list[Any] = [False, True]
     elif isinstance(p.type, type) and issubclass(p.type, enum.Enum):
         values = list(p.type)
-        if not values or (assumed is not None and issubclass(p.type, enum.Flag)):
+        if not values or (assumed is not None and _open_enum(p.type)):
             return None
     elif p.choices is not None:
         if assumed is not None:

@@ -1152,6 +1152,16 @@ class Bits(enum.IntFlag):
     W = 2
 
 
+class Vocabulary(enum.StrEnum):  # open: any text makes an instance
+    KNOWN = "known"
+
+    @classmethod
+    def _missing_(cls, value):
+        made = str.__new__(cls, value)
+        made._name_, made._value_ = value, value
+        return made
+
+
 INF, NAN = float("inf"), float("nan")
 _REALS = (0.0, -0.0, 1.0, -1.0, 0.5, 2.0**53, INF, -INF, NAN)
 VALUES: list[Any] = [
@@ -1193,7 +1203,8 @@ def test_choices_still_rule_out_what_equals_none_of_them():
 
 @pytest.mark.parametrize(
     ("declared", "value"),
-    [(Perm, Perm.R | Perm.W), (Perm, Perm(0)), (Bits, Bits(3)), (enum.Enum, Perm.R)],
+    [(Perm, Perm.R | Perm.W), (Perm, Perm(0)), (Bits, Bits(3)), (enum.Enum, Perm.R)]
+    + [(Vocabulary, Vocabulary("new"))],
     ids=str,
 )
 def test_a_type_with_instances_that_are_not_members_is_not_finite(declared, value):
@@ -1202,6 +1213,19 @@ def test_a_type_with_instances_that_are_not_members_is_not_finite(declared, valu
         path = out.render(p=value, day="mon")
         for options in ({}, {"builtin_values": True}, {"thorough": True}):
             assert relate(out, path, **options).same != "never"
+
+
+def test_an_enum_type_that_makes_no_instances_is_still_finite():
+    p = Param("p", type=Shade)
+    assert relate(P("d") / T(t"{p}.x"), P("d/new.x")).same == "never"
+
+
+@pytest.mark.parametrize("exponent", [2_000_000, 200_000, 700, -2_000_000])
+def test_a_choice_of_a_huge_exponent_is_quick_to_relate(exponent):
+    c = Param("c", choices=[Decimal(f"1e{exponent}")])
+    start = time.perf_counter()
+    r = relate(P("d") / T(t"{c}.x"), P("d/a.x"), builtin_values=True)
+    assert r.same in ("never", "unknown") and time.perf_counter() - start < 1
 
 
 @pytest.mark.parametrize("declared", [Shade, Level, Perm, Bits, enum.Enum])

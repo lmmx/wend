@@ -1573,13 +1573,15 @@ Values are assumed to be of builtin types, and `Relation.assumptions` always say
    text that both parts of a pair may render, it renders one text in both runs. This is
    decided on automata of the two parts.
 3. That text fixes the name's value, up to what `Differ` tells apart, where it is the whole
-   value (`{x}`), an `int` under `d` or `0Nd`, or one of `choices` whose texts all differ.
+   value (`{x}`), an `int` under `d`, `x`, `X`, `o` or `b`, padded with zeros or not
+   (`04d`), or one of `choices` whose texts all differ. An integer is read back across two
+   formats of one base too: `{n:04d}` and `{n:d}` with one text are one `n`.
 4. What is settled so cancels in the other parts, as a tied name does, until nothing changes.
 
 If every name of one `Differ` is read back, one path means runs alike in all of them, and no
-two runs that meet the constraints render it. Where both paths start at one head the runs
-share and have no `SubPath`, `inside` and `contains` reduce to `same` of the one directory
-above the longer path that the shorter can be.
+two runs that meet the constraints render it. Where one path is
+below the other, only the parts paired from the start render one text, so `inside` and
+`contains` are proved by reading the names back from those.
 
 `{a}-{b}.csv` under `Differ("a", "b")` is `"sometimes"`: `x-y`, `z` and `x`, `y-z` meet. That
 the values hold no hyphen has to be declared, by `choices` or a type. Which names tell two

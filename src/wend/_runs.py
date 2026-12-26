@@ -149,18 +149,23 @@ def _relate_pair(
         proof = _Keys(a, b, shared)
         if out["same"] != "never" and any(map(proof.settle, apart)):
             out["same"] = "never"
-        sides: tuple[tuple[How, PathExpr, PathExpr], ...]
-        sides = (("inside", a, b), ("contains", b, a))
-        for how, x, y in sides:
-            above = _ancestor(x, y, shared)
-            if above is not None and out[how] != "never":
-                if any(map(_Keys(above, y, shared).settle, apart)):
-                    out[how] = "never"
+        # Where one path is below the other, only their first segments pair.
+        below = _Keys(a, b, shared, ends=False)
+        if any(map(below.settle, apart)):
+            out["inside"] = out["contains"] = "never"
         for how in _HOWS:
             if out[how] == "never":
                 examples.pop(how, None)
                 continue
-            ex = _witness(a, b, how, shared, apart, examples.get(how), proof)
+            ex = _witness(
+                a,
+                b,
+                how,
+                shared,
+                apart,
+                examples.get(how),
+                proof if how == "same" else below,
+            )
             examples.pop(how, None)
             if ex is not None:
                 examples[how] = ex
@@ -174,19 +179,6 @@ def _relate_pair(
         examples=tuple(examples[how] for how in _HOWS if how in examples),
         assumptions=plain.assumptions | {"builtin_values"},
     )
-
-
-def _ancestor(x: PathExpr, y: PathExpr, shared: frozenset[str]) -> PathExpr | None:
-    """The one directory above ``x`` that ``y`` can be, where both start in
-    one place and hold one segment for each part."""
-    head = PathExpr(x.head)
-    if x.head != y.head or not head.param_names <= shared:
-        return None
-    if not all(isinstance(p, Seg) for p in (*x.parts, *y.parts)):
-        return None
-    if len(x.parts) <= len(y.parts):
-        return None
-    return PathExpr(x.head, x.parts[: len(y.parts)])
 
 
 def _parted(
@@ -235,10 +227,22 @@ def _renamed(e: PathExpr, names: Mapping[str, str]) -> PathExpr:
 # How a field's text comes from its value. Two uses of one shape render one
 # text for one value.
 Shape = tuple[Any, ...]
-_INT_SPEC = re.compile(r"(0\d+)?d?")
-_INT = L.concat(
-    L.union(L.text(""), L.text("-")), L.plus(L.word([L.chars("0123456789")]))
-)
+_INT_SPEC = re.compile(r"(?:0\d+)?([dxXob]?)")
+_BASES = {"": 10, "d": 10, "x": 16, "X": 16, "o": 8, "b": 2}
+
+
+def _numeral(digits: str) -> L.NFA:
+    return L.concat(L.union(L.text(""), L.text("-")), L.plus(L.word([L.chars(digits)])))
+
+
+_NUMERALS = {
+    "": _numeral("0123456789"),
+    "d": _numeral("0123456789"),
+    "x": _numeral("0123456789abcdef"),
+    "X": _numeral("0123456789ABCDEF"),
+    "o": _numeral("01234567"),
+    "b": _numeral("01"),
+}
 _ANY = L.star(L.word([L.SEGCHAR]))
 _BOOLS = L.union(L.text("True"), L.text("False"))
 
@@ -255,6 +259,26 @@ def _shape(f: Any) -> Shape | None:
     if f.role == "segment" or (f.conversion is None and f.static_spec == ""):
         return ("plain",)
     return ("format", f.conversion, f.static_spec)
+
+
+def _int_code(f: Any) -> str | None:
+    """The presentation type of a field that renders only builtin ints (and
+    bools), as their digits; None for any other. ``int(text, base)`` is then
+    the value, whatever the padding."""
+    if _shape(f) is None or f.conversion is not None:
+        return None
+    m = _INT_SPEC.fullmatch(f.static_spec)
+    # Under d, x, o or b every other builtin value is refused.
+    return m[1] if m and (m[1] or f.source.type is int) else None
+
+
+def _one_value(f: Field, g: Field) -> bool:
+    """Whether two builtin values with one text, one in each field, never
+    `differ`."""
+    m, n = _int_code(f), _int_code(g)
+    if m is not None and n is not None:
+        return _BASES[m] == _BASES[n]
+    return f.source == g.source and _shape(f) == _shape(g) and _reads_back(f)
 
 
 def _words(f: Field) -> dict[Any, str] | None:
@@ -285,8 +309,6 @@ def _reads_back(f: Field) -> bool:
     if shape == ("plain",):
         return True  # the text is str(value)
     assert isinstance(p, Param)
-    if p.type is int and f.conversion is None and _INT_SPEC.fullmatch(shape[2]):
-        return True  # int(text) is the value
     words = _words(f)
     return words is not None and len(set(words.values())) == len(words)
 
@@ -300,12 +322,11 @@ def _field_language(f: Field) -> L.NFA:
     words = _words(f)
     if words is not None:
         return L.union(*(L.text(t) for t in words.values())) if words else L.empty()
-    if p.type is int and f.conversion is None:
-        if shape == ("plain",):
-            return L.union(_INT, _BOOLS)
-        if _INT_SPEC.fullmatch(shape[2]):
-            return _INT
-    return _ANY
+    code = _int_code(f)
+    if code is None:
+        return _ANY
+    digits = _NUMERALS[code]
+    return L.union(digits, _BOOLS) if shape == ("plain",) else digits
 
 
 Use = tuple[str, int]  # the side, and the field's place in the segment
@@ -318,12 +339,19 @@ class _Keys:
     such a pair, a field of one name and shape on each side renders one text
     too, if on every text both segments render the two fields cover the same
     characters. What is settled so cancels elsewhere, as a shared name does.
+    Fields of one name that write an integer in one base give one value too,
+    though not one text elsewhere: `{n:04d}` and `{n:d}`.
+
+    With ``ends=False`` the paths need not be one: it is enough that either is
+    at or below the other. Only segments counted from the start then pair.
     """
 
-    def __init__(self, a: PathExpr, b: PathExpr, shared: frozenset[str]) -> None:
+    def __init__(
+        self, a: PathExpr, b: PathExpr, shared: frozenset[str], *, ends: bool = True
+    ) -> None:
         self.shared = shared
         self.params = (a.params, b.params)
-        self.pairs = _aligned(a, b, shared)
+        self.pairs = _aligned(a, b, shared, ends)
         self.settled: set[tuple[str, Shape]] = set()
         self.read: set[str] = set()  # names two such runs agree on
         self.empty = False  # no path is rendered by both
@@ -360,14 +388,17 @@ class _Keys:
             if L.path(both) is None:
                 self.empty = True
                 return False
-            for i, j, shape in _matching(s, t):
+            for i, j in _matching(s, t):
                 f, g = s[i], t[j]
-                if (f.source.name, shape) in self.settled:
+                n, shape = f.source.name, _shape(f)
+                alike = shape == _shape(g)
+                if (n, shape) in self.settled if alike else n in self.read:
                     continue
                 if _apart_word(both, ("a", i), ("b", j)) is None:
-                    self.settled.add((f.source.name, shape))
-                    if f.source == g.source and _reads_back(f):
-                        self.read.add(f.source.name)
+                    if alike:
+                        self.settled.add((n, shape))
+                    if _one_value(f, g):
+                        self.read.add(n)
         return len(self.settled) > before
 
     def ambiguous(self) -> Iterator[tuple[dict[str, str], dict[str, str]]]:
@@ -376,7 +407,7 @@ class _Keys:
         for x, y in self.pairs:
             s, t = self.rest(x, y)
             both = _both(s, t)
-            for i, j, _ in _matching(s, t):
+            for i, j in _matching(s, t):
                 word = _apart_word(both, ("a", i), ("b", j))
                 if word is None:
                     continue
@@ -398,13 +429,16 @@ class _Keys:
                 yield ta, tb
 
 
-def _aligned(a: PathExpr, b: PathExpr, shared: frozenset[str]) -> list[tuple[Seg, Seg]]:
+def _aligned(
+    a: PathExpr, b: PathExpr, shared: frozenset[str], ends: bool
+) -> list[tuple[Seg, Seg]]:
     """Pairs of segments that render the same place of one path. A segment
     renders exactly one, so they pair from the end as far as both sides hold
-    segments; and from the start, after a head both runs share."""
+    segments (if ``ends``, for one path); and from the start, after a head
+    both runs share, which holds of a path and one below it too."""
     out: dict[tuple[int, int], tuple[Seg, Seg]] = {}
     n, m = len(a.parts), len(b.parts)
-    for k in range(1, min(n, m) + 1):
+    for k in range(1, min(n, m) + 1 if ends else 1):
         x, y = a.parts[-k], b.parts[-k]
         if not (isinstance(x, Seg) and isinstance(y, Seg)):
             break
@@ -419,13 +453,15 @@ def _aligned(a: PathExpr, b: PathExpr, shared: frozenset[str]) -> list[tuple[Seg
     return list(out.values())
 
 
-def _matching(s: list[Any], t: list[Any]) -> Iterator[tuple[int, int, Shape]]:
+def _matching(s: list[Any], t: list[Any]) -> Iterator[tuple[int, int]]:
+    """The places of two fields of one name whose texts, if one, tell of
+    their values."""
     for i, f in enumerate(s):
         for j, g in enumerate(t):
-            shape = _shape(f)
-            if shape is None or shape != _shape(g) or f.source.name != g.source.name:
+            if _shape(f) is None or _shape(g) is None or f.source.name != g.source.name:
                 continue
-            yield i, j, shape
+            if _shape(f) == _shape(g) or _one_value(f, g):
+                yield i, j
 
 
 def _both(s: list[Any], t: list[Any]) -> L.NFA:
@@ -468,7 +504,20 @@ def _apart_word(
 # -- two runs that show it -------------------------------------------------------
 
 _INTS = (1, 2, 0, 10, 11, 100, 1000, 12345)
-_STRS = ("a", "b", "a-b", "a_b", "a.b", "aaaaaaaaaaa1", "aaaaaaaaaaa2", "1", "2")
+_FLOATS = (1.0, 2.0, 1.0000001, 0.5)
+_STRS = (
+    "a",
+    "b",
+    "a-b",
+    "a_b",
+    "a.b",
+    "aaaaaaaaaaa1",
+    "aaaaaaaaaaa2",
+    "1",
+    "2",
+    "a ",
+    " a",
+)
 
 
 def _pool(p: Param) -> tuple[Any, ...]:
@@ -476,7 +525,7 @@ def _pool(p: Param) -> tuple[Any, ...]:
         return tuple(sorted(p.choices, key=repr))
     if p.type is bool:
         return (False, True)
-    return _INTS if p.type is int else _STRS
+    return {int: _INTS, float: _FLOATS}.get(p.type, _STRS)
 
 
 def _of_text(p: Param, text: str) -> list[Any]:
@@ -544,8 +593,6 @@ def _witness(
             found = show(ea, eb)
             if found is not None:
                 return found
-    if how != "same":
-        return None
     for ta, tb in proof.ambiguous():
         options = [
             [(d, n, v) for v in _of_text(params[n], text)][:24]

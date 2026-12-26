@@ -26,6 +26,13 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
   `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`
   (`builtin_values=True`).
+- `relate(..., thorough=True)` answers `"never"` where a name's uses leave a remainder: two
+  uses of a `SubPath` are an even number of segments, so `b/{s...}/{s...}/x` and
+  `b/{s...}/{s...}` are never one path, whatever each side's `s`.
+- `relate_runs` proves more runs apart: a key written with different padding or letter case on
+  each side (`{n:04d}` and `{n:d}`, `{n:x}` and `{n:04X}`), and a run's directory against
+  whatever another run writes below its own (`{day}/{rest...}` and `{day}`). It also finds
+  examples for keys that a format shortens or pads, as `{x:.1f}`.
 
 ## 0.6.0
 

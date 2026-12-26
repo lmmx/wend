@@ -8697,7 +8697,9 @@ relate_runs(out, out, Same("root"), Differ("day", "part")).same
 
 
 
-        <p>Each of these names has one value in both runs (<code>relate_runs</code>).</p>
+        <p>Each of these names has one value in both runs (<code>relate_runs</code>), as if both
+bound the same object. Values that are only equal are not one value: <code>1</code>,
+<code>1.0</code> and <code>True</code> render three texts, and <code>0.0</code> and <code>-0.0</code> two.</p>
 
 
 

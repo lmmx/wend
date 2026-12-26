@@ -16,6 +16,7 @@ jobs:
     permissions:
       actions: write
       contents: write
+      statuses: write
 
     steps:
       - name: Checkout repository
@@ -39,6 +40,8 @@ jobs:
 
       # Bump the version, commit the change, tag the version, and push both
       - name: Run just release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: just release ${{ inputs.bump }}
 
       # CI on the release's tag publishes the package to PyPI, then makes the GitHub

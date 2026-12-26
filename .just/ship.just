@@ -46,9 +46,27 @@ release bump_level="patch":
     git tag -a "$new_version" -m "Release $new_version"
 
     branch_name=$(git rev-parse --abbrev-ref HEAD);
+    if [[ "{{ bump_level }}" != "none" ]]; then
+        # 🔎 Check the release commit for AI attribution: a push from Deploy Release starts no workflow
+        python3 .github/check_attribution.py push --before "origin/$branch_name" --after HEAD
+        if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            # ✅ Report that on the commit, in case $branch_name requires the check. GitHub must
+            # have the commit first, so it goes to a branch of its own until then
+            sha=$(git rev-parse HEAD)
+            git push origin "HEAD:refs/heads/release/$new_version"
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success \
+                -f context=no-ai-attribution -f description="Checked by Deploy Release" > /dev/null
+        fi
+    fi
+
     # 🚀 Push the release commit to $branch_name
     git push origin $branch_name
 
     # 🚀 Push the commit tag to the remote. Pushed from a person's machine, it starts CI,
     # which publishes to PyPI with Trusted Publishing; Deploy Release starts CI itself
     git push origin "$new_version"
+
+    if [[ "{{ bump_level }}" != "none" && -n "${GITHUB_ACTIONS:-}" ]]; then
+        # 🧹 Delete the branch that held the release commit
+        git push origin --delete "release/$new_version"
+    fi

@@ -1,0 +1,120 @@
+# No AI attribution in this repository's history or pull request metadata, as in lmmx/mibz2.
+# A squash merge composes master's commit from the pull request's commit messages, so a
+# trailer on any of its commits reaches master. This fails a pull request whose commits, title
+# or body carry one, and fails on master if one gets through.
+#
+# No `paths` filter, so that a change to CI alone is checked too. The checker comes from
+# master, so a pull request that edits it is judged by the one it would replace. It can still
+# edit this file: tests/attribution_test.py holds the triggers and the job's name in place.
+#
+# The title and body are read live, not from the event: an integration that appends a footer
+# leaves the event stale once the footer is stripped, and a re-run replays the event. The
+# footer is stripped in this job, since an edit made with its token starts no new run. A
+# fork's token is read-only: its footer is left, and the check fails. The title is never edited.
+name: no AI attribution
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: no-ai-attribution-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  no-ai-attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Test the check on compliant and noncompliant fixtures
+        run: python3 tests/attribution_test.py
+
+      - name: Take the checker from master
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          gate="$RUNNER_TEMP/gate"
+          mkdir "$gate"
+          for f in check_attribution.py strip_ai_footer.py; do
+            if [ "$EVENT" = pull_request ] && git cat-file -e "origin/master:.github/$f" 2>/dev/null; then
+              git show "origin/master:.github/$f" > "$gate/$f"
+            else
+              cp ".github/$f" "$gate/$f"
+            fi
+          done
+          echo "dir=$gate" >> "$GITHUB_OUTPUT"
+
+      - name: Say so if the pull request changes the gate
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/no-ai-attribution.yml \
+            .github/check_attribution.py .github/strip_ai_footer.py tests/attribution_test.py)
+          for f in $changed; do
+            echo "::warning file=$f::this pull request changes the attribution gate"
+          done
+
+      - name: Strip an integration's footer from the pull request's body
+        if: github.event_name == 'pull_request'
+        env:
+          GATE: ${{ steps.gate.outputs.dir }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' > "$tmp/body"
+          python3 "$GATE/strip_ai_footer.py" < "$tmp/body" > "$tmp/stripped"
+          if cmp -s "$tmp/body" "$tmp/stripped"; then
+            echo "no footer in the body"
+            exit 0
+          fi
+          jq -Rs '{body: .}' "$tmp/stripped" > "$tmp/patch.json"
+          if gh api -X PATCH "repos/$REPO/pulls/$PR" --input "$tmp/patch.json" > /dev/null; then
+            echo "stripped the footer from the body"
+          else
+            echo "::warning::could not edit the body (a fork's read-only token?); strip the footer by hand"
+          fi
+
+      - name: Check the commits, title and body
+        if: github.event_name == 'pull_request'
+        env:
+          GATE: ${{ steps.gate.outputs.dir }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          own=()
+          if [ "$HEAD_REPO" = "$REPO" ]; then own=(--own-branch); fi
+          python3 "$GATE/check_attribution.py" pr --head "$HEAD" --base "origin/$BASE_REF" \
+            --base origin/master --meta "$RUNNER_TEMP/pr.json" "${own[@]}"
+
+      - name: Check every commit pushed
+        if: github.event_name == 'push'
+        env:
+          GATE: ${{ steps.gate.outputs.dir }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # A force-push leaves the old tip on no branch, so the checkout may not have it.
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --quiet origin "$BEFORE"
+          python3 "$GATE/check_attribution.py" push --before "$BEFORE" --after "$AFTER"

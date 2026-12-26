@@ -37,7 +37,13 @@ from wend import (
     T,
     Writable,
 )
-from wend._experimental.data_steps import History, Receipt, Run, Runs
+from wend._experimental.data_steps import (
+    History,
+    Receipt,
+    Run,
+    Runs,
+    UnsettledError,
+)
 
 
 BUILT = ("claims", "entities")
@@ -139,21 +145,33 @@ def data_dir(run: Run, s: str) -> Path:
 
 
 def move(
-    run: Run, written: Receipt, numbers: dict[str, int], move_part: MovePart
+    run: Run,
+    written: Receipt,
+    numbers: dict[str, int],
+    move_part: MovePart,
+    history: History,
 ) -> None:
-    """One chunk's parts moved to their numbers. A file that an earlier attempt
-    moved is kept: `written` says that it was made."""
+    """One chunk's parts moved to their numbers. ``written`` has to stand, but for
+    this move and earlier attempts at it. A file that such an attempt moved is
+    kept. Without one, a file that is not where it was written is lost."""
+    again = False
+    for d in history.since(written).doubts:
+        if d.by.runs is not collect or d.by.bindings != run.bindings:
+            raise UnsettledError(
+                f"{d.by!r} may have changed what {written.run!r} wrote"
+            )
+        again |= d.by is not run
     for s in SETS:
         at, n = LAYOUT[s], {NUMBER[s].name: numbers.get(s, 0)}
         for o in written.all(at.tables):
             b = {k: o.bindings[k] for k in ("table", "ext")}
-            if o.path.exists():
+            if o.path.exists() or not again:
                 run.at(at.taken_tables, b)
                 run.at(at.placed_tables, b | n)
             else:
                 run.keep(at.placed_tables, b | n)
         for o in written.all(at.part):
-            if o.path.exists():
+            if o.path.exists() or not again:
                 run.at(at.taken)
                 run.at(at.placed, n)
             else:
@@ -164,8 +182,10 @@ def move(
                 "file": f"chunk_{number}.parquet",
             }
             move_part(data_dir(run, s), line)
-            with open(run[at.manifest], "a") as f:
-                f.write(json.dumps(line) + "\n")
+            text, manifest = json.dumps(line) + "\n", run[at.manifest].path
+            if not manifest.exists() or text not in manifest.read_text():
+                with open(manifest, "a") as f:  # an earlier attempt may have
+                    f.write(text)
 
 
 # -- a stand-in for the code, of the same shape ------------------------------------
@@ -257,7 +277,7 @@ def pipeline(root: Path, kinds: str, code: dict) -> dict[str, list[str]]:
     for n, receipt in runs.items():
         assert history.since(receipt).stands  # nothing moved it, whatever ran since
         with collect.enter(root=root, chunk=n, history=history) as run:
-            move(run, receipt, numbers, code["move_part"])
+            move(run, receipt, numbers, code["move_part"], history)
         for s in SETS:
             numbers[s] += len(run.receipt.named(LAYOUT[s].placed))
         assert not history.since(receipt).stands  # and now it has been moved

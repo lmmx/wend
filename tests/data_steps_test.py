@@ -29,9 +29,11 @@ from wend import (
     Readable,
     Step,
     T,
+    Writable,
 )
 from wend._experimental.data_steps import (
     CLOSED,
+    SEEN,
     STATIC,
     History,
     Observed,
@@ -477,7 +479,7 @@ def test_a_store_that_shows_a_write_and_one_that_does_not():
     assert kinds(run, made) == [Unverified]
 
 
-def test_a_file_deleted_and_then_named_is_made_anew():
+def test_a_file_gone_when_it_is_named_may_come_back_as_it_was():
     """Where a rewrite would not show: the store says nothing but the size."""
     fsspec = pytest.importorskip("fsspec")
     from wend.fs import FsspecFS
@@ -488,7 +490,7 @@ def test_a_file_deleted_and_then_named_is_made_anew():
     fs.info = lambda path, **kw: {k: v for k, v in real(path).items() if k != "created"}
     made = (P("/m") / T(t"p{p}") / T(t"{k}.csv")).ensures(File, Exists)
     runs = Runs(Step(made=made), key=["k"], open=["p"])
-    for n, how in ((0, Produced), (1, Unverified), (2, Produced)):
+    for n, how in ((0, Produced), (1, Unverified), (2, Unverified)):
         with runs.enter(k=1, fs=FsspecFS(fs)) as run:
             if n == 2:
                 fs.rm("/m/p1/1.csv")
@@ -700,6 +702,295 @@ def test_a_filesystem_that_cannot_say_gives_no_whole(env):
         h.gather(split, mid, of=[env])
 
 
+# -- what the review of PR 169 found -------------------------------------------------
+
+
+def test_a_stale_file_set_aside_and_put_back_is_not_made(env):
+    path = put(MID.resolve(env, p=1), "stale")
+    every = (P(root) / "loose" / T(t"{p}.csv")).ensures(File, Exists)
+    shared = put(env["root"] / "loose" / "1.csv", "stale")
+    settle()
+    both = Runs(Step(src=src, mid=mid, loose=every), key=["k"], open=["p"])
+    with both.enter(env) as run:
+        for port, f in ((mid, path), (every, shared)):
+            aside = f.rename(f.with_suffix(".old"))
+            run.at(port, p=1)
+            aside.rename(f)
+    assert kinds(run, mid) == kinds(run, every) == [Unverified]
+
+
+def test_a_family_read_and_then_deleted_is_read_whole(env):
+    eaten = MID.requires(File, Exists, Readable).ensures(Absent)
+    eat = Runs(Step(src=eaten, out=out), key=["p"], open=["k"])
+    h, at = History(), env["root"]
+    one(h, at, 1), one(h, at, 2)
+    with pytest.raises(MissingPathError, match=r"2\.csv.*gone without"):
+        with eat.enter(root=at, p=1, history=h) as run:
+            put(run[out].path)
+            run.at(eaten, k=1).path.unlink()
+            Path(MID.resolve(root=at, k=2, p=1)).unlink()
+
+
+def test_a_link_to_a_directory_that_is_not_there(env):
+    """It may be a disk that is not mounted. A link to a file is another matter:
+    it is there, and has to be named."""
+    at = env["root"]
+    (at / "mid").mkdir()
+    os.symlink(at / "far", at / "mid/p1")
+    with pytest.raises(IndeterminateError):
+        with join.enter(root=at, p=1):
+            pass
+    with pytest.raises(IndeterminateError):  # met on the way, not asked for
+        with split.enter(env):
+            pass
+    (at / "far").mkdir()
+    os.symlink(at / "nowhere", at / "far/2.csv")
+    with pytest.raises(PathExistsError):
+        with join.enter(root=at, p=1) as run:
+            put(run[out].path)
+
+
+def test_what_is_written_in_a_directory_does_not_show_in_it(tmp_path):
+    folder = P(root) / "d"
+    inside = (P(root) / "d" / T(t"{k}.csv")).ensures(File, Exists)
+    listed, kept = folder.requires(Dir, Exists, Listable), folder.ensures(Dir, Exists)
+    reads, makes = Runs(Step(d=listed), key=[]), Runs(Step(d=kept), key=[])
+    fill, h = Runs(Step(f=inside), key=["k"]), History()
+    put(tmp_path / "d" / "1.csv")
+    settle()
+    for fails in (False, True):
+        with reads.enter(root=tmp_path, history=h) as run:
+            with contextlib.suppress(ZeroDivisionError):
+                with fill.enter(root=tmp_path, k=1, history=h) as other:
+                    (tmp_path / "d" / "1.csv").write_text("other")
+                    1 / (not fails)
+        assert other.state == ("aborted" if fails else "sealed")
+        assert kinds(run, listed) == [Unverified]
+    with makes.enter(root=tmp_path, history=h) as run:
+        run.keep(kept)
+        with fill.enter(root=tmp_path, k=1, history=h):
+            (tmp_path / "d" / "1.csv").write_text("again")
+    assert kinds(run, kept) == [Unverified]
+    own = Runs(Step(d=kept, f=inside), key=["k"])
+    with own.enter(root=tmp_path, k=1, history=h) as run:
+        run.keep(kept)
+        (tmp_path / "d" / "1.csv").write_text("and again")
+    assert kinds(run, kept) == [Unverified]
+
+
+STATE = P(root) / "state.json"
+state = STATE.requires(File, Exists, Writable).ensures(File, Exists)
+update = Runs(Step(s=state, out=extra), key=["k"])
+
+
+def test_a_write_in_place_is_of_the_run_that_did_it(env, tmp_path):
+    h, at, ledger = History(), env["root"], Ledger(tmp_path / "ledger.jsonl")
+    put(at / "state.json")
+    settle()
+    with update.enter(env, history=h) as run:
+        put(run[extra].path)
+        with update.enter({**env, "k": 2}, history=h) as other:
+            put(other[extra].path)
+            put(other[state].path, "by the other")
+    assert kinds(run, state) == kinds(other, state) == [Unverified]
+    run.receipt.record(ledger)
+    assert [Path(x.path).name for x in ledger.records()] == ["1.csv"]
+    with pytest.raises(UnsettledError):
+        h.gather(update, state, of=[env])
+    with update.enter({**env, "k": 0}, history=h) as alone:
+        put(alone[extra].path)
+        put(alone[state].path, "by this one alone")
+    assert kinds(alone, state) == [Produced]
+
+
+def test_an_output_that_promises_nothing_is_not_vouched_for(env):
+    """Left as it was, it may be stale. That is no fault, but it is not whole."""
+    h, at = History(), env["root"]
+    put(at / "x.csv"), put(at / "state.json")
+    settle()
+    for port in (
+        (P(root) / "x.csv").requires(Creatable),
+        (P(root) / "x.csv").requires(Writable),
+        state,
+    ):
+        runs = Runs(Step(o=port), key=[])
+        with runs.enter(root=at, history=h) as run:
+            pass
+        assert kinds(run, port) == [Unverified]
+        with pytest.raises(UnsettledError, match="unverified"):
+            h.gather(runs, port, of=[{"root": at}])
+        with runs.enter(root=at, history=h) as run:
+            run.keep(port)
+        assert kinds(run, port) == [Retained]
+
+
+def deleted(h, at, n):
+    with drop.enter(root=at, k=n, p=1, history=h):
+        Path(MID.resolve(root=at, k=n, p=1)).unlink(missing_ok=True)
+
+
+FINAL = P(root) / "final" / T(t"{p}.csv")
+OUTS = {"join": out, "sample": sample.step.paths["out"]}
+
+
+def finish(h, at, port):
+    """A second step, which reads what the first made, and a third."""
+    read, last = port.requires(File, Exists, Readable), FINAL.ensures(File, Exists)
+    end = (P(root) / "end" / T(t"{p}.csv")).ensures(File, Exists)
+    two = Runs(Step(src=read, out=last), key=["p"])
+    three = Runs(Step(src=FINAL.requires(File, Exists, Readable), out=end), key=["p"])
+    for runs, made in ((two, last), (three, end)):
+        with runs.enter(root=at, p=1, history=h) as run:
+            put(run[made].path, os.urandom(4).hex())
+    return [lambda: h.gather(two, last, of=[{"root": at, "p": 1}]),
+            lambda: h.gather(three, end, of=[{"root": at, "p": 1}])]  # fmt: skip
+
+
+@pytest.mark.parametrize("how", ["whole", "sample", "unverified", "aborted", "again"])
+def test_a_whole_rests_on_whole_ones_all_the_way_back(env, how):
+    h, at = History(), env["root"]
+    one(h, at, 1)
+    runs = sample if how == "sample" else join
+    made = OUTS["sample" if how == "sample" else "join"]
+    with contextlib.suppress(ZeroDivisionError):
+        if how == "unverified":
+            put(at / "out/1.csv")
+        with runs.enter(root=at, p=1, history=h) as run:
+            run.at(part, k=1)
+            if how != "unverified":
+                put(run[made].path)
+            1 / (how not in ("aborted", "again"))
+    if how == "again":  # what the one that failed left is written over
+        with runs.enter(root=at, p=1, history=h) as run:
+            run.at(part, k=1)
+            put(run[made].path, "all of it")
+    asks = finish(h, at, OUTS["sample" if how == "sample" else "join"])
+    for ask in asks:
+        if how in ("whole", "again"):
+            assert len(ask()) == 1
+            continue
+        why = {"sample": "rests on.*left files", "unverified": "rests on.*unverified",
+               "aborted": "aborted> may have left"}[how]  # fmt: skip
+        with pytest.raises(UnsettledError, match=why):
+            ask()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_whole_rests_on_no_run_that_read_what_was_being_written(env, fails):
+    """The second step's own input stands. What that was made from was written
+    by a run that was still open, and could have written it again."""
+    h, at = History(), env["root"]
+    with contextlib.suppress(ZeroDivisionError):
+        with split.enter(env, history=h) as run:
+            put(run.at(mid, p=1).path)
+            settle()  # so that it shows no later change
+            with join.enter(root=at, p=1, history=h) as joined:
+                joined.at(part, k=1)
+                put(joined[out].path)
+            1 / (not fails)
+    for ask in finish(h, at, out):
+        with pytest.raises(UnsettledError, match="> may have left"):
+            ask()
+
+
+def test_a_whole_rests_on_what_was_read_and_not_on_what_came_after(env):
+    h, at = History(), env["root"]
+    one(h, at, 1)
+    with join.enter(root=at, p=1, history=h) as run:
+        run.at(part, k=1)
+        put(run[out].path)
+    second, _ = finish(h, at, out)
+    put(MID.resolve(env, p=1))
+    with split.enter(env, history=h) as again:
+        again.at(mid, p=1)
+    assert kinds(again, mid) == [Unverified]
+    assert len(second()) == 1  # its input stands, and that is what it is made of
+    with pytest.raises(UnsettledError, match="part"):  # which is out of date
+        h.gather(join, out, of=[{"root": at, "p": 1}])
+
+
+def test_a_file_that_another_run_may_have_deleted(env):
+    h, at = History(), env["root"]
+    other = Runs(Step(o=(P(root) / "x.csv").ensures(Absent)), key=[])
+    gone = (P(root) / "x.csv").ensures(Absent)
+    perhaps = (P(root) / "x.csv").requires(Creatable)
+    for port in (gone, perhaps):
+        for beside in (False, True):
+            path = put(at / "x.csv")
+            runs = Runs(Step(o=port, e=extra), key=["k"])
+            with runs.enter(env, history=h) as run:
+                put(run[extra].path, os.urandom(4).hex())
+                if beside:
+                    with other.enter(root=at, history=h):
+                        path.unlink()
+                else:
+                    path.unlink()
+            assert kinds(run, port) == [Unverified if beside else Observed]
+
+
+def test_a_shared_directory_not_read_at_the_entry_vouches_for_nothing(env, monkeypatch):
+    (env["root"] / "loose").mkdir()
+    with monkeypatch.context() as m:
+        denied(m, env["root"] / "loose")
+        run_ = naive.enter(env)
+        run = run_.__enter__()
+    put(run.at(loose, p=1).path)
+    run_.__exit__(None, None, None)
+    assert kinds(run, loose) == [Unverified]
+
+
+def test_a_file_in_the_place_of_a_directory_is_no_empty_one(env):
+    put(env["root"] / "mid/p1")
+    with pytest.raises(IndeterminateError):
+        with join.enter(root=env["root"], p=1):
+            pass
+
+
+def test_a_directory_rests_on_all_that_is_in_it(env):
+    h, at = History(), env["root"]
+    one(h, at, 1), one(h, at, 2)
+    folder = (P(root) / "some").requires(Dir, Exists, Listable)
+    end = (P(root) / "end.csv").ensures(File, Exists)
+    runs, some = Runs(Step(d=folder, out=end), key=[]), OUTS["sample"]
+    with sample.enter(root=at, p=1, history=h) as run:
+        run.at(part, k=1)
+        put(run[some].path)
+    with runs.enter(root=at, history=h) as run:
+        put(run[end].path)
+    with pytest.raises(UnsettledError, match="rests on"):
+        h.gather(runs, end, of=[{"root": at}])
+
+
+def test_what_is_asked_of_gather_is_read_first(env):
+    h, at = History(), env["root"]
+
+    def lazy():
+        one(h, at, 1)
+        yield {"root": at, "k": 1}
+        deleted(h, at, 1)
+        one(h, at, 2)
+        yield {"root": at, "k": 2}
+
+    with pytest.raises(UnsettledError, match="may have changed"):
+        h.gather(split, mid, of=lazy())
+    with pytest.raises(ValueError, match="no runs"):
+        h.gather(split, mid, of=[])
+
+
+def test_one_key_of_two_texts_is_not_taken_for_the_other(tmp_path):
+    k_ = Param("k")
+    made = (P(root) / T(t"{k_}.csv")).ensures(File, Exists)
+    runs, h = Runs(Step(o=made), key=["k"]), History()
+    for v in (1, 1.0):
+        with runs.enter(root=tmp_path, k=v, history=h) as run:
+            put(run[made].path)
+    assert [
+        o.path.name for o in h.gather(runs, made, of=[{"root": tmp_path, "k": 1.0}])
+    ] == ["1.0.csv"]
+    with pytest.raises(UnsettledError, match="k=1: not entered>, but"):
+        h.gather(runs, made, of=[{"root": tmp_path, "k": 1}])
+
+
 # -- a receipt is a record ------------------------------------------------------------
 
 
@@ -714,7 +1005,7 @@ def test_a_receipt_is_not_altered_nor_made_by_hand(env):
             b["k"] = 2
     with pytest.raises(UnsettledError, match="not the receipt"):
         h.since(dataclasses.replace(r, unsearched=frozenset()))
-    assert r.assumptions == h.since(r).assumptions == CLOSED > STATIC
+    assert r.assumptions == SEEN > h.since(r).assumptions == CLOSED > STATIC
     with pytest.raises(TypeError, match="stands"):
         bool(h.since(r))
 
@@ -1312,7 +1603,40 @@ def test_the_taxi_lake_keeps_a_raw_file_whose_month_has_grown(tmp_path):
         taxi.split(run)  # February's file holds a trip of January
     assert {d.port for d in h.since(joined.receipt).doubts} == {"src"}
     with pytest.raises(UnsettledError, match="src"):  # out of date, though whole
-        taxi.drop(sources[0], h.gather(taxi.compact, taxi.monthly, of=[jan]), h)
+        h.gather(taxi.compact, taxi.monthly, of=[jan])
+    with pytest.raises(UnsettledError, match="src"):
+        taxi.delete(tmp_path, {"lake": tmp_path, **sources[0]}, h)
+
+
+def test_the_taxi_lake_keeps_a_raw_file_fetched_again(tmp_path):
+    h, sources = History(), taxi.made_up(tmp_path)
+    feb = {"lake": tmp_path, **sources[1]}
+    fetched = taxi.RAW.ensures(File, Exists)
+    fetch = Runs(Step(new=fetched), key=taxi.SOURCE)
+    real, gone = taxi.drop, []
+
+    def drop(source, *given):
+        if source == feb:
+            with fetch.enter(source, history=h) as run:
+                put(run[fetched].path, "not read by anyone")
+        real(source, *given)
+        gone.append(source)
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(taxi, "drop", drop)
+        with pytest.raises(UnsettledError, match="no longer stands"):
+            taxi.backfill(tmp_path, sources, h)
+    assert len(gone) == 1 and taxi.RAW.resolve(feb).exists()
+
+
+def test_the_taxi_lake_purges_nothing_on_nothing(tmp_path):
+    h, sources = History(), taxi.made_up(tmp_path)
+    jan = {"lake": tmp_path, **sources[0]}
+    with taxi.partition.enter(jan, history=h) as run:
+        taxi.split(run)
+    with pytest.raises(UnsettledError, match="not every month"):
+        taxi.drop(jan, h.gather(taxi.partition, taxi.trips, of=[jan]), None, h)
+    assert taxi.RAW.resolve(jan).exists()
 
 
 @pytest.mark.parametrize("a, b", itertools.product("msbx", repeat=2))
@@ -1344,6 +1668,7 @@ def test_a_stale_table_left_beside_a_chunk_is_found(tmp_path, monkeypatch):
 
 def test_a_move_stopped_anywhere_can_be_finished(tmp_path):
     want = wiki.pipeline(tmp_path / "whole", "bx", wiki.STAND_IN)
+    first, then = {"main": 0, "scholar": 0}, {"main": 1, "scholar": 1}
     for stop in range(1, 24):
         h, at = History(), tmp_path / str(stop)
         written = {}
@@ -1363,19 +1688,46 @@ def test_a_move_stopped_anywhere_can_be_finished(tmp_path):
             m.setattr(Path, "replace", replace)
             with contextlib.suppress(InterruptedError):
                 with wiki.collect.enter(root=at, chunk=0, history=h) as run:
-                    wiki.move(
-                        run, written[0], {"main": 0, "scholar": 0}, wiki.move_part
-                    )
+                    wiki.move(run, written[0], first, wiki.move_part, h)
         if run.state == "aborted":
             assert not h.since(written[0]).stands and h.since(written[1]).stands
             settle()
             with wiki.collect.enter(root=at, chunk=0, history=h) as run:
-                wiki.move(run, written[0], {"main": 0, "scholar": 0}, wiki.move_part)
+                wiki.move(run, written[0], first, wiki.move_part, h)
         with wiki.collect.enter(root=at, chunk=1, history=h) as run:
-            wiki.move(run, written[1], {"main": 1, "scholar": 1}, wiki.move_part)
+            wiki.move(run, written[1], then, wiki.move_part, h)
         for s in wiki.SETS:
             data = at / s / "data"
             got = sorted(
                 str(f.relative_to(data)) for f in data.rglob("*.*") if f.is_file()
             )
             assert got == want[s]
+            assert len((data / "manifest.jsonl").read_text().splitlines()) == 2
+
+
+def test_a_move_takes_only_what_still_stands(tmp_path):
+    numbers = {"main": 0, "scholar": 0}
+
+    def written(h, at, n, kind="m"):
+        with wiki.write.enter(root=at, chunk=n, history=h) as run:
+            wiki.route(run, wiki.lines(n, kind), wiki.write_chunk)
+        return run.receipt
+
+    def moved(h, at, n, receipt):
+        with wiki.collect.enter(root=at, chunk=n, history=h) as run:
+            wiki.move(run, receipt, numbers, wiki.move_part, h)
+
+    h, at = History(), tmp_path / "rewritten"
+    r = written(h, at, 1)
+    with pytest.raises(ZeroDivisionError):
+        with wiki.write.enter(root=at, chunk=1, history=h):
+            raise ZeroDivisionError
+    with pytest.raises(UnsettledError, match="may have changed what"):
+        moved(h, at, 1, r)
+    h, at = History(), tmp_path / "lost"
+    one_, two = written(h, at, 1), written(h, at, 2)
+    moved(h, at, 1, one_)
+    for o in two.all(wiki.LAYOUT["main"].tables):
+        o.path.unlink()
+    with pytest.raises(MissingPathError):  # not chunk 1's files, at that number
+        moved(h, at, 2, two)

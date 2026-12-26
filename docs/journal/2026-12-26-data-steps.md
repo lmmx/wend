@@ -5,11 +5,12 @@ Six research branches were pushed as checkpoints on 2026-12-26, each with a prot
 `data-dependent-outcomes` (2aa51e69), `dynamic-invalidation` (305f49ce),
 `quantified-disjointness` (0d4f2b43) and `resumable-parallel-semantics` (db0a21e7). This entry
 takes what holds in the first five into one model, `wend._experimental.data_steps`, of about
-1,200 lines. No prototype is merged, no core module changes, and nothing here is in the wheel.
+1,400 lines. No prototype is merged, no core module changes, and nothing here is in the wheel.
 The branches are kept as they were pushed.
 
-Revised the same day on three decisions of Louis's, which are marked **[Decided]**. The rules are
-in `experiments/data_steps/semantics.md`, as R1 to R7 and what follows from them, T1 to T6.
+Revised the same day on three decisions of Louis's, which are marked **[Decided]**, and then after an
+adversarial review, whose findings are in §3. The rules are in `experiments/data_steps/semantics.md`,
+as R1 to R7 and what follows from them, T1 to T7.
 
 Labels: **[Decided]**, **[Definition]**, **[Fact]**, **[Refuted]**, **[Measured]**, **[Open]**, **[Proposal]**.
 
@@ -49,13 +50,17 @@ the run says `keep`. An output is `Produced` only if a difference shows it: it w
 inode, size or mtime is another, and no other run that was open meanwhile may have written it. That
 it exists, that its time is recent, and that only its ctime moved show nothing: it is `Unverified`,
 and says why. `keep` declares what the run means to do. With a file that is seen not to have
-changed, it gives `Retained`, which says nothing of the contents.
+changed, it gives `Retained`, which says nothing of the contents. A file that a step may write but
+does not say it makes, and one written in place, are outputs too. Left alone and not kept, they
+are `Unverified`.
 
 **[Decided]** *A family that is read is read whole.* Every file that is there under an open path that
-the run only reads has to be named, whether or not other runs read it too. A step that takes a
+the run reads has to be named, at the entry and at the exit, whether or not other runs read it too
+or this one deletes it. A step that takes a
 sample declares the path `partial`. Its receipts then list the path in `unsearched`, `Receipt.all`
-refuses it, and `gather` refuses every output of such a run, so that nothing is purged on its
-word. A directory that cannot be read raises `IndeterminateError`, on the disk and on a store. A
+refuses it, and `gather` refuses every output of such a run, and of any run that read what it wrote,
+so that nothing is purged on its word. A directory that cannot be read, or a link to one that is not there, raises `IndeterminateError`,
+on the disk and on a store. A
 filesystem of the caller's own, which the protocol lets list such a directory as empty, gives
 `unsearched`.
 
@@ -69,8 +74,8 @@ and what that run kept is `Retained` in it, not `Produced`.
 2. no output is as it was found, unless it is kept, and no kept one has changed;
 3. nothing it only reads changed since the run named it;
 4. no file it did not name is on disk under the names it *owns* (those from which its key can be
-   read back, by `relate_runs`), or in a family it only reads; and none that was in such a family
-   at the entry went unnamed. Paths not looked through are in `Receipt.unsearched`.
+   read back, by `relate_runs`), or in a family it only reads; and none that was in a family it
+   reads at the entry went unnamed. Paths not looked through are in `Receipt.unsearched`.
 
 Otherwise it is *aborted*: no receipt, and all that its step declares it may change counts as
 changed. A run refused at its entry changed nothing.
@@ -82,6 +87,9 @@ that name, there or not. `gather` takes the runs that make up a whole from the c
 if one was not entered, is open, aborted or in doubt, may have left files out, or has one
 unverified. It also refuses if an input was written since, as when a rerun of `partition` adds
 to a month already compacted. That an input was deleted since takes nothing from an output.
+Then it goes back through the history. What each run read must have been written by a run that
+left nothing out and vouches for it, and not have been left by one that failed. A file from before
+the history is taken as given, and a kept one at its word.
 
 ## 2. What each checkpoint gave
 
@@ -132,6 +140,26 @@ The same attack found nothing wrong in quantified-disjointness: 0 of 116 `"never
   `claims_refs/` names no chunk, so every chunk doubted every other. For names a run does not
   own, only the files it named are compared.
 
+**[Refuted]** Found by the adversarial review of PR 169, each now a test:
+- *A file absent when it is named was made.* It may be set aside and put back. What the entry saw
+  now counts, and a shared path is listed at the entry too.
+- *A family that a run deletes needs no count.* A file deleted unread left no trace.
+- *A link to a directory that is not there is an empty family*, as where a disk is not mounted.
+- *A directory shows what is written in it.* It shows entries that come and go, and no more.
+- *A change that a run saw is its own*, of a file written in place or deleted. The ledger was told
+  so too.
+- *A check before a step is enough.* The taxi `purge` and the wikidata move now ask again once they
+  are entered, and take no doubt but their own.
+- *What a sample made is refused, so the sample is contained.* The next step's output was whole.
+- *No runs make up an empty whole*, on which January was purged. `gather` refuses an empty `of`.
+- *`of` can be read as it is answered.* The runs that it makes meanwhile changed the answer.
+- *The keys `1` and `1.0` are one.* They are one for `Differ`, and name two files.
+- *The assumptions were all named.* The clock, and times set by hand, were not.
+
+**[Refuted]** Found by the random worlds, once they had those moves in them: *a run that failed
+matters only once it is over.* A run read a file that another was still writing, which failed later.
+What was made from it was refused, and what was made from that was not.
+
 **[Fact]** `EffectGraph.obligations` takes `out/{part}.csv` with `ensures(Exists)` as making
 `out/`, and discharges a later step that needs it. A run that finds no file leaves none. SEMANTICS
 §15.6 speaks of bindings, and that run is not one, so the graph has no way to say it. Nothing in
@@ -174,32 +202,39 @@ rerun that leaves a stale file is refused in each of the three kinds tried.
 
 - **[Measured]** *Random traces.* Overlapping runs of six steps, which lie about what they wrote,
   keep, sample, fail or stay open, against a model of the files that shares no code with wend and
-  knows who wrote each. In 600 traces: 5,326 receipts, 3,485 files
-  produced, 254 retained and 126,545 answers that a receipt still stands, none false. With a
+  knows who wrote each. In 600 traces: 5,380 receipts, 3,972 files
+  produced, 227 retained and 130,758 answers that a receipt still stands, none false. With a
   writer the history does not know of, false answers appear, so the closed world is needed.
-- **[Measured]** *The rules alone.* `model.py` holds T1 to T6 against random worlds, with clocks of
-  1 ns, 4 ms and 1 s and looks that fail: in 20,000, 1.2 million answers that a receipt stands,
-  38,443 files produced, 1,418 retained and 16,140 wholes, none false. Without the closed world,
-  without effects ending with the run, or without declared effects, there are false ones.
-- **[Measured]** *wend against the rules.* In 300 traces of runs on the disk, all 50,219 verdicts
+- **[Measured]** *The rules alone.* `model.py` holds T1 to T7 against random worlds of ten steps, with
+  clocks of 1 ns, 4 ms and 1 s, looks that fail, files set aside and put back, directories, and
+  writes in place: in 20,000, 1.05 million answers that a receipt stands, 36,946 files produced,
+  2,975 retained and 141,031 wholes, none false. Without the closed world, without effects ending
+  with the run, or without declared effects, there are false ones.
+- **[Measured]** *wend against the rules.* In 300 traces of runs on the disk, all 48,449 verdicts
   (exits, standings and wholes) are what the rules give. Twelve such traces are in `traces.jsonl`.
-- **[Measured]** *Broken rules.* 48 changes to the source, 18 to the rules, and 5 replaced while the
-  traces run: all caught. Seven of the first and two of the second were caught only after a test or
-  a claim was added.
+- **[Measured]** *Broken rules.* 72 changes to the source, 25 to the rules, and 5 replaced while the
+  traces run: all caught. Some of them only after a test or a claim was added for them.
 - **[Measured]** *`retry`.* Every pair of small port declarations, stopped after every order of every
   subset of their changes: no refused second entry without a link.
 - **[Measured]** *Types.* Pyright 1.1.414 and ty 1.5.0 reject all 32 marked misuses and nothing else
   (`experiments/typed_core/data_steps.py`, now in CI). Among them: evidence of entry used as
   evidence of exit, a run used as its receipt, a kept or unverified file
   used as one produced, and a receipt used as a whole.
-- **[Measured]** *Cost.* 144 runs of two files each: 0.12 s to enter, write and seal, 0.08 s to
-  gather, and 0.07 s to ask what stands of all of them. 288 runs: 0.24, 0.29 and 0.29 s.
+- **[Measured]** *Cost.* 144 runs of two files each: 0.42 s to enter, write and seal, 0.10 s to
+  gather, and 0.11 s to ask what stands of all of them. 288 runs: 0.84, 0.37 and 0.41 s.
 
 ## 6. What it does not say
 
 - That a file's *content* is right or complete, or that a kept one is up to date. That a run and not
   another writer made a file rests on the closed world.
-- That two paths are two files. A symlinked directory is looked into, and a file reached by a
+- That a run read all that is in a directory which it takes as one input. A family with an open name
+  says that.
+- That an output is up to date more than one step back: each step is asked in its turn, as
+  `purge` asks for `compact` and for `partition`.
+- That a run which found nothing looked properly. A body that names no output and leaves none is
+  sealed, and what it found is nothing.
+- That nothing starts between the last check and the act that rests on it, as a deletion.
+- That two paths are two files. `data` and `/abs/data` are two. A symlinked directory is looked into, and a file reached by a
   second name counts as not named; hard links and bind mounts are not seen.
 - That a file system's clock is this machine's. A tick is allowed for. On one that runs further
   behind, a rewrite in the same tick as the lookup before it could be missed. One that runs ahead

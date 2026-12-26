@@ -31,7 +31,7 @@ from wend import (
     Step,
     T,
 )
-from wend._experimental.data_steps import History, Runs, Whole
+from wend._experimental.data_steps import History, Runs, UnsettledError, Whole
 
 
 lake, service = Param("lake"), Segment("service", choices={"green", "yellow"})
@@ -121,14 +121,22 @@ def delete(root: Path, source: dict, history: History) -> None:
     as they are now. `gather` refuses anything less."""
     fed = history.gather(partition, trips, of=[source])
     months = [{"lake": root, "service": source["service"]} | keys(o) for o in fed]
-    drop(source, history.gather(compact, monthly, of=months), history)
+    # A file with no trip in it fed no month.
+    compacted = history.gather(compact, monthly, of=months) if months else None
+    drop(source, fed, compacted, history)
 
 
-def drop(source: dict, compacted: Whole, history: History) -> None:
-    """The body of a `purge` run. It is given a `Whole`, which only `gather` makes:
-    a receipt, or files that are merely there, do not do."""
-    assert all(history.since(r).stands for r in compacted.receipts)
+def drop(source: dict, fed: Whole, compacted: Whole | None, history: History) -> None:
+    """A `purge` run. It is given two `Whole`s, which only `gather` makes: what this
+    file fed, and the months compacted. Both are held against the history again
+    once the run is entered, so that a file fetched anew since is not deleted."""
+    into = {tuple(keys(o).values()) for o in compacted or ()}
+    if {tuple(keys(o).values()) for o in fed} != into:
+        raise UnsettledError(f"not every month that {source} fed is compacted")
     with purge.enter(source, history=history) as run:
+        for r in (*fed.receipts, *(compacted.receipts if compacted else ())):
+            if [d for d in history.since(r).doubts if d.by is not run]:
+                raise UnsettledError(f"{r.run!r} no longer stands")
         run[spent].path.unlink()
 
 

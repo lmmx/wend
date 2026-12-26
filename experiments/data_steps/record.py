@@ -1,4 +1,4 @@
-"""Runs of five steps on the disk, recorded with every verdict wend gave, for a
+"""Runs of nine steps on the disk, recorded with every verdict wend gave, for a
 model that shares no code with it to replay (`semantics.md` has the format).
 
     python experiments/data_steps/record.py <traces> > <file>
@@ -15,7 +15,19 @@ import time
 from pathlib import Path
 from typing import Any
 
-from wend import Absent, Exists, File, P, Param, Readable, Step, T
+from wend import (
+    Absent,
+    Dir,
+    Exists,
+    File,
+    Listable,
+    P,
+    Param,
+    Readable,
+    Step,
+    T,
+    Writable,
+)
 from wend._experimental import data_steps
 from wend._experimental.data_steps import History, Run, Runs, UnsettledError
 from wend.errors import ConditionError
@@ -29,15 +41,28 @@ out, some, loose = (
     (P(root) / d / T(t"{p}.csv")).ensures(File, Exists)
     for d in ("out", "some", "loose")
 )
+eaten = MID.requires(File, Exists, Readable).ensures(Absent)
+folder = (P(root) / "mid" / T(t"p{p}")).requires(Dir, Exists, Listable)
+note = (P(root) / "log").requires(File, Exists, Writable).ensures(File, Exists)
+done = (P(root) / "some" / T(t"{p}.csv")).requires(File, Exists, Readable)
+page, copy = (
+    (P(root) / d / T(t"{p}.csv")).ensures(File, Exists) for d in ("page", "copy")
+)
 STEPS = {
     "split": Runs(Step(src=src, out=mid), key=["k"], open=["p"]),
     "join": Runs(Step(src=part, out=out), key=["p"], open=["k"]),
     "sample": Runs(Step(src=part, out=some), key=["p"], open=["k"], partial=["src"]),
+    "eat": Runs(Step(src=eaten, out=out), key=["p"], open=["k"]),
+    "list": Runs(Step(src=folder, out=page), key=["p"]),
+    "note": Runs(Step(src=part, out=note), key=["p"], open=["k"]),
+    "copy": Runs(Step(src=done, out=copy), key=["p"]),
     "drop": Runs(Step(old=MID.ensures(Absent)), key=["k", "p"]),
     "loose": Runs(Step(src=src, out=loose), key=["k"], open=["p"]),
 }
 N = 3
-OF = {"split": ("k", "out"), "join": ("p", "out"), "sample": ("p", "out")}
+OF = {"split": ("k", "out")} | dict.fromkeys(
+    ("join", "sample", "eat", "list", "note", "copy"), ("p", "out")
+)
 
 
 class Recorder:
@@ -79,8 +104,9 @@ class Recorder:
             ports[q] = {
                 "files": files,
                 "verbs": sorted(runs._verbs[q]),
-                "needs": "exists" in e.declares.requires,
-                "searched": runs._settled(q) or q in run._found,
+                "needs": q in runs._inputs(),
+                "makes": runs._makes(q),
+                "searched": runs._settled(q) or q in run._searched,
             }
         found = {
             q: {self.rel(f): self.look(x) for f, x in at.items()}
@@ -100,6 +126,7 @@ class Recorder:
                           else (None, None, None)))  # fmt: skip
         named = [
             {"port": n.port, "file": self.rel(f), "keep": n.keep,
+             "folder": f.is_dir(),
              "before": self.look(n.before), "since": n.since - self.zero,
              "after": self.look(self.looks.get(f, data_steps._look(f, None)))}
             for (_, f), n in run._files.items()
@@ -108,7 +135,7 @@ class Recorder:
         for q in run.runs.step.paths:
             if run.runs._settled(q):  # the one file it has is always named
                 listing[q] = []
-            elif q in run._found:
+            elif q in run._searched:
                 listing[q] = sorted(map(self.rel, run._search(q) or ()))
         event = {"do": "exit", "run": self.ids[id(run)], "raised": fail, "named": named,
                  "listing": listing, "sealed": run.state == "sealed"}  # fmt: skip
@@ -153,6 +180,7 @@ def record(at: Path, rnd: random.Random) -> list[dict]:
     r, live = Recorder(at, rnd), []
     for n in range(N):
         put(at / "in" / f"{n}.csv", rnd)
+    put(at / "log", rnd)
     real = data_steps._look
 
     def look(path: Path, fs: Any) -> Any:
@@ -168,26 +196,38 @@ def record(at: Path, rnd: random.Random) -> list[dict]:
             elif roll < 0.35 and len(live) < 3:
                 name = rnd.choice(sorted(STEPS))
                 b = {n: rnd.randrange(N) for n in STEPS[name].key}
-                with contextlib.suppress(UnsettledError):
+                with contextlib.suppress(UnsettledError, ConditionError):
                     live.append((name, *r.enter(name, b)))
             elif roll < 0.8 and live:
                 name, _, run = rnd.choice(live)
                 q = rnd.choice(sorted(run.runs.step.paths))
                 e, x = run._bound.paths[q], {n: rnd.randrange(N) for n in run.runs.open}
                 path = Path(e.render(x))
-                if "delete" in run.runs._verbs[q]:
+                gone = "delete" in run.runs._verbs[q]
+                if gone and not run.runs._inputs() & {q}:
                     path.unlink(missing_ok=True)
                     continue
                 port = run.runs.step.paths[q]
                 keep = q == "out" and path.exists() and rnd.random() < 0.4
                 if q == "out" and not keep and rnd.random() < 0.9:
                     put(path, rnd)
+                aside = (
+                    path.with_name("aside")
+                    if q == "out" and rnd.random() < 0.1
+                    else None
+                )
+                if aside and path.exists():
+                    path.rename(aside)
                 x = {n: v for n, v in x.items() if n in e.param_names}
                 with contextlib.suppress(FileExistsError, ConditionError):
                     if keep:
                         run.keep(port, x)
                     elif x and rnd.random() < 0.95:
                         run.at(port, x)
+                if aside and aside.exists():
+                    aside.rename(path)
+                if gone:
+                    path.unlink(missing_ok=True)
             elif live:
                 name, cm, run = live.pop(rnd.randrange(len(live)))
                 r.exit(name, cm, run, rnd.random() < 0.1)

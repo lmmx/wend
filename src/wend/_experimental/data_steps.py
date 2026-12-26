@@ -57,7 +57,7 @@ import threading
 import time
 from collections.abc import Generator, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal, cast
@@ -101,12 +101,17 @@ __all__ = [
 ]
 
 _CHANGES = frozenset({"create", "write", "delete"})
+_PUTS = frozenset({"create", "write"})
 STATIC = frozenset({"builtin values", "declared effects", "lexical identity"})
 """What every `Crossings` rests on: values bound are of builtin types; a run
 does to its paths what its step declares; two spellings are two files."""
 CLOSED = STATIC | {"closed world", "effects end with the run"}
 """What a receipt's account of who made a file, and all standing, rests on too:
 only the runs of the history change the files, and none does once it is over."""
+SEEN = CLOSED | {"clock within a tick", "times not set by hand"}
+"""What a receipt rests on besides: that the filesystem's clock is not behind
+this machine's by more than a tick, and that a file's times are the kernel's, so
+that no `touch` passes for a write."""
 
 
 # -- the declaration -----------------------------------------------------------
@@ -266,6 +271,23 @@ class Runs:
         raise KeyError(
             f"{port.pattern!r}, declaring what it does here, is not a path of"
             f" {self.step!r}"
+        )
+
+    def _outputs(self, name: str) -> bool:
+        """Whether a run may put or write a file at ``name``."""
+        return bool(self._verbs[name] & {"create", "write"})
+
+    def _makes(self, name: str) -> bool:
+        """Whether a run says that it does, every time."""
+        ensures = self.step.paths[name].declares.ensures
+        return "create" in self._verbs[name] and "exists" in ensures
+
+    def _inputs(self) -> frozenset[str]:
+        """The paths that have to be there for a run to be entered."""
+        return frozenset(
+            k
+            for k, e in self.step.paths.items()
+            if e.declares.requires & {"exists", "read", "list"}
         )
 
     def _settled(self, name: str) -> bool:
@@ -434,8 +456,8 @@ class _Ended[Q]:
 
 @dataclass(frozen=True)
 class Produced[Q](_Ended[Q]):
-    """An output that was not there at the entry, or was another file or other
-    contents, and that no other run of the history could have written meanwhile:
+    """An output, new or written in place, that was not there at the entry, or was
+    another file or had other contents, and that no other run of the history could have written meanwhile:
     under the receipt's assumptions, this run made it. Not that it is right."""
 
 
@@ -449,14 +471,16 @@ class Retained[Q](_Ended[Q]):
 class Unverified[Q](_Ended[Q]):
     """An output that is there, of which it is not known whether this run made
     it or left it alone; or an input that another run may have written while this
-    one read it, where nothing shows that it did not. ``why`` says which."""
+    one read it, where nothing shows that it did not; or a file that another may
+    have deleted. ``why`` says which."""
 
     why: str
 
 
 @dataclass(frozen=True)
 class Observed[Q](_Ended[Q]):
-    """A path that is not an output: one read, deleted, or written in place."""
+    """A path that the run read, listed or deleted, or an output that it need not
+    make and that is not there."""
 
 
 type Settled[Q] = Produced[Q] | Retained[Q] | Observed[Q]
@@ -485,8 +509,10 @@ class Run:
         self._started = time.time_ns()
         self._bound = runs.step.bind(bindings)
         self._files: dict[tuple[str, Path], _Named] = {}
-        # What the entry found of each path that is looked through.
+        # What the entry found of each open or optional path, and which of them
+        # the exit looks through for files that were not named.
         self._found: dict[str, tuple[int, dict[Path, _Look]]] = {}
+        self._searched: set[str] = set()
         self._state: Literal["open", "sealed", "aborted"] = "open"
         self._receipt: Receipt | None = None
 
@@ -514,14 +540,23 @@ class Run:
         for name in runs.step.paths:
             if runs._settled(name):
                 self._name(name, {})
-            elif name not in runs.partial and (
-                runs.owns(name) or self._only_read(name)
-            ):
-                since = time.time_ns()
+                continue
+            if name in runs.partial:
+                continue
+            searched = runs.owns(name) or self._only_read(name)
+            if not searched and not runs._outputs(name):
+                continue
+            since = time.time_ns()
+            try:
                 found = self._search(name)
-                if found is not None:
-                    looks = {path: _look(path, self.fs) for path in found}
-                    self._found[name] = since, looks
+            except IndeterminateError:
+                if searched:
+                    raise
+                continue  # so what is named of it is unverified
+            if found is not None:
+                self._found[name] = since, {f: _look(f, self.fs) for f in found}
+                if searched:
+                    self._searched.add(name)
 
     def __getitem__[C](self, port: PathExpr[C, Any, Any]) -> Checked[C]:
         """What entering found of a path that names one file, known then."""
@@ -553,14 +588,14 @@ class Run:
         path = Path(e.render(open))
         if (name, path) in self._files:
             raise FileExistsError(f"{name}: this run already names {path}")
-        if name in self._found and not self._only_read(name):
-            since, looks = self._found[name]
-            before = looks.get(path)
-            if before is not None and self._makes(name):
-                # Gone by now, it is made anew if it is there at the exit.
-                before = before if _look(path, self.fs) is not None else None
-        else:
-            since, before = self._started, _look(path, self.fs)
+        since, before = self._started, _look(path, self.fs)
+        if not self.runs._settled(name):
+            if name in self._found and not self._only_read(name):
+                # As the entry found it: by now it may have been moved aside.
+                since, looks = self._found[name]
+                before = looks.get(path)
+            elif self.runs._outputs(name):
+                before = ()  # nothing says what was there at the entry
         checked = e.checked(open, fs=self.fs)
         self._files[name, path] = _Named(name, open, checked, before, since)
         return checked
@@ -574,17 +609,13 @@ class Run:
         means to do. That the file is up to date, nothing checks."""
         self._body()
         name = self.runs._names(port)
-        if not self._makes(name):
+        if not self.runs._outputs(name):
             raise ValueError(f"{name} is not a file that the run makes")
         env = _make_env(mapping, open)
         at = name, Path(self._bound.paths[name].render(env))
         if at not in self._files:
             self._name(name, env)
         self._files[at].keep = True
-
-    def _makes(self, name: str) -> bool:
-        declares = self.runs.step.paths[name].declares
-        return "create" in self.runs._verbs[name] and "exists" in declares.ensures
 
     def unlisted(self, port: PathExpr[Any, Any, Any]) -> list[Path]:
         """What is on disk under the names this run owns of ``port``, or in the
@@ -595,7 +626,7 @@ class Run:
         Raises ValueError where the exit does not look for them: another run's
         file could be among them, or the family is ``partial``."""
         name = self.runs._names(port)
-        if name not in self._found and not self.runs._settled(name):
+        if name not in self._searched and not self.runs._settled(name):
             raise ValueError(
                 f"{name}: {port.pattern!r} may name a file of a run with another"
                 " key, or one that this run may leave"
@@ -641,12 +672,12 @@ class Run:
                 raise ConditionError(
                     str(path), Exists, f"was read, and {change} meanwhile"
                 )
-            ends.append((n, path, evidence, self._how(n, path, after, change), change))
+            ends.append((n, path, evidence, after, change))
         unsearched = set()
         for name in runs.step.paths:
             if runs._settled(name):
                 continue
-            if name not in self._found:
+            if name not in self._searched:
                 unsearched.add(name)
                 continue
             if left := self._unlisted(name):
@@ -655,7 +686,8 @@ class Run:
                     f" name{f', as are {len(left) - 1} more' if left[1:] else ''}",
                 )  # fmt: skip
             named = {path for port, path in self._files if port == name}
-            if self._only_read(name) and (gone := self._found[name][1].keys() - named):
+            read = name in runs._inputs() or self._only_read(name)
+            if read and (gone := self._found[name][1].keys() - named):
                 raise MissingPathError(
                     str(min(gone)), Exists, f"was a file of {name} at the entry,"
                     " and is gone without the run having named it",
@@ -665,51 +697,76 @@ class Run:
             (y, q) for y in self._history._during(self) for q in y.runs._changers()
         ]
         outcomes: list[Outcome[Any]] = []
-        for n, path, evidence, how, change in ends:
+        for n, path, evidence, after, change in ends:
             params = runs.step.paths[n.port].param_names
             used = {k: v for k, v in {**self.bindings, **n.open}.items() if k in params}
+            by = next(
+                (y for y, q in others
+                 if _may_touch(self, n.port, y, q) and _reaches(y, q, path)),
+                None,
+            )  # fmt: skip
+            how = self._how(n, path, after, change, by)
             it = n.port, MappingProxyType(used), evidence, change
-            read = how is Observed and change == "unknown" and self._only_read(n.port)
-            if (how is Produced or read) and (
-                by := next(
-                    (y for y, q in others
-                     if _may_touch(self, n.port, y, q) and _reaches(y, q, path)),
-                    None,
-                )
-            ):  # fmt: skip
-                outcomes.append(Unverified(*it, f"{by!r} may have written it"))
-            elif isinstance(how, str):
-                outcomes.append(Unverified(*it, how))
-            else:
-                outcomes.append(how(*it))
+            outcomes.append(Unverified(*it, how) if isinstance(how, str) else how(*it))
         self._receipt = Receipt(self, tuple(outcomes), frozenset(unsearched))
         self._state = "sealed"
 
     def _how(
-        self, n: _Named, path: Path, after: _Look, change: Change
+        self, n: _Named, path: Path, after: _Look, change: Change, by: Run | None
     ) -> type[Produced | Retained | Observed] | str:
-        """How a file came to be there, or why that is not known."""
-        if not self._makes(n.port):
+        """How a file came to be as it is, or why that is not known. ``by`` is
+        another run that was open meanwhile and may have changed it."""
+        runs = self.runs
+        folder = bool(after) and (self.fs or LocalFS()).kind(str(path)) == "dir"
+        if not runs._outputs(n.port):
+            # What is written in a directory does not show in the directory.
+            hidden = change == "unknown" or folder
+            if by and (hidden if self._only_read(n.port) else change == "removed"):
+                return f"{by!r} may have changed it"
             return Observed
-        if change != "created" and os.path.isdir(path) and n.before and after:
-            # What is put in a directory changes it, and does not make it.
-            change = "unchanged" if n.before[:2] == after[:2] else "changed"
-            if change == "unchanged" and not n.keep:
+        if folder and n.before and n.before[:2] == (after or ())[:2]:
+            if not n.keep:
                 return "the directory was there"
+            within = [q for q in runs._changers() if q != n.port]
+            if by or any(_may_touch(self, n.port, self, q) for q in within):
+                return "it was to be kept, and what is in it may have been written"
+            return Retained
         if n.keep:
             if change == "unknown":
                 return "it was to be kept, and nothing shows that it was"
             if change != "unchanged":
                 raise ConditionError(str(path), Exists, f"was to be kept, and {change}")
             return Retained
-        if change == "unknown":
-            return "it was there, and nothing shows that it was written"
-        if change == "unchanged":
+        if change in ("created", "changed"):
+            return f"{by!r} may have written it" if by else Produced
+        if change == "removed" and by:
+            return f"{by!r} may have removed it"
+        if change in ("absent", "removed"):
+            return Observed
+        if change == "unchanged" and runs._makes(n.port):
             raise ConditionError(
                 str(path), Exists, "has not changed since the run started: write it,"
                 " or say that the run keeps it",
             )  # fmt: skip
-        return Produced
+        return "it was there, and nothing shows that it was written"
+
+
+class _Link:
+    """A link in a listing. Where the walk has to know whether it leads to a
+    directory, a target that is not there, or cannot be seen, is an error: it may
+    be a disk that is not mounted."""
+
+    def __init__(self, entry: os.DirEntry[str]) -> None:
+        self.name, self._path = entry.name, entry.path
+
+    def is_symlink(self) -> bool:
+        return True
+
+    def is_dir(self, *, follow_symlinks: bool = True) -> bool:
+        return follow_symlinks and _LocalStrict().kind(self._path) == "dir"
+
+    def is_file(self, *, follow_symlinks: bool = True) -> bool:
+        return follow_symlinks and _LocalStrict().kind(self._path) == "file"
 
 
 class _LocalStrict(LocalFS):
@@ -717,29 +774,30 @@ class _LocalStrict(LocalFS):
 
     __slots__ = ()
 
-    def scandir(self, path: str) -> list[os.DirEntry[str]]:
+    def scandir(self, path: str) -> Any:
         try:
             with os.scandir(path) as it:
                 entries = sorted(it, key=lambda entry: entry.name)
-            for entry in entries:
-                if entry.is_symlink():
-                    self.kind(entry.path)
         except OSError as e:
             if e.errno in _GONE:
                 return []
             raise _unread(path) from e
-        return entries
+        return [_Link(x) if x.is_symlink() else x for x in entries]
 
     def kind(self, path: str, *, follow_symlinks: bool = True) -> Any:
         try:
             os.stat(path, follow_symlinks=follow_symlinks)
         except OSError as e:
-            if e.errno in (*_GONE, errno.ELOOP):
+            if e.errno in _GONE and not (follow_symlinks and os.path.islink(path)):
                 return None
             raise _unread(path) from e
         return super().kind(path, follow_symlinks=follow_symlinks)
 
     def subtree(self, path: str) -> LocalFS:
+        """Where a walk starts: a file in the place of the directory is no
+        empty directory."""
+        if self.kind(path) not in ("dir", None):
+            raise _unread(path)
         return self
 
 
@@ -757,6 +815,11 @@ class _StoreStrict(FsspecFS):
         except OSError as e:
             raise _unread(path) from e
         return super().scandir(path)
+
+    def subtree(self, path: str) -> Any:
+        if self.kind(path) not in ("dir", None):
+            raise _unread(path)
+        return super().subtree(path)
 
     def kind(self, path: str, *, follow_symlinks: bool = True) -> Any:
         try:
@@ -796,7 +859,7 @@ class Receipt:
     run: Run
     outcomes: tuple[Outcome[Any], ...]
     unsearched: frozenset[str]
-    assumptions: frozenset[str] = CLOSED
+    assumptions: frozenset[str] = SEEN
 
     @property
     def bindings(self) -> Mapping[str, Any]:
@@ -825,8 +888,7 @@ class Receipt:
         return self.named(port)[0].evidence
 
     def record(self, ledger: Ledger) -> None:
-        """Record in ``ledger`` each file the run produced, or was seen to write
-        in place or remove, as made from the files it read. One that is kept or
+        """Record in ``ledger`` each file the run produced or removed, as made from the files it read. One that is kept or
         unverified is not recorded."""
         runs = self.run.runs
         reads = [o.path for o in self.outcomes if "read" in runs._verbs[o.port]]
@@ -834,7 +896,7 @@ class Receipt:
             if isinstance(o, Produced) or (
                 isinstance(o, Observed)
                 and runs._verbs[o.port] & _CHANGES
-                and o.change in ("created", "changed", "removed")
+                and o.change == "removed"
             ):
                 ledger.record(
                     o.path,
@@ -889,13 +951,15 @@ class Standing:
 class Whole[Q]:
     """Every file of one path that a set of runs made, at the time it was asked
     for: each run given succeeded, looked through its whole family, vouches for
-    each file, and still stood. Only `History.gather` gives one.
+    each file, and still stood; and so, back through the history, for the runs that
+    wrote what they read. Only `History.gather` gives one.
 
-    That the runs given are all there are is the caller's to say."""
+    That the runs given are all there are is the caller's to say. So is that what
+    a run said it keeps is up to date."""
 
     outcomes: tuple[Settled[Q], ...]
     receipts: tuple[Receipt, ...]
-    assumptions: frozenset[str] = CLOSED
+    assumptions: frozenset[str] = SEEN
 
     def __iter__(self) -> Iterator[Settled[Q]]:
         return iter(self.outcomes)
@@ -981,23 +1045,29 @@ class History:
         """Whether what the receipt says is still so: the runs that may have
         changed its files since it was taken, or added to a family that it
         speaks for."""
-        paths = receipt.run.runs.step.paths
-        return Standing(receipt, self._since(receipt, dict.fromkeys(paths, _CHANGES)))
+        ports = dict.fromkeys(receipt.run.runs.step.paths, _CHANGES)
+        return Standing(receipt, self._since(receipt, ports, self._now()))
+
+    def _now(self) -> dict[int, _Event]:
+        """The events as they are, copied: later ones do not alter an answer."""
+        with self._lock:
+            return {k: replace(e) for k, e in self._events.items()}
 
     def _since(
-        self, receipt: Receipt, ports: Mapping[str, frozenset[str]]
+        self,
+        receipt: Receipt,
+        ports: Mapping[str, frozenset[str]],
+        events: dict[int, _Event],
     ) -> tuple[Doubt, ...]:
         """The doubts about ``ports``, each for the changes given with it."""
-        with self._lock:
-            mine = self._events.get(id(receipt.run))
-            events = list(self._events.values())
+        mine = events.get(id(receipt.run))
         if mine is None or mine.sealing is None:
             raise UnsettledError(f"{receipt.run!r} is not of this history")
         if receipt.run._receipt is not receipt:
             raise UnsettledError(f"not the receipt that {receipt.run!r} was given")
         later = [
             e.run
-            for e in events
+            for e in events.values()
             if e is not mine
             and e.began is not None
             and (e.end is None or e.end > mine.sealing)
@@ -1018,7 +1088,8 @@ class History:
     ) -> Whole[Q]:
         """Every file of ``port`` that the runs ``of`` made: what a later step
         may take as the whole of it. ``of`` gives each run's bindings, as to
-        `Runs.enter`: which runs make up the whole is the caller's to say.
+        `Runs.enter`: which runs make up the whole is the caller's to say, and
+        none at all is refused.
 
         Raises `UnsettledError` if of one of them, the last time it ran,
 
@@ -1027,51 +1098,125 @@ class History:
           (`Receipt.unsearched`);
         - a file of ``port``, or one that it read, is `Unverified`;
         - a run since may have changed its files of ``port``, or written what it
-          read. (That an input was deleted since takes nothing from an output.)"""
+          read. (That an input was deleted since takes nothing from an output.)
+        - what it read was written by a run of which the second or third is so,
+          or may have been left there by one that did not succeed; and so on
+          back. A file that a run said it keeps is taken at its word."""
         name = runs._names(port)
-        inputs = {
-            k: frozenset({"create", "write"})
-            for k, e in runs.step.paths.items()
-            if e.declares.requires & {"exists", "read", "list"}
-        }
-        ports = inputs | {name: _CHANGES}
+        asked = [runs._env(mapping, {}) for mapping in of]
+        if not asked:
+            raise ValueError("gather: no runs were given")
+        with self._lock:
+            latest = dict(self._latest)
+        events = self._now()
+        ports = dict.fromkeys(runs._inputs(), _PUTS) | {name: _CHANGES}
         out: list[Settled[Q]] = []
         receipts: list[Receipt] = []
         wrong: list[str] = []
         seen = set()
-        for mapping in of:
-            env = runs._env(mapping, {})
+        for env in asked:
             at = _identity(runs, env)
             if at in seen:
                 continue
             seen.add(at)
-            with self._lock:
-                run = self._latest.get(at)
+            run = latest.get(at)
+            key = ", ".join(f"{k}={env[k]!r}" for k in sorted(runs.key))
             if run is None:
-                key = ", ".join(f"{k}={env[k]!r}" for k in sorted(runs.key))
                 wrong.append(f"<Run {key}: not entered>")
+                continue
+            if any(str(run.bindings[k]) != str(v) for k, v in env.items()):
+                wrong.append(f"<Run {key}: not entered>, but {run!r}")
                 continue
             receipt = run._receipt
             if receipt is None or run._state != "sealed":
                 wrong.append(repr(run))
-            elif missed := receipt.unsearched & ports.keys():
-                wrong.append(f"{run!r}, which may have left files of {sorted(missed)}")
-            elif doubts := self._since(receipt, ports):
+            elif why := _flaw(receipt, ports):
+                wrong.append(f"{run!r}, {why}")
+            elif doubts := self._since(receipt, ports, events):
                 d = doubts[0]
                 wrong.append(f"{run!r}, whose {d.port} {d.by!r} may have changed")
             else:
                 receipts.append(receipt)
-                for o in receipt.outcomes:
-                    if o.port not in ports:
-                        continue
-                    if isinstance(o, Unverified):
-                        wrong.append(f"{run!r}, whose {o.path} is unverified: {o.why}")
-                    elif o.port == name:
-                        out.append(cast("Settled[Q]", o))
+                out.extend(cast("Settled[Q]", o) for o in receipt.all(port))
+        if not wrong:
+            wrong = _origins(receipts, events)
         if wrong:
             more = f", and {len(wrong) - 3} more" if wrong[3:] else ""
             raise UnsettledError(f"{name} is not whole: {', '.join(wrong[:3])}{more}")
         return Whole(tuple(out), tuple(receipts))
+
+
+def _flaw(receipt: Receipt, ports: Iterable[str]) -> str:
+    """What a receipt does not vouch for of ``ports``, or nothing."""
+    ports = set(ports)
+    if missed := receipt.unsearched & ports:
+        return f"which may have left files of {sorted(missed)}"
+    for o in receipt.outcomes:
+        if o.port in ports and isinstance(o, Unverified):
+            return f"whose {o.path} is unverified: {o.why}"
+    return ""
+
+
+def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
+    """What is wrong with the runs that wrote what these runs read, and with
+    those that wrote what they read, as far back as the history goes."""
+    wrote: dict[Path, list[tuple[int, Path, Receipt]]] = {}
+    # Runs that may have written a file and do not say so, and all that may.
+    loose: list[tuple[_Event, list[str], list[str]]] = []
+    for e in events.values():
+        run = e.run
+        if e.began is None:
+            continue
+        r = run._receipt if run._state == "sealed" else None
+        puts = run.runs._changers(_PUTS)
+        quiet = puts
+        if r is not None and e.end is not None:
+            quiet = [q for q in puts if q in r.unsearched]
+            for o in r.outcomes:
+                if o.port in puts and o.change != "absent" and o.change != "removed":
+                    # A directory that is read was written by all that is in it.
+                    for at in (o.path, *o.path.parents):
+                        wrote.setdefault(at, []).append((e.end, o.path, r))
+        if puts:
+            loose.append((e, quiet, puts))
+    wrong, seen, todo = [], {id(r) for r in receipts}, [(r, r) for r in receipts]
+    while todo:
+        r, first = todo.pop()
+        mine = events[id(r.run)]
+        until, sealing = mine.end or 0, mine.sealing or 0
+        inputs = r.run.runs._inputs()
+        for o in r.outcomes:
+            if o.port not in inputs:
+                continue
+            last: dict[Path, tuple[int, Receipt]] = {}
+            above = [x for p in o.path.parents for x in wrote.get(p, ()) if x[1] == p]
+            for end, path, by in (*wrote.get(o.path, ()), *above):
+                if end < until and end > last.get(path, (0, None))[0]:
+                    last[path] = end, by
+            newest = last.get(o.path, (0, None))[0]
+            for e, quiet, puts in loose:
+                if e is mine or e.entered > until or (e.end and e.end < newest):
+                    continue
+                y = e.run
+                over = e.end is not None and e.end < sealing
+                if any(
+                    _may_touch(r.run, o.port, y, q) and _reaches(y, q, o.path)
+                    for q in (quiet if over else puts)
+                ):
+                    wrong.append(
+                        f"{first.run!r}, for which {y!r} may have left {o.path}"
+                    )
+                    break
+            for _, by in last.values():
+                if id(by) in seen:
+                    continue
+                seen.add(id(by))
+                made = {x.port for x in by.outcomes if x.path in last}
+                if why := _flaw(by, by.run.runs._inputs() | made):
+                    wrong.append(f"{first.run!r}, which rests on {by.run!r}, {why}")
+                else:
+                    todo.append((by, first))
+    return wrong
 
 
 def _identity(runs: Runs, env: Mapping[str, Any]) -> Any:

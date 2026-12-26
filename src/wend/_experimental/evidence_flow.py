@@ -28,8 +28,8 @@ from weakref import WeakKeyDictionary
 
 from .._expr import PathExpr, _elsewhere
 from .._kinds import Checked, Confirmed
-from ..conditions import Step
 from .._relate import relate
+from ..conditions import Step
 
 
 type PlatformModel = Literal["posix_cs", "posix_ci", "windows", "fsspec"]

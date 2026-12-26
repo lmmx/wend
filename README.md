@@ -376,6 +376,22 @@ before it settle it (discharged), make it fail (refuted), or leave it to the wor
 rules are in
 [SEMANTICS.md §15](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#15-relations-between-families).
 
+`Step.bind` fixes some of a step's parameters, so one declaration gives a step for each run.
+`relate_runs` asks whether two *different* runs may write one path, without listing them:
+
+```py
+from wend import Differ, Same, relate_runs
+
+monday = convert.bind(root="/data", name="mon")  # a Step, for one run
+
+runs = Same("root"), Differ("name")  # one root, and two different names
+relate_runs(dst, dst, *runs).same  # 'never': each run writes a file of its own
+relate_runs(P(root) / "latest.csv", P(root) / "latest.csv", *runs).same  # 'always'
+```
+
+`"never"` is a proof for values of builtin types. Count `"unknown"` as a possible collision.
+Which names tell two runs apart is your claim, and wend does not check it.
+
 ### Unions and queries
 
 Layouts have variants. A union is an ordered set of expressions (`a | b`, or

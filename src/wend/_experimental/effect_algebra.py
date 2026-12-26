@@ -66,7 +66,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from wend._expr import Deferred, HeadParam, P, PathExpr, Root, Seg, Splice, Text, _Rel
+from wend._expr import (
+    REL,
+    Deferred,
+    HeadParam,
+    P,
+    PathExpr,
+    Root,
+    Seg,
+    Splice,
+    Text,
+    _Rel,
+)
 from wend._overlap import _alternatives
 from wend._params import Kind, Param
 from wend._relate import (
@@ -691,7 +702,7 @@ def _collect_params(term: Term) -> list[tuple[Param, str]]:
                 if isinstance(part, Splice):
                     out.append((part.param, "splice"))
                 elif isinstance(part, Seg):
-                    for p in part.params.values():
+                    for p in PathExpr(REL, (part,)).params.values():
                         out.append((p, "seg"))
 
     def visit_term(t: Term) -> None:
@@ -806,7 +817,7 @@ def _check_expr_for_param(name: str, old: Param, eff: Kind, value: PathExpr) -> 
                     raise WideningError(
                         f"{name}={value.pattern!r} widens {eff.name} parameter with '..'"
                     )
-                for p in part.params.values():
+                for p in PathExpr(REL, (part,)).params.values():
                     if old.type is not None and not _type_narrower_or_equal(
                         p.type, old.type
                     ):
@@ -1509,11 +1520,12 @@ def _summarize_atomic(
         is_open = bool(eff.expr.param_names & open_set)
         is_opt = eff.name in opt_set or is_open
         rep = replace_by_name.get(eff.name)
+        is_unassigned_changer = not eff.verbs and "exists" not in eff.expr.declares.requires
         if rep is not None:
             verbs = eff.verbs | {"delete"}
             kind: MutationKind = "replace"
             is_opt = is_opt or rep.optional or bool(rep.open & eff.expr.param_names)
-        elif not eff.verbs:
+        elif is_unassigned_changer:
             verbs = frozenset()
             kind = "unassigned"
         else:

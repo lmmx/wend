@@ -2560,7 +2560,8 @@ hold at a later step is a question about the whole pipeline: see
 <a class="autorefs autorefs-internal" title="            FileSystem" href="../../reference/api/fs/#wend.fs.FileSystem"><code>wend.fs.FileSystem</code></a>: the local disk by default, or the filesystem
 given with <code>fs=</code>. With the <code>fsspec</code> extra, <a class="autorefs autorefs-internal" title="            url_to_fs" href="../../reference/api/fs/#wend.fs.url_to_fs"><code>url_to_fs</code></a> gives an
 <a class="autorefs autorefs-internal" title="            FsspecFS" href="../../reference/api/fs/#wend.fs.FsspecFS"><code>FsspecFS</code></a> for an object store and the path within it. <code>check</code>,
-<code>confirm</code>, <code>Step</code>, <code>first</code>, <code>Tree.validate</code>, <code>Tree.scaffold</code> and <code>Ledger</code> use the local
+<code>confirm</code>, <code>checked</code>, <code>confirmed</code>, a <code>Step</code> and <code>first</code> also take <code>fs=</code>, and use the local
+filesystem without it. <code>Tree.validate</code>, <code>Tree.scaffold</code> and <code>Ledger</code> always use the local
 filesystem.</p>
 <h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
 <ul>

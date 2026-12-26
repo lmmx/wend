@@ -1027,13 +1027,26 @@ class _Keys:
         dx, dy = _decoder(x), _decoder(y)
         if dx is None or dy is None or x.source.name != y.source.name:
             return False
-        can_match, settles_nd, _ = _decoders_compatible(x, y, dx, dy)
-        if not can_match or not settles_nd:
-            return False
+        # Cancelling two fields in rest() requires equal RENDERED TEXT, not just
+        # equal decoded int value ({n:04d} and {n:d} render "0001" vs "1"!).
+        if x.conversion != y.conversion or x.static_spec != y.static_spec:
+            # Plain fields under builtin_values=True agree in either role.
+            if not (dx == ("plain",) and dy == ("plain",)):
+                return False
         n = x.source.name
-        if n in self.closure.shared and x.source == y.source:
+        if x.source == y.source and n in self.closure.shared:
             return True
-        return (n, dx) in self.settled_decoders or n in self.closure.not_differ
+        if dx != dy:
+            return False
+        if (n, dx) in self.settled_decoders and (
+            dx[0] in ("int", "int-custom") or x.source == y.source
+        ):
+            return True
+        if dx[0] in ("int", "int-custom") and n in self.closure.exact_eq:
+            return True
+        if dx == ("plain",) and x.source == y.source and n in self.closure.not_differ:
+            return True
+        return x.source == y.source and n in self.closure.exact_eq
 
     def rest(self, x: Seg, y: Seg) -> tuple[list[Any], list[Any]]:
         s, t = _tokens(x), _tokens(y)
@@ -1713,6 +1726,38 @@ def _witness(
                     found = show(*extra)
                     if found is not None:
                         return found
+
+    # 2b. Paired dot-stem collision witnesses for deferred with_stem
+    # (e.g. (r/{a}.csv).with_stem(day): a=".", day="out.csv" vs a="x", day="out").
+    for expr in (a, b):
+        if isinstance(expr.head, Deferred) and expr.head.op == "with_stem":
+            base = expr.head.base
+            if base.parts and isinstance(base.parts[-1], Seg):
+                *before, tail = base.parts[-1].pieces
+                if isinstance(tail, str) and "." in tail:
+                    suf = tail[tail.rfind(".") :]
+                    b_names = [
+                        p.source.name
+                        for p in before
+                        if isinstance(p, Field) and isinstance(p.source, Param)
+                    ]
+                    a_names = [
+                        p.source.name
+                        for p in expr.head.arg.pieces
+                        if isinstance(p, Field) and isinstance(p.source, Param)
+                    ]
+                    for bn in b_names:
+                        for an in a_names:
+                            for bv, bw, av, aw in (
+                                (".", "x", "out" + suf, "out"),
+                                ("", "x", "out" + suf, "out"),
+                            ):
+                                ea, eb = dict(base_a), dict(base_b)
+                                ea[bn], eb[bn] = bv, bw
+                                ea[an], eb[an] = av, aw
+                                found = show(ea, eb)
+                                if found is not None:
+                                    return found
 
     # 3. For inside/contains with SubPath on inner side, make sure we try non-empty
     #    subpath extensions alongside base/hints.

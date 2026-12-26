@@ -4,21 +4,38 @@ or neither, for every binding, for some, or for none (docs/SEMANTICS.md §15).
 Each "always" and "never" is checked against every binding of a pool of
 hostile values; each "sometimes" against its example."""
 
+import enum
 import itertools
 import os
 import subprocess
 import sys
 import time
-from pathlib import PurePosixPath
+from decimal import Decimal
+from fractions import Fraction
+from pathlib import PurePosixPath, PureWindowsPath
+from typing import Any
 
 import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from overlap_test import PARTS, POOL, ab, expressions, n, p, q, s, sc
 
-from wend import Absolute, P, Param, PathExpr, Relation, SubPath, T, relate
+from wend import (
+    Absolute,
+    P,
+    Param,
+    PathExpr,
+    Relation,
+    Step,
+    SubPath,
+    T,
+    relate,
+    relate_runs,
+)
 from wend._expr import REL, Deferred, Splice
 from wend._relate import Memo, _cases, _depth, _segments, lexically
+from wend.conditions import Exists
+from wend.effects import EffectGraph
 from wend.errors import WendError
 
 
@@ -1112,3 +1129,125 @@ def test_thorough_refines_the_rules_and_holds_for_pooled_bindings(pair):
                 for v in (*ex.a_bindings.values(), *ex.b_bindings.values()):
                     assert type(v) in (str, int, float, bool), (ex, v)
     assert_sound(a, b, thorough=True)
+
+
+# -- every value a declaration accepts is counted before "never" ----------------
+
+
+class Shade(str, enum.Enum):  # noqa: UP042 (formats as "Shade.DARK")
+    DARK = "dark"
+
+
+class Level(enum.IntEnum):
+    LOW = 1
+
+
+class Perm(enum.Flag):
+    R = 1
+    W = 2
+
+
+class Bits(enum.IntFlag):
+    R = 1
+    W = 2
+
+
+class Vocabulary(enum.StrEnum):  # open: any text makes an instance
+    KNOWN = "known"
+
+    @classmethod
+    def _missing_(cls, value):
+        made = str.__new__(cls, value)
+        made._name_, made._value_ = value, value
+        return made
+
+
+INF, NAN = float("inf"), float("nan")
+_REALS = (0.0, -0.0, 1.0, -1.0, 0.5, 2.0**53, INF, -INF, NAN)
+VALUES: list[Any] = [
+    *(complex(x, y) for x in _REALS for y in (0.0, -0.0, 2.0, NAN)),
+    *_REALS,
+    *(0, 1, -1, 2**53, 2**53 + 1, 10**25 + 1, 10**400, True, False),
+    *("1", "dark", "Shade.DARK", "None", None),
+]
+CHOICES: list[Any] = [
+    *VALUES,
+    *(Shade.DARK, Level.LOW, Decimal(1), Decimal("0.5"), Decimal("0.1")),
+    *(Decimal("Infinity"), Fraction(1, 2), Fraction(1, 3), (1,)),
+    *(PureWindowsPath("A"), PurePosixPath("A")),
+]
+
+
+@pytest.mark.parametrize("choice", CHOICES, ids=lambda c: repr(c)[:24])
+def test_never_counts_every_builtin_value_equal_to_a_choice(choice):
+    c = Param("c", choices=[choice])
+    for out in (P("d") / c, P("d") / T(t"{c}.x"), P("d") / T(t"{c}-{c}")):
+        for v in [*VALUES, PureWindowsPath("a"), (1.0,)]:
+            if v is not choice and v != choice:
+                continue
+            path = out.render(c=v)
+            for thorough in {False, len(path) < 99}:  # 10**400 takes seconds
+                r = relate(out, path, builtin_values=True, thorough=thorough)
+                assert r.same != "never", (v, path)
+            assert relate_runs(out, path).same != "never", (v, path)
+
+
+def test_choices_still_rule_out_what_equals_none_of_them():
+    n = Param("n", choices=range(1, 81))
+    for text in ("0", "81", "1.5", "(1+1j)", "-1", "(-1-0j)"):
+        assert relate(P("d") / n, P("d") / text, builtin_values=True).same == "never"
+    # A conversion that rounds is no equal: float(10**25 + 1) is 1e+25.
+    n = Param("n", choices=[10**25 + 1])
+    assert relate(P("d") / n, P("d/1e+25"), builtin_values=True).same == "never"
+
+
+@pytest.mark.parametrize(
+    ("declared", "value"),
+    [(Perm, Perm.R | Perm.W), (Perm, Perm(0)), (Bits, Bits(3)), (enum.Enum, Perm.R)]
+    + [(Vocabulary, Vocabulary("new"))],
+    ids=str,
+)
+def test_a_type_with_instances_that_are_not_members_is_not_finite(declared, value):
+    p, day = Param("p", type=declared), Param("day")
+    for out in (P("d") / p, P("d") / T(t"{p}.x"), P("d") / day / T(t"{p}.x")):
+        path = out.render(p=value, day="mon")
+        for options in ({}, {"builtin_values": True}, {"thorough": True}):
+            assert relate(out, path, **options).same != "never"
+
+
+def test_an_enum_type_that_makes_no_instances_is_still_finite():
+    p = Param("p", type=Shade)
+    assert relate(P("d") / T(t"{p}.x"), P("d/new.x")).same == "never"
+
+
+@pytest.mark.parametrize("exponent", [2_000_000, 200_000, 700, -2_000_000])
+def test_a_choice_of_a_huge_exponent_is_quick_to_relate(exponent):
+    c = Param("c", choices=[Decimal(f"1e{exponent}")])
+    start = time.perf_counter()
+    r = relate(P("d") / T(t"{c}.x"), P("d/a.x"), builtin_values=True)
+    assert r.same in ("never", "unknown") and time.perf_counter() - start < 1
+
+
+@pytest.mark.parametrize("declared", [Shade, Level, Perm, Bits, enum.Enum])
+def test_thorough_reads_an_enum_type(declared):
+    p, x, y = Param("p", type=declared), Param("x"), Param("y")
+    for a, b in (
+        (P("d") / T(t"{p}.x"), P("d") / T(t"{x}.x")),
+        (P("d") / T(t"{p}{x}.x"), P("d") / T(t"{y}q.x")),
+    ):
+        r = relate(a, b, thorough=True)
+        assert r.same != "never"
+        check_examples(a, b, r)
+
+
+def test_an_effect_graph_orders_steps_that_meet_at_an_equal_value():
+    c, p = Param("c", choices=[1, "a"]), Param("p", type=Perm)
+    for out, path, options in (
+        (P("d") / T(t"{c}.x"), "d/(1-0j).x", {"builtin_values": True}),
+        (P("d") / T(t"{p}.x"), "d/Perm.R|W.x", {}),
+    ):
+        steps = {
+            "a": Step(out=out.ensures(Exists)),
+            "b": Step(out=P(path).ensures(Exists)),
+        }
+        assert EffectGraph(steps, **options).conflicts

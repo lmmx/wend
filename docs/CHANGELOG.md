@@ -7,6 +7,8 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+## 0.6.1
+
 ### Fixed
 
 - **`relate`, `relate_runs` and `EffectGraph` no longer answer `"never"` for paths that

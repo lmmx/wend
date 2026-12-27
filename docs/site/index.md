@@ -34,8 +34,8 @@ month, and two ordinary choices lose trips without an error:
 | finishing each month before the next | 56,549 | 53,571 | 57,447 |
 | one fixed file name per month | **6** | **7** | 57,447 |
 
-The declared paths show both, before anything runs: that January's file has to wait for
-every source file, and that two source files may write one path. This is the second question:
+The declared paths show both, before anything runs: that January's monthly file has to
+wait for every source file, and that two source files may write one path. This is the second question:
 
 ```python
 from wend import Differ, P, Param, Same, T, relate_runs

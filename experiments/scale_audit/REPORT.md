@@ -175,3 +175,74 @@ code-point string equality matching `wend.relate` strictly.
   `tests/effects_graph_test.py` (12), `tests/runs_test.py` (56): **266 passed**.
 - `uvx ruff check` and `uvx ruff format --check` on all 4 modified/added Python files:
   **All checks passed**.
+
+## Milestone 2: `taxi` Witness-Path Optimization & `History` Scaling
+
+### Root Cause & Changes (`src/wend/_overlap.py`, `src/wend/_relate.py`)
+
+Milestone 1 showed candidate pruning skipped 92.7% of `_apart` calls on `taxi 144`,
+yet 99.5% of runtime remained inside `_relate._overlap` + `_search` on the 1,752
+genuinely overlapping `(partition.out, compact.src)` pairs. Profiling identified
+four redundant costs, all eliminated without altering `SEMANTICS.md` §15 or losing
+valid witnesses:
+
+1. **`_overlap._domain` LRU cache (`_cached_domain`)**: eliminates redundant `_twins()`
+   computation for finite-choice parameters (previously 9,600 calls per 200 pairs).
+2. **`_overlap._overlap` solved-candidate fast path**: verifies shape-solver
+   candidates via `_readings()` before spending 96 `render()` calls on `_samples()`,
+   falling through identically to `_samples()` if none verifies (skipping already-checked
+   failed solver paths).
+3. **`_relate._search` complete-seed fast path**: verifies complete solver witness
+   seeds directly before spending ~62 `render()` calls on sample values.
+4. **`_relate._direct_nested_example` zero-compile fast path**: for `inside`/`contains`
+   queries against a concrete literal relative remainder (under `shared=False`),
+   matches simple single-field segments directly and verifies with full `_example()`
+   rendering, avoiding `shapes()`, `overlaps()`, and `builtins.compile()` inside
+   `_match._build_expr_plan` (which otherwise accounted for 44% of remaining `taxi`
+   runtime). Strictly falls through to `_overlap.overlaps()` when unmatched.
+
+### Milestone 2 Before / After Benchmarks (`m2_optimized.json`)
+
+| Workload | N | Ports | Base (`661e899`) ms | M1 (`01711ec`) ms | M2 ms | Total Speedup | M2 MB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `taxi` | 12 | 20 | 18.93 | 19.04 | **1.66** | **11.4×** | 0.06 |
+| `taxi` | 72 | 120 | 692.16 | 658.21 | **32.43** | **21.3×** | 0.96 |
+| `taxi` | 144 | 240 | 2,707.08 | 2,872.89 | **128.02** | **21.1×** | 3.52 |
+| `taxi` | 500 | 834 | 33,979.54 | 31,228.98 | **1,511.08** | **22.5×** | 38.82 |
+| `taxi` | 1,000 | 1,667 | skipped | skipped | **5,950.66** | — | 151.28 |
+| `disjoint_chain` | 1,000 | 2,197 | 1,249.43 | 125.69 | **111.51** | **11.2×** | 6.09 |
+| `wikidata` | 144 | 384 | 496.32 | 37.50 | **37.42** | **13.3×** | 2.76 |
+| `wikidata` | 500 | 1,334 | 9,547.41 | 415.85 | **410.63** | **23.3×** | 27.19 |
+| `wikidata` | 1,000 | 2,666 | skipped | 1,974.02 | **1,864.42** | — | 103.17 |
+| `wikidata_deep` | 144 | 384 | 452.78 | 21.81 | **18.00** | **25.2×** | 1.15 |
+| `wikidata_deep` | 500 | 1,334 | 6,179.30 | 110.27 | **108.09** | **57.2×** | 7.47 |
+| `wikidata_deep` | 1,000 | 2,666 | skipped | 460.87 | **401.42** | — | 23.67 |
+| `symbolic_shared` | 12 | 24 | 527.54 | 488.89 | **473.68** | **1.11×** | 0.48 |
+| `symbolic_indep` | 12 | 24 | 11,562.80 | 10,713.09 | **4,314.02** | **2.68×** | 1.15 |
+
+### `History._since` / `History.gather` Prototype (`experiments/scale_audit/history_scale.py`)
+
+Benchmarked read-only against `6a685b01:src/wend/_experimental/successor.py`
+(without editing `successor.py`). Adding a snapshot `_ChangerTrie` (literal-prefix
+trie with wildcard bucket, pre-normalizing `_norm_leading_double_slash` once per
+`(run, port)`) plus interval `bisect_right` on closed events gives identical `Whole`
+and `Doubt` results at every tested size:
+
+| N | Base `gather` ms | Opt `gather` ms | Speedup | Base `since[0]` ms | Opt `since[0]` ms |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 5.47 | 1.32 | 4.2× | 0.11 | **0.01** |
+| 60 | 13.91 | 4.90 | 2.8× | 0.32 | **0.01** |
+| 120 | 46.42 | 12.91 | 3.6× | 0.62 | **0.01** |
+| 250 | 160.66 | 42.58 | 3.8× | 1.35 | **0.02** |
+| 500 | 598.87 | 132.45 | 4.5× | 2.82 | **0.02** |
+
+`since[0]` drops from 2.82 ms to 0.02 ms (**141×**, O(1) for disjoint ports).
+The remaining ~120 ms in `gather(N=500)` is inside `_origins()`, which can reuse
+the same interval/prefix indexing for `loose` writers.
+
+### Milestone 2 Verification
+
+- `tests/relate_test.py` (134), `tests/effects_graph_test.py` (12), `tests/runs_test.py` (56), `tests/platform_semantics_probe_test.py` (14): **216 passed**.
+- `tests/effects_test.py` (64), `tests/effects_scale_oracle_test.py` (5 edge cases + 50 `thorough=True` + **1,200/1,200** randomized pipelines across 3 procs in 73.0–78.5 s, ~2.9× faster than M1): **all passed**.
+- `uvx ruff check` & `uvx ruff format --check`: **All checks passed**.
+

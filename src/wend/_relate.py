@@ -722,6 +722,29 @@ def _search(
             return [{}]
         return _readable(missing, words, each)
 
+    # Fast path: when a solver witness already binds every parameter, verify it
+    # directly before spending dozens of render() calls on sample values.
+    for sa, sb in seeds:
+        if shared:
+            assert params is not None
+            if all(n in sa or n in sb for n in params):
+                if all(
+                    sa[n] == sb[n] and type(sa[n]) is type(sb[n])
+                    for n in sa.keys() & sb.keys()
+                ):
+                    env = {**sa, **sb}
+                    ea = {n: env[n] for n in a.param_names}
+                    eb = {n: env[n] for n in b.param_names}
+                    ex = _example(a, b, ea, eb, how)
+                    if ex is not None:
+                        return ex
+        elif a.param_names <= sa.keys() and b.param_names <= sb.keys():
+            ea = {n: sa[n] for n in a.param_names}
+            eb = {n: sb[n] for n in b.param_names}
+            ex = _example(a, b, ea, eb, how)
+            if ex is not None:
+                return ex
+
     # Sample values first, which read better than a witness's; then each
     # witness, completed.
     candidates: list[tuple[dict[str, Any], dict[str, Any]]] = [({}, {}), *seeds]
@@ -1064,6 +1087,12 @@ class Analysis:
     def _overlap(
         self, a: PathExpr, b: PathExpr, ra: PathExpr, rb: PathExpr, how: How
     ) -> Certainty:
+        if how != "same":
+            direct = _direct_nested_example(a, b, ra, rb, how, self.shared)
+            if direct is not None:
+                if self.single:
+                    self._examples[how] = direct
+                return "sometimes"
         if how == "same":
             x, y, fresh = ra, rb, set()
         elif how == "inside":
@@ -1094,6 +1123,94 @@ class Analysis:
         if self.single:
             self._examples[how] = ex
         return "sometimes"
+
+
+def _match_simple_seg(seg: Seg, lit: str, env: dict[str, Any]) -> bool:
+    """Match a literal or single-field segment against a literal segment string,
+    recording the inferred binding in ``env`` if compatible."""
+    if seg.literal is not None:
+        return seg.literal == lit
+    pieces = seg.pieces
+    prefix = ""
+    suffix = ""
+    field = None
+    if len(pieces) == 1 and isinstance(pieces[0], Field):
+        field = pieces[0]
+    elif (
+        len(pieces) == 2 and isinstance(pieces[0], str) and isinstance(pieces[1], Field)
+    ):
+        prefix, field = pieces
+    elif (
+        len(pieces) == 2 and isinstance(pieces[0], Field) and isinstance(pieces[1], str)
+    ):
+        field, suffix = pieces
+    elif (
+        len(pieces) == 3
+        and isinstance(pieces[0], str)
+        and isinstance(pieces[1], Field)
+        and isinstance(pieces[2], str)
+    ):
+        prefix, field, suffix = pieces
+    if field is None or not isinstance(field.source, Param):
+        return False
+    if field.conversion not in (None, "s") or field.static_spec is None:
+        return False
+    if not lit.startswith(prefix) or (suffix and not lit.endswith(suffix)):
+        return False
+    end = len(lit) - len(suffix) if suffix else len(lit)
+    if end < len(prefix):
+        return False
+    mid = lit[len(prefix) : end]
+    param = field.source
+    if param.type is int:
+        try:
+            val: Any = int(mid)
+        except ValueError:
+            return False
+    elif param.type in (None, str):
+        val = mid
+    else:
+        return False
+    if param.name in env:
+        prev = env[param.name]
+        return type(prev) is type(val) and prev == val
+    try:
+        param.check(val)
+    except WendError, ValueError, TypeError:
+        return False
+    env[param.name] = val
+    return True
+
+
+def _direct_nested_example(
+    a: PathExpr, b: PathExpr, ra: PathExpr, rb: PathExpr, how: How, shared: bool
+) -> Example | None:
+    """Fast witness check for ``inside``/``contains`` against a concrete literal
+    directory prefix (avoids shape construction and bytecode compilation)."""
+    if shared:
+        return None
+    inner, outer = (ra, rb) if how == "inside" else (rb, ra)
+    if not isinstance(outer.head, _Rel) or not isinstance(inner.head, _Rel):
+        return None
+    m = len(outer.parts)
+    if not m or len(inner.parts) <= m:
+        return None
+    if not all(isinstance(p, Seg) and p.literal is not None for p in outer.parts):
+        return None
+    if not all(isinstance(p, Seg) for p in inner.parts[:m]):
+        return None
+    env: dict[str, Any] = {}
+    for seg, lit_seg in zip(inner.parts[:m], outer.parts, strict=True):
+        assert isinstance(seg, Seg) and isinstance(lit_seg, Seg)
+        assert lit_seg.literal is not None
+        if not _match_simple_seg(seg, lit_seg.literal, env):
+            return None
+    full_inner = a if how == "inside" else b
+    full_outer = b if how == "inside" else a
+    if not (full_inner.param_names <= env.keys()) or full_outer.param_names:
+        return None
+    ea, eb = (env, {}) if how == "inside" else ({}, env)
+    return _example(a, b, ea, eb, how)
 
 
 def _tokens(seg: Seg) -> list[Any]:

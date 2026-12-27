@@ -42,9 +42,13 @@ Schema(18 paths, 4 layouts)
        1  file 0..1  checkpoints/run_{run:d}/notes.txt
 ```
 
-Each line is a layout, with the number of files it accounts for, and every file is in exactly one. The middle column says how many
+Each line is a layout. A gap like `{run:d}` was a number in every name, so wend suggests a whole number there. Each line begins with the number of files it accounts for, and every file is in exactly one. The middle column says how many
 of them a directory holds: `1..*` is one or more, and `0..1` means that some have it and some don't. Only one of the two runs
 has notes.
+
+In an untidy directory, look first at the lines with a count of 1. A file that fits no pattern gets a line to itself, under its own name. For
+`README.md` that is right. A line saying `data/{data}/part_7.parquet` would be somebody's typing mistake, and wend can't tell the two
+apart. Names that start with a dot, such as `.git` and `.DS_Store`, are left out unless you pass `include_hidden=True`.
 
 It is a suggestion made from the names alone. It can see that `part-000` to `part-004` differ in a number, padded to
 three digits. It can't know that `data` holds *splits*, so the gap is named after the directory it was found in. You can put that right:
@@ -78,7 +82,8 @@ others have a hyphen, and no padding.
 ## Write the layout down as a schema
 
 A suggestion made from today's files will be different after tomorrow's. When you know what the directory is *meant* to
-look like, write it down. A [`Tree`][wend.schema.Tree] is a class with one line for each kind of file or directory:
+look like, write it down. A [`Tree`][wend.schema.Tree] is a class with one line for each kind of file or directory. `File` and `Dir`
+say which it is:
 
 ```python
 from wend import Dir, File, Param, Segment, T
@@ -97,8 +102,31 @@ class Project(Tree):
     notes = File(checkpoints / T(t"run_{run}") / "notes.txt", optional=True)
 ```
 
-`many=True` says there may be more than one, and `optional=True` that there may be none. (To start from the suggestion,
-[`from_inferred`][wend.schema.from_inferred] makes a schema from it, and its `source()` prints that as code to edit.)
+`many=True` says there may be more than one, but still at least one. `optional=True` says that there may be none.
+
+You don't have to type it from nothing. [`from_inferred`][wend.schema.from_inferred] turns the suggestion into a schema, and `source()`
+prints that as code, to correct and keep:
+
+```pycon
+>>> from wend.schema import from_inferred
+>>> print(from_inferred(found).source())
+from wend import File, Param, Segment, T
+from wend.schema import Tree
+<BLANKLINE>
+<BLANKLINE>
+data = Segment('data')
+epoch = Param('epoch', type=int)
+part = Param('part', type=int)
+run = Param('run', type=int)
+<BLANKLINE>
+<BLANKLINE>
+class Inferred(Tree):
+    hidden = False
+    data_data_part_part_parquet = File(T(t"data/{data}/part-{part:03d}.parquet"), many=True)
+    checkpoints_run_run_epoch_epoch_pt = File(T(t"checkpoints/run_{run:d}/epoch_{epoch:02d}.pt"), many=True)
+    readme_md = File('README.md')
+    checkpoints_run_run_notes_txt = File(T(t"checkpoints/run_{run:d}/notes.txt"), optional=True)
+```
 
 Give the class a root directory, and each line is an expression below it:
 
@@ -130,6 +158,9 @@ Report('project': 2 extra, 1 missing)
   <extra 'project/data/train/part_7.parquet' [data]>
 ```
 
+On a real directory you will also hear about `.git` and the like, because `validate` reports hidden files unless told not to. Put `hidden = False` in the
+class to pass over them, or list what to skip in `ignore`, as in `ignore = ("scratch",)`.
+
 It looks at names, and at whether each is a file or a directory. It doesn't open anything, so an empty Parquet file passes. And
 it describes the tree at the moment it ran, as [any check does](../concepts/effects.md#checks-are-point-in-time).
 
@@ -144,7 +175,7 @@ and never overwrites:
 
 ## When one kind of file has several names
 
-Not every pattern fits one expression. Rotated logs are the classic case: today's log is `app.log`, yesterday's is
+Not every pattern fits one expression. The training machine's logs are like this. They are rotated, so today's log is `app.log`, yesterday's is
 `app.log.1`, and older ones are compressed:
 
 ```python
@@ -182,21 +213,28 @@ If two alternatives fit one path, that is [an ambiguous name](../concepts/matchi
 
 ## Search with more than a name
 
-Sometimes the name says enough to find a file, and not enough to know whether you want it. [`where`][wend.PathExpr.where] adds tests
-to a search. This finds the last checkpoint of each run, and leaves out the empty ones:
+Sometimes the name says enough to find a file, and not enough to know whether you want it. You want to resume each run from its last checkpoint.
+Run 1 crashed while saving epoch 3, and left an empty file:
 
 ```python
-Path("project/checkpoints/run_1/epoch_03.pt").write_bytes(b"weights")
+for m in project.epochs.glob():
+    if (m["run"], m["epoch"]) != (1, 3):
+        Path(m.path).write_bytes(b"weights")
 ```
+
+[`where`][wend.PathExpr.where] adds tests to a search. Leave out the empty files, and keep the highest epoch for each run:
 
 ```pycon
 >>> from wend.query import larger_than
->>> done = project.epochs.where(lambda m: m["epoch"] == 3, larger_than(0))
->>> [m["run"] for m in done.glob()]
-[1]
+>>> last = {}
+>>> for m in project.epochs.where(larger_than(0)).glob():
+...     last[m["run"]] = max(m["epoch"], last.get(m["run"], 0))
+>>> last
+{1: 2, 2: 3}
 ```
 
-Tests on the name's values run first, so the disk is asked about as few files as possible.
+A test can also be a function of the values in the name, such as `lambda m: m["epoch"] > 1`. Those run first, so the disk is
+asked about as few files as possible.
 [`wend.query`][wend.query] has others, for size and age.
 
 ## Where this leads

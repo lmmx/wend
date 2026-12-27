@@ -110,14 +110,14 @@ the others. It knows what each path is for, so it knows what a meeting would mea
 purge.old deletes what convert.src reads, on every run, so convert runs first: {root}/raw/{day}.csv (e.g. day='data', root='out': out/raw/data.csv)
 ```
 
-That is the problem from the top of the page, in one sentence, with an example. It has a name for each way two
-steps can meet:
+That is the problem from the top of the page, in one sentence. The values in the brackets are made up: wend picked some
+that show a case where the two paths meet. The graph has a name for each way that two steps can meet:
 
 - a **dependency**: one reads what the other writes, so it must wait;
 - a **hazard**: one deletes what the other reads, so the reader goes first;
 - a **conflict**: both would write or delete one path, and no order makes that right.
 
-From the first two it can put the steps in a safe order, and group those that may run at the same time:
+From the first two it can put the steps in an order, and group those that may run at the same time:
 
 ```pycon
 >>> graph.order()
@@ -128,8 +128,15 @@ From the first two it can put the steps in a safe order, and group those that ma
 True
 ```
 
-The report and the purge touch different files, so they can share a stage. A conflict is yours to resolve, because
-only you know which file you meant to keep. Look at `graph.conflicts` before you run anything.
+The report and the purge touch different files, so they can share a stage.
+
+An order is not an all-clear. If two steps have a conflict, `order()` still puts one before the other, and the later one
+overwrites. Only you know which file you meant to keep, so look at `graph.conflicts` before you run anything:
+
+```pycon
+>>> graph.conflicts
+[]
+```
 
 ### A possible clash counts as a clash
 
@@ -139,17 +146,41 @@ wait when you needn't, and it won't call two steps independent when it hasn't ru
 holds on every run, ask for [`dependencies(certain=True)`][wend.effects.EffectGraph.dependencies] or
 [`cycles(certain=True)`][wend.effects.EffectGraph.cycles].
 
+### When steps run for different days {#shared-names}
+
 By default a name has one value across the whole graph, as when every step runs for the same day. If the steps run
-for different days, pass `shared=False`. The [taxi tutorial](../tutorial/taxi-dataset.md) needs that, because a file
-published for one month holds trips from another.
+for different days, pass `shared=False`, and each step's gaps are its own. That applies to *every* gap still open. Here it
+would let each step have a different `root` as well, and then almost any two paths could meet. So fill in what does stay the
+same first:
+
+```pycon
+>>> steps = {"convert": convert, "report": report, "purge": purge}
+>>> print(EffectGraph(steps, shared=False).order())
+None
+>>> at_data = {name: step.bind(root="data") for name, step in steps.items()}
+>>> EffectGraph(at_data, shared=False).order()
+['convert', 'report', 'purge']
+```
+
+`None` means that no order satisfies every wait: with roots that can differ, each step might have to come before the others.
+The [taxi tutorial](../tutorial/taxi-dataset.md) needs `shared=False`, because a file published for one month holds trips
+from another.
 
 ## The same step, run twice {#across-runs-of-one-step}
 
-A step is often run many times, once for each day or each file. The danger then is that two *runs* write one path. Two
-runs of a step have the same names and different values, so you have to say which names differ.
-[`relate_runs`][wend.relate_runs] takes that as [`Same`][wend.Same] and [`Differ`][wend.Differ].
+A graph compares each step with the *others*, and never with another run of itself. But a step is often run many times,
+once for each day or each file, and two runs can write one path. [`relate_runs`][wend.relate_runs] asks about that.
 
-Suppose an export writes one file for each pair of cities:
+Two runs of a step have the same names and different values, so you have to say how the runs are related:
+
+- [`Same("root")`][wend.Same]: both runs have one value for `root`.
+- [`Differ("src", "dst")`][wend.Differ]: *at least one* of these differs between the runs. To say that both do, write
+  `Differ("src"), Differ("dst")`.
+- A name you mention in neither may be the same or different. This is unlike `relate`, where a name used on both sides has
+  one value.
+
+These are facts about your program, and wend takes your word for them. Suppose an export writes one file for each pair of
+cities:
 
 ```pycon
 >>> from wend import Differ, Same, relate_runs
@@ -165,13 +196,15 @@ writer's side, and the cure is the same: give each part its own directory, or sa
 can be. When the parts can be told apart, so can the runs:
 
 ```pycon
->>> month = P(root) / T(t"{Param('month', type=int):02d}-{Param('service')}.csv")
->>> relate_runs(month, month, Same("root"), Differ("service", "month")).same
+>>> month, service = Param("month", type=int), Param("service", type=str)
+>>> monthly = P(root) / T(t"{month:02d}-{service}.csv")
+>>> relate_runs(monthly, monthly, Same("root"), Differ("service", "month")).same
 'never'
 ```
 
-`Differ` is your claim, and wend doesn't check it. If two of your runs do have the same month and service, they will
-write the same file.
+That is as good as the `Differ` in it. If two of your runs do have the same month and service, they will write the same file.
+To *differ*, two values have to be written differently too. `1` and `"1"` are different in Python and the same in a file name,
+so they count as one value here. Declaring a `type=`, as above, keeps such pairs out.
 
 ## Will a step's requirements be met? {#obligations}
 
@@ -228,7 +261,7 @@ to it.
 - **Code.** wend compares what steps *declare*. If `purge` also empties a cache and doesn't say so, no comparison of
   descriptions will find it.
 - **Files with two names.** Paths are compared as text. A symbolic link, a `..`, or one absolute and one relative
-  spelling of a file look like two files.
+  spelling of a file look like two files. So do `Report.csv` and `report.csv`, which are one file on most Macs and on Windows.
 - **Steps you left out.** Another job that writes to the same directory is invisible until you add it to the graph.
 - **Outputs known only from the data.** A step can leave a parameter open, to say "one of these, I don't know which",
   and wend then allows for all of them. It is a safe answer, and it may order more than is needed.

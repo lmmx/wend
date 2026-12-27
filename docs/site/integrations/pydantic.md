@@ -17,7 +17,9 @@ You need Python 3.14 and the `pydantic` extra:
 pip install "wend[pydantic]"
 ```
 
-Run the examples in order, in an empty directory.
+Run the examples in order, in an empty directory. If `Param` and `T` are new to you, the [quickstart](../getting-started/quickstart.md)
+introduces them. [`Segment`][wend.Segment] is a gap for one name, here with a list of the names allowed, and
+[`counter`][wend.counter] writes numbered names such as `shard_003.parquet`.
 
 ## Give each field its layout {#a-model-with-path-fields}
 
@@ -136,6 +138,8 @@ The `type` tells them apart: `wend_no_match` for a path that doesn't fit, `wend_
 wend_render Missing bindings: ['idx']
 ```
 
+A name is ambiguous when the layout doesn't say where one value ends and the next begins. In `tool-1.0.tar.gz`, the last part could be `gz` or `tar.gz`:
+
 ```pycon
 >>> stem, ext = Param("stem"), Param("ext")
 >>> class Package(BaseModel):
@@ -152,7 +156,8 @@ about [the moment it was created](../concepts/effects.md#checks-are-point-in-tim
 
 ## Keep a path inside a directory {#conditions-as-validators}
 
-[`Under`][wend.Under] works as a condition on its own when its base is fixed:
+Fitting a layout is not the same as being in the right place. `raw` begins with an open `root`, so `../../etc/raw/x.csv` fits it. If the config
+comes from someone you don't trust, also say where the path must be. [`Under`][wend.Under] does that, and works on its own when its base is fixed:
 
 ```pycon
 >>> from wend import Under
@@ -162,8 +167,17 @@ about [the moment it was created](../concepts/effects.md#checks-are-point-in-tim
 Export(out=PosixPath('/data/exports/2026-10'))
 ```
 
-If the base has a gap, something has to fill it, and a field on its own can't. Declare it on an expression and use `PathOf`. If you forget,
-you are told when the class is defined:
+If the base has a gap in it, such as `root`, a bare field has no value to put there. `PathOf` has, because it reads `root` from the path it is given. So
+declare `Under` on the expression and use that:
+
+```pycon
+>>> class Upload(BaseModel):
+...     path: Annotated[Path, PathOf(raw.bind(root="data").requires(Under("data")))]
+>>> Upload(path="data/raw/mon.csv")
+Upload(path=PosixPath('data/raw/mon.csv'))
+```
+
+Put it on the field alone, and you are told when the class is defined:
 
 ```pycon
 >>> class Upload(BaseModel):

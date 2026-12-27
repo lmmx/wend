@@ -102,7 +102,7 @@ rendered, not a check you have to remember, and wend's tests try to break it wit
 ([SEMANTICS.md
 §8](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#8-what-is-guaranteed-by-construction-and-what-is-only-tested)).
 
-The property belongs to the *text* of the path, and to *bound* values. Three things are outside it:
+The property belongs to the *text* of the path, and to *bound* values. Four things are outside it:
 
 - **A starting directory.** `Param` at the start, `AnyPath` and `Absolute` are for choosing the place,
   so a value for them can lead anywhere. If that value comes from outside, add
@@ -118,6 +118,9 @@ The property belongs to the *text* of the path, and to *bound* values. Three thi
 
 - **The disk.** A symbolic link inside `/srv/static` can point elsewhere, and the text of the path won't
   show it.
+- **Windows.** wend divides paths at `/`, so a value with a backslash in it is one piece here and several
+  there. Windows paths aren't part of [its
+  contract](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md) yet.
 
 There is one more case to know about. A sub-path may be empty, and then the path *is* the base. Ask for
 its parent or change its suffix, and it is the base's own name that changes, as it would be in `pathlib`:

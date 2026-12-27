@@ -130,7 +130,8 @@ train 3 data/train/chunk_0003.parquet
 
 ## Notice what is missing
 
-Because `idx` is a number, finding the gap is arithmetic. There should be chunks 0 to 3:
+The files can't tell you how many there should have been. You have to know that from somewhere, such as the job that wrote them.
+Say it wrote four chunks of training data, 0 to 3. Since `idx` is a number, the rest is arithmetic:
 
 ```pycon
 >>> found = {m["idx"] for m in shard.glob(root="data", split="train")}

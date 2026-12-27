@@ -120,9 +120,9 @@ It takes its default, on every row:
 True
 ```
 
-## When it says no {#what-it-refuses}
+## Columns it refuses, and what to do {#what-it-refuses}
 
-Polars and Python don't always write a value the same way. Floats are one case. Where wend can't be sure that Polars will give exactly what `render`
+Polars and Python don't always write a value the same way. Dates and floats are two cases. Where wend can't be sure that Polars will give exactly what `render`
 gives, it raises `NotImplementedError` and says why:
 
 ```pycon
@@ -134,6 +134,8 @@ Traceback (most recent call last):
   ...
 NotImplementedError: Column 'score' of type Float64 cannot be lowered to Polars exactly; use expr.compile().many(rows)
 ```
+
+The same goes for a conversion such as `!r`, which asks for Python's own way of writing the value:
 
 ```pycon
 >>> quoted = root / T(t"{name!r}.txt")
@@ -150,22 +152,41 @@ The compiled renderer covers these. It is plain Python, takes one mapping for ea
 ['runs/model-0.912.pt', 'runs/model-0.800.pt']
 ```
 
+It does for dates too, which are written as Python writes them:
+
+```pycon
+>>> from datetime import date
+>>> daily = P("daily") / T(t"{Param('day')}.parquet")
+>>> days = pl.DataFrame({"day": [date(2026, 1, 1), date(2026, 1, 2)]})
+>>> daily.compile().many(days.iter_rows(named=True))
+['daily/2026-01-01.parquet', 'daily/2026-01-02.parquet']
+```
+
 In short:
 
 - **Supported:** columns of strings, integers and Booleans; the usual integer and string formats; and `parent`, `with_name`, `with_stem`,
   `with_suffix` and joins that had to wait for a value.
-- **Refused:** floats and other types; `!r` and `!a` on strings; a format that is itself a gap; `relative_to` when it has to wait for a
+- **Refused:** floats, dates and other types; `!r` and `!a` on strings; a format that is itself a gap; `relative_to` when it has to wait for a
   value; and a column whose values aren't of the declared `type=`.
 
 The [`wend.frame`][wend.frame] reference has the complete list.
 
 ## Inside a larger query
 
-[`to_polars`][wend.frame.to_polars] gives you the Polars expression itself, to use in a query of your own. It can't check rows it hasn't seen. A
-row that `render` would refuse gets a value that means nothing, so use it on data you have already checked.
+[`to_polars`][wend.frame.to_polars] gives you the Polars expression itself, to use in a query of your own:
 
-Both functions give wend's warning about [an equal value that writes a different name](../concepts/parameters.md#values-that-equal-a-choice). Here the
-usual cause is a Boolean column where an integer was declared.
+```pycon
+>>> from wend.frame import to_polars
+>>> frame.lazy().select(to_polars(shard, frame.schema)).collect().to_series()[0]
+'data/train/shard-00000-of-00002.parquet'
+```
+
+It builds the paths and **checks nothing**, because it can't see the rows. A row that `render` would refuse gets some path or other, and it can be a
+harmful one: a `name` of `../../etc` goes straight in. Use it only on values you have already checked, and never on text from users.
+
+Both functions may warn you about a value that equals the one you declared and is [written differently in the
+name](../concepts/parameters.md#values-that-equal-a-choice). The usual cause here is a Boolean column where an integer was declared: `True` equals 1, and is written
+`True`.
 
 ## Where this leads
 

@@ -90,10 +90,9 @@ next line runs.
 
 ## The rest of the explanation
 
-The chapters are in order, and each uses what came before. You can start using wend after the
-[quickstart](../getting-started/quickstart.md) and come back when something surprises you.
-
-*Describing one path*
+Eight more chapters follow, in order, and each uses what came before. The first three are about describing one path,
+the next two about making more paths from it, and the last three about using paths in jobs. You can start using wend after
+the [quickstart](../getting-started/quickstart.md) and come back when something surprises you.
 
 1. [What an expression keeps](expressions.md): how to write one down, and what is fixed the moment you
    do.
@@ -101,20 +100,14 @@ The chapters are in order, and each uses what came before. You can start using w
    directory.
 3. [From values to a path, and back](matching.md): how a name is read, and what happens when it can be
    read two ways.
-
-*Making more paths from it*
-
 4. [Changing a path before it has values](operations.md): taking the parent or suffix of something
    that isn't filled in yet.
 5. [Paths that move together](relations.md): keeping a report beside its data when the data moves.
-
-*Using paths in jobs*
-
 6. [What must be true on the disk](effects.md): saying what a step needs, and having it checked.
 7. [What steps do to each other](interference.md): finding overwrites and missing waits before anything
    runs.
 8. [What wend promises](guarantees.md): which of these answers you can lean on, and what each leans on.
 
-This page was the first of the nine. The exact rules behind them all are in
+The exact rules behind them all are in
 [SEMANTICS.md](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md), the contract that wend's
 tests check it against.

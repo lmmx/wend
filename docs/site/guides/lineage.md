@@ -11,12 +11,17 @@ If the names are regular you might guess. But a name says what a file is *for*, 
 be written down when the file is made. A [`Ledger`][wend.lineage.Ledger] does this: each time a step runs, it adds a line saying
 what was made from what, with a digest of each file's contents.
 
+If every output has one source and its name says which, you may not need this: a [lens](lenses.md) works from the names alone. A ledger is
+for outputs with several inputs, and for knowing whether the *contents* are still what they were. It only knows about work that was run through it.
+
 This guide records two steps, finds what a correction affects, and then uses the same digests to name cached results. It needs Python
-3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+3.14 and wend, with no extras. Run the examples in order, in an empty directory. If `Param` and `T` are new to you, the
+[quickstart](../getting-started/quickstart.md) introduces them.
 
 ## Two steps, and a ledger
 
-Each path is defined from the one before. The `tag`s are notes to yourself, which will turn up again later:
+Each path is defined from the one before. [`cousin`][wend.PathExpr.cousin] goes from a file to a neighbouring directory, here up one and into
+`clean`, and names a file there. The `tag`s are notes to yourself, which will turn up again later:
 
 ```python
 from wend import P, Param, T
@@ -110,19 +115,35 @@ Path("data/raw/mon.csv").write_text("id,value\n1,3\n2,5\n")
 ```
 
 The clean file is out of date, because the upload it was made from has changed. But the report's list is empty. That is right, and could
-mislead you. The report was made from the *clean* file, and nobody has remade that yet. `stale` looks one step back. For everything that
-has to be made again, look forward from what changed:
+mislead you. The report was made from the *clean* file, and nobody has remade that yet. `stale` looks one step back, and only at inputs.
+
+So an empty list doesn't mean that a file is good. You also get one for a file that was never recorded, or was deleted, or was edited by hand after it was
+made. To find everything that has to be made again, ask for each output whether it is missing or its inputs have changed, and then
+look forward from those:
+
+```python
+def to_rebuild(outputs):
+    todo = [p for p in outputs if not os.path.exists(p) or ledger.stale(p)]
+    for path in list(todo):
+        todo += [p for p in ledger.downstream(path) if p not in todo]
+    return todo
+```
 
 ```pycon
->>> rel(ledger.downstream("data/raw/mon.csv"))
+>>> rel(to_rebuild(["data/clean/mon.csv", "data/reports/mon.md"]))
 ['data/clean/mon.csv', 'data/reports/mon.md']
 ```
 
-wend tells you what is affected. Making the files again, and in what order, is for your code or a workflow tool.
+The list of outputs is yours to supply, from what you *meant* to make. ([Find the missing shards](datasets.md) shows how to list
+that.)
 
-## Read one record
+wend tells you what is affected. Making the files again, and in what order, is for your code or a workflow tool. The two steps on this
+page would refuse, because each requires its output to be `Absent`: delete the old file first, or [declare that the step may
+replace it](pipelines.md#you-do-want-to-overwrite).
 
-Each record also says which step made a file, with which values, and what tags its description carried:
+## Look up how one file was made
+
+When a file looks wrong, its record says where to look. Each record also says which step made a file, with which values, and what tags its description carried:
 
 ```pycon
 >>> record = ledger.provenance("data/reports/mon.md")
@@ -136,7 +157,7 @@ Each record also says which step made a file, with which values, and what tags i
 {'source': 'upload', 'stage': 'clean'}
 ```
 
-## See how a path was built
+## See which path was defined from which
 
 There are two histories here. The ledger has the history of the *files*. The *description* of the report has one too, since it was
 defined from the clean file's, and that from the raw one's ([Paths that move

@@ -9,16 +9,16 @@ assumptions. The raw file is there. The clean one isn't, because nobody wants la
 the job ends, the clean file exists. Usually these live in the author's head, and come to light as a traceback
 from the middle of the job, after half the work is done.
 
-In wend an assumption about a file can be part of its description:
+To follow along, make Monday's raw file:
 
-<!--
 ```python
 from pathlib import Path
 
 Path("data/raw").mkdir(parents=True)
 Path("data/raw/mon.csv").write_text("a,b\n1,2\n")
 ```
--->
+
+In wend an assumption about a file can be part of its description:
 
 ```python
 from wend import Absent, Creatable, Exists, File, P, Param, Readable, T
@@ -138,7 +138,8 @@ The clean-up job has two paths and one `day`. A [`Step`][wend.Step] holds them t
 ```
 
 On the way into the `with` block, everything required is checked, and you are given the finished paths. On the way
-out, everything ensured is checked. The code between is yours. Run it again, and it stops before touching
+out, everything ensured is checked. The code between is yours, and if it raises an exception, that is the one you
+get. Run it again, and it stops before touching
 anything, since the clean file is no longer absent:
 
 ```pycon
@@ -165,8 +166,9 @@ somewhere, this list won't say so. The next chapter depends on that list.
 When you know some values early, [`bind`][wend.conditions.Step.bind] gives a step with those filled in:
 
 ```pycon
->>> convert.bind(root="data", day="mon")
-Step(src='data/raw/mon.csv', dst='data/clean/mon.csv')
+>>> monday = convert.bind(day="mon")
+>>> monday.paths["dst"].pattern
+'{root}/clean/mon.csv'
 ```
 
 ## A check is about one moment {#checks-are-point-in-time}

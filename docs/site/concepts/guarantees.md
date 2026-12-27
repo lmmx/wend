@@ -20,7 +20,7 @@ This chapter sorts wend's answers by what they rest on. It is the one to come ba
 | the answer | rests on | so if it is wrong |
 |---|---|---|
 | A value for one name can't lead out of its directory | how wend renders every path | it is a bug in wend |
-| Two steps never write the same file | what you declared about them | look for a file nobody declared, or a declaration that isn't true |
+| Two steps never write the same file | what you declared about them | something you told wend isn't so, or was left out ([the list](#what-you-vouch-for)) |
 | The input exists | the disk, at the moment of the check | something changed after it |
 | Anything about steps that name their outputs as they go | an experiment | it isn't in a release, and may change |
 
@@ -45,9 +45,10 @@ says which is which.
 ## What holds if your declarations do
 
 [`relate`][wend.relate], [`relate_runs`][wend.relate_runs] and
-[`EffectGraph`][wend.effects.EffectGraph] compare descriptions. `'never'` is a proof about those: no values, of
-Python's builtin types, make the two paths equal. (A class of your own can print itself as anything it likes, so wend
-doesn't answer for those.)
+[`EffectGraph`][wend.effects.EffectGraph] compare descriptions. `'never'` is a statement about every value the
+descriptions allow, and not a sample of them: none makes the two paths equal. It assumes values of Python's builtin types,
+since a class of your own can print itself as anything it likes. If it were wrong about the descriptions themselves, that
+would be a bug in wend, and its tests look for one by trying many small expressions exhaustively.
 
 Whether the descriptions match your program is up to you. Take this step, whose code does more than it says:
 
@@ -80,12 +81,16 @@ True
 wend calls the two steps independent, and they aren't. It read `tidy` and not `run_tidy`. Nothing raised an error,
 either: a [`Step`][wend.Step] checks the paths it was told about.
 
-You also vouch for these:
+### If a `'never'` turns out to be wrong {#what-you-vouch-for}
 
-- which steps are in the graph;
-- what makes two runs different, in [`Differ`][wend.Differ];
-- which directories were there at the start, in `existing=`;
-- that one file isn't reached by two spellings, or through a link.
+These are the places to look. You vouch for all of them:
+
+- every path a step touches is declared, with what it does there;
+- every step that shares the files is in the graph;
+- two runs do differ in what you gave to [`Differ`][wend.Differ];
+- the directories named in `existing=` were there at the start;
+- one file isn't reached by two names: through a link, by an absolute and a relative path, or by capital and small letters on
+  a disk that treats them alike.
 
 **What you get in return** is the part that is hard to do by eye: every pair of paths compared, for every value, with
 the doubtful cases reported as doubtful.
@@ -102,13 +107,11 @@ A record from [`checked`][wend.PathExpr.checked] is the same: it says that a che
 
 ## What is still being worked out
 
-One kind of step doesn't fit well yet. When a job splits a file by the dates *inside* it, nobody knows what it will write
-until it has read the data. You can describe such a step with the date left open, and compare it with others, as the [taxi
-tutorial](../tutorial/taxi-dataset.md) does. But [`Step.check`][wend.conditions.Step.check] and
-[`Ledger.run`][wend.lineage.Ledger.run] need every value at the start, so its outputs have to be confirmed and recorded by hand.
-
-There is an [experimental design](https://github.com/lmmx/wend/pull/169) for steps that name their outputs as they
-find them. It is not in any release, its names and rules may change, and no example on this site depends on it.
+One kind of step doesn't fit well yet: one that learns what to write from the data it reads. It can be *compared* with others
+today, and its outputs have to be checked and recorded by hand, as [the end of the taxi
+tutorial](../tutorial/taxi-dataset.md#outputs-known-only-from-the-data) shows. An [experimental
+design](https://github.com/lmmx/wend/pull/169) for such steps is not in any release, and no example on this site depends on
+it.
 
 ## Using it with this in mind
 

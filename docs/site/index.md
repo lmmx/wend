@@ -137,7 +137,8 @@ named = month_dir / T(t"from-{file_year:04d}-{file_month:02d}.parquet")
 two_files = Same("lake"), Differ("file_year", "file_month")
 ```
 
-Can two different input files write the same part?
+The last line sets up the comparison: one dataset, and two runs whose input files are from a different year or month. The
+pickup month isn't mentioned, so it may be the same or not. Can two such runs write the same part?
 
 ```pycon
 >>> relate_runs(fixed, fixed, *two_files).same
@@ -149,13 +150,13 @@ Can two different input files write the same part?
 With the fixed name they sometimes can, so one may overwrite the other. With the input's month in the
 name they never can, whatever the months. No file was opened to find this out.
 
-The [taxi tutorial](tutorial/taxi-dataset.md) builds the job with nine trips, and has wend find the
-other mistake too: that January's output must wait for all three input files.
+The [taxi tutorial](tutorial/taxi-dataset.md) builds the job with nine trips, and deals with the other mistake too: wend
+works out that January's output must wait for all three input files, which the month-by-month job doesn't do.
 
 ## What wend knows, and what it takes your word for
 
 `'never'` is a statement about the two descriptions, for values of Python's builtin types. It is
-worth as much as the descriptions are. If a job also writes a file that you didn't declare, wend can't
+worth as much as what you told wend. If a job also writes a file that you didn't declare, wend can't
 tell you, because it never reads the job's code. Other answers come from looking at the disk, and are
 true at the moment of looking.
 

@@ -11,7 +11,12 @@ The first needs the way from a source to its page. The second needs the way *bac
 the day one is changed without the other, the second answer is wrong. A [`Lens`][wend.Lens] is made from a description of each side,
 and goes in both directions.
 
-This guide needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+This is for outputs that each come from *one* source, whose name says which. If an output is made from several files, or you need to know
+whether their contents changed, use a [ledger](lineage.md). The two go together: a lens says what a page should be called, and a ledger records what
+was in the files when it was made.
+
+This guide needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory. If
+`Param` and `T` are new to you, the [quickstart](../getting-started/quickstart.md) introduces them.
 
 ## Describe both sides
 
@@ -107,8 +112,9 @@ def stale(src, out):
 ```
 
 `index.md` was never built, and `usage.md` was changed after its page was made. The lens said which file goes with which. Deciding
-what "out of date" means was up to you, and here it is a comparison of two times. If times aren't reliable where you
-work, the [ledger](lineage.md) compares contents.
+what "out of date" means was up to you, and here it is a comparison of two times. That misses anything else a page depends on: edit the
+template that all pages share, and this finds nothing to do. Compare with the template's time as well, or keep a [ledger](lineage.md),
+which records every input you declare and compares contents.
 
 ## Find the pages with no source
 
@@ -138,8 +144,6 @@ another:
 >>> page = P("src") / section / T(t"{stem}.md")
 >>> flat = P("flat") / T(t"{section}-{stem}.html")
 >>> flatten = Lens(page, flat)
->>> flatten.lossless
-True
 >>> flatten("src/api/read.md")
 PosixPath('flat/api-read.html')
 >>> flatten("src/api/io-read.md")
@@ -152,9 +156,8 @@ Think about what else could make `flat/api-io-read.html`. The file `io-read.md` 
 If both existed, one page would overwrite the other. The lens refuses whether or not the second one is there today, since the page's
 name alone could never tell you where it came from.
 
-It makes this check whenever both sides have the same gaps, which it calls being [`lossless`][wend.Lens.lossless]: then going back
-should always be possible. It is the [name with two readings](../concepts/matching.md#ambiguity-is-an-error) from earlier in these
-pages. Saying which sections exist leaves one reading:
+This is what wend calls [a name with two readings](../concepts/matching.md#ambiguity-is-an-error). Saying which sections exist
+leaves one:
 
 ```pycon
 >>> from wend import Segment
@@ -166,6 +169,28 @@ pages. Saying which sections exist leaves one reading:
 PosixPath('flat/api-io-read.html')
 >>> flatten.backward("flat/api-io-read.html")
 PosixPath('src/api/io-read.md')
+```
+
+### When the page's name leaves something out
+
+The lens can make that check because both sides have the same gaps, so it should be possible to go back. It calls such a pair
+[`lossless`][wend.Lens.lossless]. If you drop the section from the page's name, there is no way back, and it doesn't check:
+
+```pycon
+>>> dropped = Lens(page, P("flat") / T(t"{stem}.html"))
+>>> dropped.lossless
+False
+>>> dropped("src/api/read.md") == dropped("src/guide/read.md")
+True
+```
+
+Two sources, one page, and no error. When `lossless` is `False`, look for repeats before you write anything:
+
+```pycon
+>>> from collections import Counter
+>>> targets = Counter(out for _, out in dropped.map(["src/api/read.md", "src/guide/read.md"]))
+>>> [str(out) for out, times in targets.items() if times > 1]
+['flat/read.html']
 ```
 
 ## When the page's path has something extra

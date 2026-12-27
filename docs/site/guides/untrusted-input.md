@@ -8,10 +8,11 @@ A web service stores what people upload. An import job unpacks the archives they
 text that somebody else chose becomes part of a path, and `..` in the wrong place reaches files you never meant to touch.
 
 For each kind of value, this guide declares how far it may lead. A name that would go further is then refused as the path is made. That
-deals with the *text* of the path. The last section is about what text can't show, which is where the disk itself has been arranged to
-mislead you.
+settles where the path *points*. It doesn't settle whether the name is a sensible one, whether the file is already there, or what is on the
+disk. The [last section](#what-is-and-is-not-a-sandbox) lists what is left for you to handle, so read it before you rely on the rest.
 
-It needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+It needs Python 3.14 and wend, with no extras, and is written for Linux and macOS. Run the examples in order, in an empty directory. If
+`Param` and `P` are new to you, the [quickstart](../getting-started/quickstart.md) introduces them.
 
 ## Put the name in a gap, and don't join it {#bind-never-join}
 
@@ -53,8 +54,8 @@ So the rule for everything that follows is: a value from outside is *bound*, and
 
 ## A file name: one piece, whatever it contains {#one-directory-entry-segments}
 
-An upload should be one file in the user's directory. A gap after the start of an expression accepts exactly one piece of a path. Try some
-hostile names, and some careless ones:
+An upload should be one file in the user's directory. `filename` can only be that, because of where it stands: a gap *after the start* of an
+expression accepts exactly one piece of a path. Try some hostile names, and some careless ones:
 
 ```pycon
 >>> from wend import InvalidBindingError
@@ -73,6 +74,16 @@ rejected: filename='x\x00y': contains NUL
 
 [`InvalidBindingError`][wend.InvalidBindingError] is a `ValueError`, so you can catch either.
 
+The gap at the *start* is different. It says where everything lives, so it accepts any path at all:
+
+```pycon
+>>> (filename / "notes.txt").render(filename="/etc")
+'/etc/notes.txt'
+```
+
+Here that gap is `root`, and its value comes from you. Never let a user's text be the first thing in a path, unless you also say [what it must
+stay inside](#path-and-absolute-parameters-under).
+
 The same goes for a gap inside a name, where the ending is yours and the rest is theirs:
 
 ```pycon
@@ -85,34 +96,63 @@ Traceback (most recent call last):
 wend.errors.InvalidBindingError: {stem} formats '../../x' to '../../x', which contains a separator
 ```
 
+## A good name may already be taken {#name-collisions}
+
+Ada uploads `cv.pdf` today and another `cv.pdf` next month. Both names are allowed, and both make the same path. If you open it for writing,
+the second replaces the first. Open it with `"x"` instead, which fails if the file is there:
+
+```python
+def store(user, filename, content):
+    path = upload.resolve(root="srv", user=user, filename=filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "xb") as f:
+        f.write(content)
+```
+
+```pycon
+>>> store("ada", "cv.pdf", b"first")
+>>> store("ada", "cv.pdf", b"second")
+Traceback (most recent call last):
+  ...
+FileExistsError: [Errno 17] File exists: 'srv/uploads/ada/cv.pdf'
+```
+
+For a public service there is a safer design, which is not to use their name for the file at all. Store it under a name you generate, such as
+`uuid.uuid4().hex`, and keep what the user called it in your database, to show them later. Then collisions, odd characters and
+misleading endings stop being questions about your disk. The gap still does its job for the parts you can't generate, such as `user`.
+
 ## A name inside an archive: down, and never up {#nested-names-subpath}
 
 Files in an archive have directories of their own, so one piece isn't enough. A [`SubPath`][wend.SubPath] accepts any number, but no `..`
-and nothing absolute. Here is an archive with two honest files and two that aim elsewhere:
+and nothing absolute. Here is an archive with a directory and two honest files in it, and two that aim elsewhere:
 
 ```python
 import zipfile
 
 with zipfile.ZipFile("upload.zip", "w") as zf:
+    zf.mkdir("docs")
     zf.writestr("docs/readme.txt", "hello\n")
     zf.writestr("docs/img/logo.svg", "<svg/>\n")
     zf.writestr("../../.bashrc", "echo hi\n")
     zf.writestr("/etc/cron.d/job", "* * * * * root true\n")
 ```
 
-Unpack it through an expression, and skip what is refused:
+Unpack it through an expression, and skip what is refused. `Under("extracted")` says that the result must stay in `extracted`, and `check` looks
+on the disk for a link there that leads out of it. An archive also lists its directories, which have no contents to write:
 
 ```python
-from wend import SubPath
+from wend import SubPath, Under
 
-member = P("extracted") / SubPath("member")
+member = (P("extracted") / SubPath("member")).requires(Under("extracted"))
 
 
 def extract(archive):
     with zipfile.ZipFile(archive) as zf:
         for info in zf.infolist():
+            if info.is_dir():
+                continue
             try:
-                path = member.resolve(member=info.filename)
+                path = member.check(member=info.filename)
             except InvalidBindingError as e:
                 print("skipped:", e)
                 continue
@@ -131,12 +171,15 @@ skipped: member='/etc/cron.d/job' must be a relative path
 
 A name with `..` in it is refused even if it would have come out in the right place, as `a/../b` would.
 
-There is one trap. A sub-path can be *empty*, and then the path is the directory itself. Change the suffix of that, and you have renamed the
-directory. Declaring [`Under`][wend.Under] on the result refuses it:
+For a zip file, Python's own `ZipFile.extractall` also stays inside its directory. It does so by dropping the `..` and writing the file
+anyway, under a name that the archive didn't give. Refusing lets you see that something was wrong, and works for names from any source. In both
+cases, nothing limits how *large* the contents are, and a second member with the same name replaces the first.
+
+A sub-path can also be *empty*, and then the path is the directory itself. Change the suffix of that, and you have renamed the
+directory. [`Under`][wend.Under] refuses this too, if you declare it on the result:
 
 ```pycon
->>> from wend import Under
->>> backup = member.with_suffix(".bak")
+>>> backup = (P("extracted") / SubPath("member")).with_suffix(".bak")
 >>> backup.render(member="")
 'extracted.bak'
 >>> backup.requires(Under("extracted")).render(member="")
@@ -167,7 +210,7 @@ A config file may name a file anywhere under `/data`, or give an absolute path t
 could lead anywhere. [`Under`][wend.Under] says where the result has to be:
 
 ```pycon
->>> from wend import AnyPath, Under
+>>> from wend import AnyPath
 >>> extra = (P(root) / AnyPath("rel")).requires(Under(P(root)))
 >>> extra.render(root="/data", rel="lookups/zones.csv")
 '/data/lookups/zones.csv'
@@ -201,18 +244,27 @@ wend.errors.InvalidBindingError: export='exports/2026-10' must be an absolute pa
 [`ContainmentError`][wend.ContainmentError] is a kind of `InvalidBindingError`, so one `except ValueError` catches every refusal on this
 page.
 
-## What the text of a path can't show {#what-is-and-is-not-a-sandbox}
+## What this doesn't protect you from {#what-is-and-is-not-a-sandbox}
 
-Everything so far is settled by reading the path, so it holds for every path you render. The disk can still surprise you.
+Everything so far decides where a path *points*, from its text. These are still yours to deal with:
+
+- **Names that are allowed and unwelcome.** `.htaccess`, `shell.php`, `-rf`, a name with a line break in it and a name too long for the disk are
+  each one piece of a path, so they are accepted. If your files are served or listed, use names you generate, or
+  [a list of what you accept](#a-fixed-set-of-values-choices).
+- **What is in the file:** its size, its real type, and how far an archive expands.
+- **Names that are taken,** [as above](#name-collisions).
+- **Windows.** wend splits paths at `/`, as Linux and macOS do. A backslash is an ordinary character to it, so `..\..\x` is one
+  piece. On Windows it is three. [Windows paths aren't covered by wend's
+  contract](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md) yet, so don't rely on this page there.
+- **The disk:** links that lead outside, and files that change after you look. The rest of this section is about those.
 
 ### A link that leads outside {#symlinks}
 
-Suppose that something has put a symbolic link in the uploads directory:
+A symbolic link can lead anywhere, whether an attacker made it or a colleague did last year. Suppose there is one in Ada's directory:
 
 ```python
 import os
 
-Path("srv/uploads/ada").mkdir(parents=True)
 Path("srv/uploads/ada/cv.pdf").write_text("%PDF\n")
 Path("private").mkdir()
 Path("private/key.pem").write_text("secret\n")
@@ -234,6 +286,9 @@ wend.errors.ContainmentError: 'srv/uploads/ada/keys/key.pem' resolves outside 's
 >>> files.check(root="srv", user="ada", file="cv.pdf")
 PosixPath('srv/uploads/ada/cv.pdf')
 ```
+
+It is held to the directory you named, and no closer. `Under(P(root) / "uploads")` would allow a link from Ada's directory into Bob's. To keep each
+user in their own, say `Under(P(root) / "uploads" / user)`.
 
 ### A file that changes after you look {#checks-are-point-in-time}
 

@@ -12,8 +12,8 @@ to make it fast.
 This page follows the ideas from the essays into the library. It is for readers who came from the essays and want to know what became of them,
 and for anyone curious about why wend is the way it is. You don't need it to use wend.
 
-One distinction runs through all five: *describing* a path is different from *having* one. That survived everything. Several of the
-details didn't, and those are the more interesting part.
+One distinction runs through all five: *describing* a path is different from *having* one. The library is built on it. Several of the
+details had to change, and the sections below say which and why.
 
 ## Part 1: could a path say what it is for? {#part-1-semantic-types}
 
@@ -57,8 +57,9 @@ Two ideas changed on the way.
 
 **A type can't promise that a file is readable.** The essay hoped that `Path[Readable]` in a signature would be something a type checker could
 verify. But a file can stop being readable while the program runs, and a type can't change with it. In wend a condition is
-[checked when the program runs](../concepts/effects.md). What a type *can* say is that a check was made, and that is what
-[`Checked`][wend.Checked] is for.
+[checked when the program runs](../concepts/effects.md). What a type *can* say is something about the past: that somebody did check, and what they
+found. That is what [`Checked`][wend.Checked] is for. A function that asks for one can't be called with a path nobody has looked at, and must still be
+ready for the file to have gone.
 
 **A lens doesn't need two functions.** The essay's takes one for each direction. If you write both, they can disagree. wend's takes two
 *descriptions* and derives both directions, by reading one and filling in the other.
@@ -144,7 +145,7 @@ PathExpr('{Root}/a')
 PathExpr('parent({Root}/{rel...})')
 ```
 
-The rule holds when the right-hand side is exactly *one* piece, a condition that the essay didn't state. wend 0.1 didn't have it either, and
+The rule holds when the right-hand side is exactly *one* piece, a condition that the essay didn't state. The first release, wend 0.1, didn't have it either, and
 gave `/x` for `(root / "a/b").parent` where `pathlib` gives `/x/a`. The
 [retrospective](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-retrospective-17.md) tells how that was found. It is the reason that
 wend now has [a written contract](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md), and tests that compare it with `pathlib` on random

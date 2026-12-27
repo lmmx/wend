@@ -54,7 +54,7 @@ manifest = data / "manifest.jsonl"
 (The real pipeline has more: a second set for scholarly articles, and up to eleven files beside each part. They follow
 the same three patterns. Entities can also be properties, with a P for the Q.)
 
-Before reading on, guess: for which of the three can two threads, on different chunks, meet at one path?
+The question is the same for each of the three: can two threads, on different chunks, meet at one path?
 
 ## What the names say
 
@@ -66,11 +66,12 @@ refs      sometimes
 manifest  always
 ```
 
-**The part is safe by its name.** Two chunks have two numbers, so they have two files. Nothing else about the pipeline
-has to be true for that.
+**The part is safe by its name.** Two chunks have two numbers, so they have two files. That holds as long as no two threads
+are given the same chunk, which is what `Differ("chunk")` told wend. The name does the rest, and nothing about the data
+matters.
 
 **The manifest is never safe by its name.** Every chunk's line goes to the same file. If the threads wrote it
-themselves, they would write over each other. This is why there is one collecting thread, and it shows exactly which file
+themselves, one could write over another. This is why there is one collecting thread, and it shows exactly which file
 needs it. But look at what wend has *not* said. It hasn't said that there is only one collector. That is a fact about how
 the program runs, and no path mentions it. The comparison shows where the design leans on that fact.
 
@@ -79,8 +80,8 @@ could produce the same one.
 
 ## What the data has to promise
 
-They don't, in practice, and the reason is in the data. An entity appears once in a dump, so two chunks never begin with
-the same one. Say that, in place of "the chunks differ":
+What keeps them apart is the data. The pipeline relies on each entity being listed once in the dump. If so, two chunks can't
+begin with the same one. Say that, in place of "the chunks differ":
 
 ```pycon
 >>> relate_runs(refs, refs, Same("root", "release"), Differ("first")).same
@@ -90,19 +91,33 @@ the same one. Say that, in place of "the chunks differ":
 So the file is safe *if* no two chunks start with the same entity. wend found what the name needs, and took your word
 that it is so. It can't look in the dump. You now have a sentence that you could write in a comment, or test.
 
-The same gap shows up somewhere else. Suppose the split is interrupted, and run again on a changed dump in which chunk 7 now has
-one more row. The part has the same name as before and is replaced. The references get a *new* name, because the number of rows
-is in it, and the old file stays behind. When wend's journal
-[tried this](https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-24-run-constraints.md) with the pipeline's
-own code on made-up data, four such files were left over, all of them in `claims_refs`. wikidata-pq expects this. When the rows don't add
-up it reads the claims again, which is slower and still right.
+## The same name, on a second run
 
-## What was learned, and by whom
+A name made from the data has another consequence, which has nothing to do with two threads. Suppose the pipeline is stopped, and
+run again on a newer dump, in which chunk 7 has gained a row:
+
+```pycon
+>>> values = {"root": "wd", "release": "2026", "chunk": 7, "first": 42, "last": 99}
+>>> part.render(values) == part.render(values)
+True
+>>> refs.render(values, rows=1000)
+'wd/2026/claims_refs/1000-Q42-Q99.parquet'
+>>> refs.render(values, rows=1001)
+'wd/2026/claims_refs/1001-Q42-Q99.parquet'
+```
+
+The part's name depends only on the chunk, so the second run replaces the first run's file. The references' name has the number
+of rows in it, so the second run writes a *new* file, and the old one stays behind. wend's journal records [running the pipeline's own
+code](https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-24-run-constraints.md) in this way, on made-up data, and four
+old files were left, all of them in `claims_refs`. wikidata-pq is ready for that: when it later finds that the row counts in those
+files don't add up, it goes back to the original claims, which is slower and right.
+
+## What each file's safety rests on
 
 | file | why two threads don't collide | who vouches for it |
 |---|---|---|
-| part | the chunk's number is in the name | wend, from the name alone |
-| references | no entity is in two chunks | you, about the data |
+| part | the chunk's number is in the name, and each chunk goes to one thread | wend for the name, you for the threads |
+| references | no two chunks start with the same entity | you, about the data |
 | manifest | only one thread writes it | you, about the program |
 
 Nothing here was broken. What the exercise gave is the third column. The next person to change this code can see that

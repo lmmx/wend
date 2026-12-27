@@ -12,7 +12,8 @@ For each you could write an `if`. Here you declare what the step needs and what 
 right moments. The conditions are explained in [What must be true on the disk](../concepts/effects.md). This guide uses them on one
 job from start to finish.
 
-It needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+It needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory. If `Param` and `T` are new
+to you, the [quickstart](../getting-started/quickstart.md) introduces them.
 
 ## Declare what the step needs and promises
 
@@ -93,19 +94,24 @@ Traceback (most recent call last):
 wend.errors.PathExistsError: 'data/clean/2026-10-17.csv' already exists (required: Absent)
 ```
 
-[`PathExistsError`][wend.PathExistsError] is also a `FileExistsError`. That makes it easy to catch up after a few missed nights: run
-the step for every raw file, and let it turn down the days that are done.
+An exception that nobody catches ends the script with a failing exit status, and that is what `cron` or a scheduler goes by. So in the nightly
+script, let it through.
+
+The same refusal helps when you catch up after a few missed nights. Run the step for every raw file, and let it turn down the days
+that already have a clean one. Catch [`PathExistsError`][wend.PathExistsError], which comes from the check. It is a kind of
+`FileExistsError`, and catching *that* could also hide an error from your own code.
 
 ```python
 Path("data/raw/2026-10-18.csv").write_text("station,temp_c\nA,12.0\nB,10.5\n")
 ```
 
 ```pycon
+>>> from wend import PathExistsError
 >>> for m in raw.glob(root="data"):
 ...     try:
 ...         with convert(m) as p:
 ...             drop_missing(p["raw"], p["clean"])
-...     except FileExistsError:
+...     except PathExistsError:
 ...         print("skipped", m["day"])
 ...     else:
 ...         print("converted", m["day"])
@@ -114,6 +120,9 @@ converted 2026-10-18
 ```
 
 `raw.glob` finds the raw files, and each result holds the `root` and `day` that the step needs, so you can pass it straight in.
+
+This skips every day that *has* a clean file, whatever is in it. If a run died halfway through writing, its half-file would be skipped for good. The
+way to prevent that is [below](#you-do-want-to-overwrite).
 
 ## The input never came
 
@@ -154,29 +163,79 @@ wend.errors.MissingPathError: 'data/clean/2026-10-19.csv' does not exist (requir
 The error comes from the promise and not from your code. If your code raises an exception of its own, you get that one, and the promise
 isn't checked. [`confirm`][wend.conditions.Step.confirm] checks the promise by itself.
 
-wend checks that the file *exists*. A step that dies halfway through writing can leave half a file, and an existing half-file meets the
-promise. If that matters, write to a temporary name and rename it at the end.
+The promise is that the file *exists*. wend doesn't look inside, so an empty file keeps the promise, and so does half of one.
 
-## You do want to overwrite
+## You do want to overwrite {#you-do-want-to-overwrite}
 
-Refusing to overwrite is a choice you made with `Absent`. For a step that should replace its output, ask for
+Refusing to overwrite is a choice you made with `Absent`. Some jobs should replace last night's file. For those, ask for
 [`Writable`][wend.Writable], which is satisfied by a file you can write to, or by the possibility of making one:
 
 ```pycon
 >>> from wend import Writable
 >>> output = (P(root) / "clean" / T(t"{day}.csv")).requires(Writable)
->>> rebuild = Step(raw=raw, clean=output.ensures(File, Exists))
->>> rebuild.effects()
+>>> replace = Step(raw=raw, clean=output.ensures(File, Exists))
+>>> replace.effects()
 [<raw: read {root}/raw/{day}.csv>, <clean: create, write {root}/clean/{day}.csv>]
->>> with rebuild(root="data", day="2026-10-17") as p:
+>>> with replace(root="data", day="2026-10-17") as p:
 ...     drop_missing(p["raw"], p["clean"])
 ```
+
+But this has let two failures back in. If the body writes nothing, *last night's* file is still there, and it keeps the promise:
+
+```pycon
+>>> with replace(root="data", day="2026-10-17") as p:
+...     pass
+```
+
+No error. And if the job crashes after opening the file, last night's good copy is gone, with half of a new one in its place.
+
+Both come from writing over the only copy. So write the new one beside it, under a name that must be absent at the start, and
+move it into place when it is finished:
+
+```python
+import os
+
+part = P(root) / "clean" / T(t"{day}.csv.part")
+rebuild = Step(
+    raw=raw,
+    part=part.requires(Absent, Creatable).ensures(File, Exists),
+    clean=output,
+)
+
+
+def refresh(root, day):
+    part.resolve(root=root, day=day).unlink(missing_ok=True)  # left by a crash
+    with rebuild(root=root, day=day) as p:
+        drop_missing(p["raw"], p["part"])
+    os.replace(p["part"], p["clean"])
+```
+
+```pycon
+>>> refresh("data", "2026-10-17")
+>>> sorted(path.name for path in Path("data/clean").iterdir())
+['2026-10-17.csv', '2026-10-18.csv']
+```
+
+Now the promise is about a file that wasn't there before, so keeping it means that *this* run wrote one. If the body writes nothing, the
+step fails before the last line, and the old file is untouched:
+
+```pycon
+>>> with rebuild(root="data", day="2026-10-17") as p:
+...     pass
+Traceback (most recent call last):
+  ...
+wend.errors.MissingPathError: 'data/clean/2026-10-17.csv.part' does not exist (required: Exists)
+```
+
+`os.replace` swaps the file in one move, so nobody reading `clean/` sees half of it. The same pattern keeps half-files out of the job that
+refuses to overwrite.
 
 ## What you are protected from {#what-the-checks-guarantee}
 
 Each check is made at one moment. If something else deletes the raw file after the step begins, your code will still fail when it opens
-it. And two copies of the job started together could both find the clean file absent. So this catches missing inputs, reruns and
-silent failures. It isn't a lock. [What wend promises](../concepts/guarantees.md) has the whole picture.
+it. And two copies of the job started together could both find the clean file absent. So this catches missing inputs, reruns, and
+runs that wrote no file. It isn't a lock. If two copies might overlap, take a real one around the step, such as `fcntl.flock` on Linux. [What wend
+promises](../concepts/guarantees.md) has the whole picture.
 
 ## Where this leads
 

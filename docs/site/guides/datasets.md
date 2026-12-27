@@ -130,6 +130,10 @@ train 3 data/tiny/train/shard-00003-of-00004.parquet
 Neither stray file is here. `shard-2.parquet` hasn't the right form, and the other says it is one of *three*, when `layout`
 says four. A search for `shard-*.parquet` would have counted both.
 
+This finds the shards that *exist*. One that was being written when the job stopped may exist and be cut short, as every file here is empty. To leave out the
+empty ones, search with `layout.where(larger_than(0))`, from [`wend.query`][wend.query]. To be sure of the rest, have the writer use a temporary name and [move each
+file into place](pipelines.md#you-do-want-to-overwrite) when it is complete.
+
 ## Subtract
 
 Both lists hold the same kind of thing, a split and a number, so the difference is a set operation. The same description then

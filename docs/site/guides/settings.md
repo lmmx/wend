@@ -8,7 +8,8 @@ An application has a config file, some models and a cache. In production they li
 a test under a temporary one. If each part of the program works out its own paths, a test has to find and replace all of them.
 
 Here the paths are declared once, at the top of a module, with the location left open. The location comes in at startup, from whatever holds
-your settings. Nothing is read from the environment until you ask.
+your settings. wend reads nothing from the environment until you ask, so importing the module gives the same paths everywhere, and a test can
+supply its own.
 
 This guide needs Python 3.14 and wend. One section also uses Pydantic ([Installation](../getting-started/installation.md#extras)).
 Run the examples in order.
@@ -98,10 +99,13 @@ class Job(NamedTuple):
 '/srv/app/models/v2/bert'
 ```
 
+If your settings come straight from environment variables, they are all text, and a `version` of `"2"` is refused where `type=int` was declared. Convert it
+first, or let a settings library such as Pydantic do that.
+
 ### A Pydantic model that knows its own paths
 
-A Pydantic model provides its fields, and not its properties or computed fields. So a computed field can safely make a path from the model it
-belongs to:
+A Pydantic model provides its fields, and not its properties or computed fields. So a computed field can make a path from the model it
+belongs to, without asking for its own value along the way:
 
 ```python
 from pydantic import BaseModel, computed_field
@@ -139,7 +143,8 @@ TypeError: Cannot take bindings from '/srv/app': bind a path by name, e.g. rende
 ## Begin from the user's own directories {#start-from-a-standard-directory}
 
 A tool that people install shouldn't write to `/srv`. On Linux, a cache belongs under `$XDG_CACHE_HOME`, or `~/.cache` if that isn't set. There are
-similar places for config and data. [`wend.anchors`][wend.anchors] has a gap for each, named after its environment variable:
+similar places for config and data. [`wend.anchors`][wend.anchors] has a gap for each, named after its environment variable.
+[`under`][wend.PathExpr.under] places a relative path below another, so this puts `models/…` in the application's own cache:
 
 ```pycon
 >>> from wend import P

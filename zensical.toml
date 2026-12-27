@@ -12,11 +12,11 @@ nav = [
   {"Home" = "index.md"},
   {"Start here" = [
     {"Installation" = "getting-started/installation.md"},
-    {"One small dataset" = "getting-started/quickstart.md"}
+    {"Quickstart: one small dataset" = "getting-started/quickstart.md"}
   ]},
   {"Real jobs, worked through" = [
     {"Taxi trips, lost and found" = "tutorial/taxi-dataset.md"},
-    {"A pipeline that doesn't use wend" = "tutorial/wikidata-pq.md"}
+    {"Reading a pipeline that doesn't use wend" = "tutorial/wikidata-pq.md"}
   ]},
   {"How it works" = [
     {"Why describe a path?" = "concepts/index.md"},
@@ -41,7 +41,7 @@ nav = [
     {"Make a path for every row of a DataFrame" = "integrations/polars.md"}
   ]},
   {"API reference" = [
-    "reference/index.md",
+    {"By what you want to do" = "reference/index.md"},
     {"wend" = "reference/api/wend.md"},
     {"wend.conditions" = "reference/api/conditions.md"},
     {"wend.effects" = "reference/api/effects.md"},
@@ -144,7 +144,6 @@ features = [
   "content.code.copy",
   "content.tabs.link",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
   "navigation.top",

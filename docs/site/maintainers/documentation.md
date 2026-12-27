@@ -4,6 +4,31 @@ description: "How wend's documentation site is built, checked, tested and publis
 
 # Documentation
 
+## Who each page is for
+
+The site is arranged so that a reader can go through it in order, and so that one who arrives in the middle can tell where they are. Each page has one
+kind of reader and one question. Before adding to a page, check that the addition answers *its* question. If it doesn't, it belongs somewhere else.
+
+| part | the reader | leaves able to |
+|---|---|---|
+| Home | has files in a regular layout, and hasn't heard of wend | say what problem it solves, and whether they have it |
+| Start here | wants to try it before reading about it | describe a small layout, and use the description five ways |
+| Real jobs, worked through | knows a little, and doubts that it matters | see what a comparison of paths finds in a real job, and what it can't |
+| How it works | has used it, or wants the idea first | predict what wend will say, and know what each answer rests on |
+| Guides | has one task today | finish it, and know its limits |
+| API reference | knows the name, or the task | find the exact behaviour |
+| Where it came from | read the essays, or wonders why | follow a decision to its reasons |
+
+"How it works" is a sequence. Each chapter ends with a question it leaves open, and the next takes it up. A guide can be read alone, so it says at the top
+what it assumes, and gives a sentence to any idea it borrows.
+
+What makes a good explanation here, with a test for each point, is in the journal: [Editorial
+principles](https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-editorial-principles.md). Two of them matter most in practice:
+
+- **Begin with the reader's situation,** and bring in a name only when they have a use for it.
+- **Say what each claim rests on:** how paths are rendered, what the user declared, a check at one moment, or an experiment. Nothing on the site may
+  show an unreleased feature as if it were available.
+
 The site is built with [Zensical](https://zensical.org) from `zensical.toml` and the
 Markdown pages in `docs/site/`. `docs/SEMANTICS.md`, `docs/MIGRATING.md` and the journal
 in `docs/journal/` stay where they are, and the site links to them.

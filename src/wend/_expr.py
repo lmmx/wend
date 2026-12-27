@@ -1345,7 +1345,15 @@ class PathExpr(_Cached, Generic[C, K, Q]):  # noqa: UP046 (variance is declared,
         ``rebase(old, new)`` replaces ``old`` wherever this path was built from
         it (a base, a path it is a sibling or cousin of, any expression in its
         derivation), re-applying the operations that built it; if this path
-        was not built from ``old``, ``old`` must be a structural prefix.
+        was not built from ``old``, ``old`` must be its first segments, and is
+        replaced there. Otherwise `PathOperationError` or `NotStaticError` is raised.
+
+        >>> from wend import P
+        >>> data = P("project") / "data" / "trips.csv"
+        >>> data.rebase("project", "archive")
+        PathExpr('archive/data/trips.csv')
+        >>> data.rebase("/tmp")
+        PathExpr('/tmp/trips.csv')
         """
         if len(args) == 1:
             d = self.derivation

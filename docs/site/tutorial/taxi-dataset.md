@@ -1,8 +1,8 @@
 ---
-description: "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files."
+description: "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and check the files."
 ---
 
-# Tutorial: a partitioned dataset
+# Taxi trips, lost and found
 
 You have one file of taxi trips for each month, and you want to group the trips by the month
 they were *picked up* in. It sounds like the same thing. It isn't, and two reasonable
@@ -122,7 +122,7 @@ RAW = {
 }
 ```
 
-## Describe the paths once
+## Describe the paths once {#describe-the-paths-once}
 
 A [`Param`][wend.Param] is a named blank. The two kinds of month get different names, since they
 are different facts:
@@ -159,8 +159,10 @@ class Lake(Tree):
 lake = Lake(Param("lake"))
 ```
 
-`T(t"...")` looks like an f-string, but keeps the blanks instead of filling them in. `many=True`
-says there can be more than one. The dataset's own directory, `lake`, is a blank as well.
+`T(t"...")` looks like an f-string, but keeps the blanks instead of filling them in. `File` and `Dir`
+say which of the two each path is. `many=True` says there can be more than one, and `optional=True`
+that there may be none, since input files can be deleted once they are used. The dataset's own directory,
+`lake`, is a blank as well.
 
 Filling in the blanks gives a path, and matching a path gives the values back, as integers:
 
@@ -179,7 +181,8 @@ That is the late part: picked up in month 1, published in month 2.
 ## Say what each step reads and writes
 
 A [`Step`][wend.Step] lists the paths one step of the job uses. It doesn't contain the code that
-does the work:
+does the work. Splitting and joining are two of the steps. The third deletes each input file afterwards, as
+jobs like this often do to save space, and it adds a way to go wrong: deleting a file too soon.
 
 ```python
 from wend import Absent, Exists, Listable, Readable, Step
@@ -199,7 +202,8 @@ purge = Step(old=lake.raw.ensures(Absent))
 ```
 
 `requires` says what must be true of a path before the step runs, and `ensures` what will be true
-after it. From these, wend knows that `partition` reads `src` and writes `out`.
+after it. The words in brackets are conditions: `File` (which, as well as declaring a file in a `Tree`, can say that a path must be one), `Exists`,
+`Readable`, and `Listable`, for a directory whose contents can be listed. From these, wend knows that `partition` reads `src` and writes `out`.
 
 You can't say which pickup months an input file holds until you open it. So `partition` leaves
 `year` and `month` blank, which tells wend that it may write to *any* month.
@@ -227,7 +231,9 @@ answers that from the descriptions:
 'never'
 ```
 
-`two_files` describes the question: the same dataset, and a different published year or month.
+`two_files` describes the question. `Same` says that both runs use one dataset, and `Differ` that they
+have a different published year or month, or both. `year` and `month` are in neither, so they may be
+the same or not, which is right: two input files can hold trips from the same pickup month.
 
 - **`'sometimes'`**: with the fixed name, two input files can write one path, so one can overwrite
   the other.
@@ -251,12 +257,16 @@ def plan(root, partition=partition):
         runs[f"compact {y}-{m:02d}"] = compact.bind(lake=root, year=y, month=m)
         runs[f"purge {y}-{m:02d}"] = purge.bind(source)
         runs[f"partition {y}-{m:02d}"] = partition.bind(source)
-    # shared=False: a blank year in one step need not be the blank year in another.
     return EffectGraph(runs, shared=False, existing=[root])
 
 
 graph = plan("planned")
 ```
+
+The two extra arguments tell wend about this job. `partition` still has `year` and `month` blank, and
+`shared=False` says that each run fills them in for itself: February's file can write to January while
+March's writes to February. `existing=[root]` says that the dataset's directory is there already, so no
+step has to wait for another to make it.
 
 What does joining January have to wait for?
 
@@ -266,8 +276,11 @@ What does joining January have to wait for?
 ['partition 2024-01', 'partition 2024-02', 'partition 2024-03']
 ```
 
-All three files, not only January's, because any of them may hold January trips. Compare that with
-the month-by-month loop. These are the steps it would leave until after January is joined:
+All three files, not only January's. `compact` reads January's *directory*, each `partition` may write a
+file inside any month's directory, and so any of the three may add to January.
+
+Now hold your own plan against that. wend doesn't see the month-by-month loop unless you show it, so
+write down its order and ask which of the needed steps come too late:
 
 ```pycon
 >>> loop = [
@@ -278,8 +291,9 @@ the month-by-month loop. These are the steps it would leave until after January 
 ['partition 2024-02', 'partition 2024-03']
 ```
 
-That is the first mistake, found without running anything. `graph.order()` gives an order that
-waits for every file:
+February's and March's files would be split after January is joined. That is the first mistake, and nothing
+has run yet. You could go on comparing orders by hand, but it is easier to take one that waits for every file, from
+`graph.order()`:
 
 ```pycon
 >>> order = graph.order()
@@ -360,7 +374,7 @@ First the planned order, then the month-by-month loop, then the fixed name:
 These are the three rows of the nine-trip table. The planned order keeps all nine trips. The loop
 loses two and the fixed name loses five, and neither raises an error.
 
-## Find the files again
+## Find the files with the same description
 
 The descriptions that wrote the files can also find them. [`glob`][wend.PathExpr.glob] looks through
 the directory and gives each file's values, and [`where`][wend.PathExpr.where] keeps the ones you
@@ -452,7 +466,7 @@ Other tools cover parts of this:
   refuses to choose between two rules that can make one file, and has *checkpoints* for outputs
   that are not known before a job runs. It also runs the jobs, which wend does not.
 
-## What wend promises here
+## What these answers rest on
 
 - **It believes what you tell it.** wend compares the paths you declare and never looks at your
   code. Had `partition` said that a file holds only its own month's trips, wend would have called
@@ -462,20 +476,16 @@ Other tools cover parts of this:
 - **It compares paths as text.** A symlink can give one file two names.
 - **`validate` looks at names, not contents,** at the moment it runs.
 
-[Effects](../concepts/effects.md) has the detail.
+[What wend promises](../concepts/guarantees.md) sorts these from the answers that hold however you use it.
 
-## The next gap: outputs you only know from the data
+## The next gap: outputs you only know from the data {#outputs-known-only-from-the-data}
 
 A `Step` can also check its paths for you: that its inputs are there before it starts, and its
 outputs after it ends. `execute` uses this for `compact` and `purge`, with `with step() as p`. It
 can't for `partition`, because a `Step` has to know all its paths before it starts, and the pickup
-months are only known once the file is open:
+months are only known once the file is open. (The job has deleted January's input, so this puts it back first.)
 
 ```pycon
->>> partition.check(lake="planned", file_year=2024, file_month=1)
-Traceback (most recent call last):
-  ...
-wend.errors.MissingPathError: 'planned/raw/2024-01.csv' does not exist (required: Exists)
 >>> write(Path("planned/raw/2024-01.csv"), RAW[2024, 1])
 >>> partition.check(lake="planned", file_year=2024, file_month=1)
 Traceback (most recent call last):
@@ -494,9 +504,10 @@ file was produced, kept or could not be verified. That list lives in memory and 
 The design is **not part of any release**, its names and rules may change, and nothing on this page
 uses it.
 
-## Next
+## Where this leads
 
-- [Relations](../concepts/relations.md) and [Effects](../concepts/effects.md): how wend compares
-  paths and steps.
-- [Pipeline steps](../guides/pipelines.md): conditions checked before and after a step.
-- [Mapping between trees](../guides/lenses.md): more about `Lens`.
+- [Reading a pipeline that doesn't use wend](wikidata-pq.md) asks the same question of a real program with many threads.
+- [What steps do to each other](../concepts/interference.md) explains the answers you saw here: `'never'`, `'sometimes'`,
+  hazards and conflicts.
+- [Run a step safely](../guides/pipelines.md) has more on the checks before and after a step.
+- [Know which outputs need rebuilding](../guides/lenses.md) has more on `Lens`.

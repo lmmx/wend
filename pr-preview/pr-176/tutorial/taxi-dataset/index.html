@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, move and validate the files.">
+        <meta name="description" content="Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, copy and validate the files.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -519,10 +519,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#move-the-dataset" class="md-nav__link">
+  <a href="#copy-the-dataset-to-another-root" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Move the dataset
+        Copy the dataset to another root
       </span>
     </span>
   </a>
@@ -2059,10 +2059,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#move-the-dataset" class="md-nav__link">
+  <a href="#copy-the-dataset-to-another-root" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Move the dataset
+        Copy the dataset to another root
       </span>
     </span>
   </a>
@@ -2157,7 +2157,7 @@
 <h1 id="tutorial-a-partitioned-dataset">Tutorial: a partitioned dataset<a class="headerlink" href="#tutorial-a-partitioned-dataset" title="Permanent link">&para;</a></h1>
 <p>New York's taxi commission publishes one file of trips a month. This tutorial splits those
 files into a dataset partitioned by pickup month, and declares its paths <strong>once</strong>. That
-declaration writes the files, finds them again, moves them and checks the tree. It also shows,
+declaration writes the files, finds them again, copies them to a new root and checks the tree. It also shows,
 before anything runs, two mistakes that would lose trips without an error.</p>
 <p>A file published for one month holds a few trips picked up in another. These are the rows each
 monthly file ends up with, from the real green taxi files for January to March 2024:</p>
@@ -2378,9 +2378,9 @@ month:</p>
 <span class="go">1 2 planned/trips/year=2024/month=01/from-2024-02.csv</span>
 <span class="go">2 3 planned/trips/year=2024/month=02/from-2024-03.csv</span>
 </code></pre></div>
-<h2 id="move-the-dataset">Move the dataset<a class="headerlink" href="#move-the-dataset" title="Permanent link">&para;</a></h2>
+<h2 id="copy-the-dataset-to-another-root">Copy the dataset to another root<a class="headerlink" href="#copy-the-dataset-to-another-root" title="Permanent link">&para;</a></h2>
 <p><a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a> puts the layout under another root, and a
-<a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a> between the two maps each file to its new path and back:</p>
+<a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a> between the two maps each file to its new path and back. This copies the files and leaves the old tree:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lens</span>
@@ -2398,7 +2398,7 @@ month:</p>
 <p>A lens can also map between two spellings. The full project takes a tree Polars wrote, with
 <code>month=1</code>, into this layout.</p>
 <h2 id="validate-the-tree">Validate the tree<a class="headerlink" href="#validate-the-tree" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            validate" href="../../reference/api/schema/#wend.schema.Tree.validate"><code>validate</code></a> compares a directory with the schema. First as moved,
+<p><a class="autorefs autorefs-internal" title="            validate" href="../../reference/api/schema/#wend.schema.Tree.validate"><code>validate</code></a> compares a directory with the schema. First as copied,
 then with an interrupted write and a directory from a tool that spells months its own way:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">Lake</span><span class="p">(</span><span class="s2">"archive"</span><span class="p">)</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span><span class="o">.</span><span class="n">ok</span>
 <span class="go">True</span>
@@ -2410,8 +2410,13 @@ then with an interrupted write and a directory from a tool that spells months it
 <span class="go">  &lt;extra 'archive/trips/year=2024/month=01/from-2024-01.csv.tmp' [month_dir]&gt;</span>
 </code></pre></div>
 <h2 id="do-you-need-wend-for-this">Do you need wend for this?<a class="headerlink" href="#do-you-need-wend-for-this" title="Permanent link">&para;</a></h2>
-<p>Not for the fix. Split every file before compacting any, put the source in the file name, and
-pathlib is enough. What wend adds is saying that both are needed.</p>
+<p>Not for these three files. Read them all at once and let Polars write the partitions
+(<code>write_parquet</code> with <code>partition_by=["year", "month"]</code>), and neither mistake can happen. The full
+project does this too, and gets the same row counts. That stops being enough when files
+arrive over time, when they are too large for one pass, or when several jobs share the tree. Then
+each file is a run of its own, and runs can collide or start too early.</p>
+<p>The fix for those runs is short in pathlib as well: split every file before compacting any, and
+put the source in the file name. What wend adds is saying that both are needed.</p>
 <p>The project includes a careful
 <a href="https://github.com/lmmx/wend/blob/master/examples/taxi/baseline.py">pathlib and regex version</a>,
 whose tests check that the two write, read and reject the same paths:</p>
@@ -2437,7 +2442,7 @@ whose tests check that the two write, read and reject the same paths:</p>
 <tr>
 <td>Two runs writing one path</td>
 <td>found from the declarations</td>
-<td>found once every output is known, so after reading every raw file</td>
+<td>found before writing only by reading every raw file, or as the second write starts, with <code>open(path, "x")</code></td>
 </tr>
 <tr>
 <td>What has to wait</td>
@@ -2450,21 +2455,20 @@ whose tests check that the two write, read and reject the same paths:</p>
 <td>none, for the data it read</td>
 </tr>
 <tr>
-<td>Speed of finding files</td>
-<td>slower than a bare <code>glob</code> and regex</td>
-<td>a bare <code>glob</code> and regex took under half the time</td>
-</tr>
-<tr>
 <td>Needs</td>
 <td>wend and Python 3.14</td>
 <td>nothing</td>
 </tr>
 </tbody>
 </table>
-<p>Other tools cover parts of this. To only <em>read</em> a tree partitioned like this one, use
-<a href="https://docs.pola.rs/user-guide/io/hive/">Polars' Hive support</a>.
-<a href="https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html">Snakemake</a> also derives
-dependencies from file patterns, and it runs the jobs, which wend does not.</p>
+<p>Other tools cover parts of this:</p>
+<ul>
+<li><strong>Polars</strong> <a href="https://docs.pola.rs/user-guide/io/hive/">writes and reads</a> trees partitioned like
+  this one.</li>
+<li><strong>Snakemake</strong> derives dependencies from <a href="https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html">file patterns</a>,
+  refuses to choose between two rules that can make one file, and has <em>checkpoints</em> for outputs
+  that are not known before a job runs. It also runs the jobs, which wend does not.</li>
+</ul>
 <h2 id="what-wend-promises-here">What wend promises here<a class="headerlink" href="#what-wend-promises-here" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>It reasons about declarations, not code.</strong> Had <code>partition</code> said that a file holds only its
@@ -2488,10 +2492,13 @@ all its paths on entry, and <code>partition</code> does not know its months yet:
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.MissingBindingError</span>: <span class="n">Missing bindings: ['month', 'year']</span>
 </code></pre></div>
-<p>That is why <code>execute</code> above checks the input itself. Nothing checks that the parts were written,
-and a <a class="autorefs autorefs-internal" title="            Ledger" href="../../reference/api/lineage/#wend.lineage.Ledger"><code>Ledger</code></a> cannot record them.</p>
+<p>So <code>execute</code> above checks the input itself, and the parts it writes are neither checked nor
+recorded for you. You can do both by hand, one part at a time, with
+<a class="autorefs autorefs-internal" title="            confirm" href="../../reference/api/wend/#wend.PathExpr.confirm"><code>confirm</code></a> and <a class="autorefs autorefs-internal" title="            record" href="../../reference/api/lineage/#wend.lineage.Ledger.record"><code>Ledger.record</code></a>. The full
+project confirms each part. Snakemake's checkpoints address the same problem in a workflow engine.</p>
 <p>An <a href="https://github.com/lmmx/wend/pull/169">experimental design</a> lets a run name each output as
-the data reveals it, and keeps a record of what was written. It is <strong>not part of any release</strong>,
+the data reveals it. At the end, the run lists each file it named and whether it was produced, kept
+or could not be verified. That list lives in memory and is not a saved log. The design is <strong>not part of any release</strong>,
 its names and rules may change, and nothing on this page uses it.</p>
 <h2 id="next">Next<a class="headerlink" href="#next" title="Permanent link">&para;</a></h2>
 <ul>

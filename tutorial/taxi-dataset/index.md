@@ -1,20 +1,87 @@
 # Tutorial: a partitioned dataset
 
-New York's taxi commission publishes one file of trips a month. This tutorial splits those files into a dataset partitioned by pickup month, and declares its paths **once**. That declaration writes the files, finds them again, copies them to a new root and checks the tree. It also shows, before anything runs, two mistakes that would lose trips without an error.
+You have one file of taxi trips for each month, and you want to group the trips by the month they were *picked up* in. It sounds like the same thing. It isn't, and two reasonable ways to write the job lose trips without raising an error.
 
-A file published for one month holds a few trips picked up in another. These are the rows each monthly file ends up with, from the real green taxi files for January to March 2024:
+This tutorial shows how the trips get lost, and then how wend points to both mistakes from the paths alone, before the job has run or read any data.
 
-|  | 2024-01 | 2024-02 | 2024-03 |
+## The files hold each other's trips
+
+New York's taxi commission publishes a file for each month. A few of the trips in a file were picked up in a different month. So there are two months to keep apart:
+
+- the **published month**, in the name of the input file;
+- the **pickup month**, which is a fact about each trip, and decides which output it belongs in.
+
+Here is a tiny version with nine trips. February's file has one trip picked up in January, and March's file has one picked up in February:
+
+| Input file | Picked up in Jan | Picked up in Feb | Picked up in Mar |
 | --- | ---: | ---: | ---: |
-| in the order wend plans | 56,555 | 53,578 | 57,447 |
-| finishing each month before the next | 56,549 | 53,571 | 57,447 |
-| one fixed file name per month | **6** | **7** | 57,447 |
+| published for January | 3 |  |  |
+| published for February | **1** | 2 |  |
+| published for March |  | **1** | 2 |
+| **Correct output** | **4** | **3** | **2** |
 
-The page needs Python 3.14 and wend 0.6.1 or later, with no extras. Its examples build on each other: run them in order, in an empty directory. They use small stand-in files. The [full project](<https://github.com/lmmx/wend/tree/master/examples/taxi>) runs on the real ones.
+The job has two steps:
 
-## Make the files
+1. **Split** each input file by pickup month. Each part goes into a directory for its pickup month.
+2. **Join** the parts in each directory into one output file for that month. Data engineers call this *compacting*.
 
-Each line stands for one trip, by its pickup date. February's file has a trip from January, and March's has one from February.
+After every file is split, January's directory holds two parts, one from each of two input files:
+
+```text
+trips/year=2024/month=01/
+  from-2024-01.csv  3 trips
+  from-2024-02.csv  1 trip
+```
+
+## Two ways to lose trips
+
+**Joining too early.** A natural loop handles one month at a time: split January's file, join January's directory, then go on to February. But January's directory is not complete yet. When February's file is split, its January trip arrives after January's output was written, and the output never gets it.
+
+**Overwriting.** Suppose every input file writes its part under one fixed name, such as `part-0.csv`. January's file writes `month=01/part-0.csv` with three trips. Then February's file writes the same `month=01/part-0.csv` with one trip, and the first three are gone. Splitting every file before joining does not help.
+
+This is how many of the nine trips reach each output file:
+
+| How the job is run | Jan output | Feb output | Mar output |
+| --- | ---: | ---: | ---: |
+| Correct: split every file, then join | 4 | 3 | 2 |
+| Joining too early: one month at a time | 3 | 2 | 2 |
+| Overwriting: one fixed part name | 1 | 1 | 2 |
+
+The same happens with the real files for green taxis, January to March 2024. There, February's file holds six trips picked up in January, and March's file holds seven picked up in February. Again, each number is the trips *kept in the output* for a pickup month, not the size of an input file:
+
+| How the job is run | Jan output | Feb output | Mar output |
+| --- | ---: | ---: | ---: |
+| Correct: split every file, then join | 56,555 | 53,578 | 57,447 |
+| Joining too early: one month at a time | 56,549 | 53,571 | 57,447 |
+| Overwriting: one fixed part name | **6** | **7** | 57,447 |
+
+- Joining too early loses exactly the late trips: six from January and seven from February.
+- Overwriting keeps *only* the late trips, because the later file replaced everything before it.
+- March is the same in every row because no file after March's is part of the job.
+
+You don't need wend to do this correctly. Splitting every file first and putting the input's month in the part's name is enough, in ordinary Python or in Polars. The hard part is noticing that you need both. wend can tell you, from a description of the paths each step reads and writes.
+
+## What changes in your code
+
+Usually a path is a string made at the moment it is needed:
+
+```python
+def part_path(lake, year, month, file_year, file_month):
+    return (
+        f"{lake}/trips/year={year:04d}/month={month:02d}"
+        f"/from-{file_year:04d}-{file_month:02d}.csv"
+    )
+```
+
+Python can use the string, but it can't tell what the parts mean. With wend, you describe the path once, and leave the values as named blanks. You can fill them in to get a path, read them back out of a path, or compare two descriptions before any value is known. The last is what finds the two mistakes.
+
+Your own code still does the work of reading and writing the data.
+
+The rest of this page builds the nine-trip job. It needs Python 3.14 and wend 0.6.1 or later, with no extras. Run the examples in order, in an empty directory. The [full project](<https://github.com/lmmx/wend/tree/master/examples/taxi>) does the same with the real files.
+
+## Set up the nine trips
+
+Each date stands for one trip, by the day it was picked up. The key is the month its file was published for:
 
 ```python
 from pathlib import Path
@@ -26,37 +93,45 @@ RAW = {
 }
 ```
 
-## Declare the layout once
+## Describe the paths once
 
-A `Tree` names every kind of path in the dataset:
+A `Param` is a named blank. The two kinds of month get different names, since they are different facts:
 
 ```python
 from wend import Dir, File, P, Param, T
 from wend.schema import Tree
 
 MONTH = {"type": int, "choices": range(1, 13)}
+
+# The month a file was published for
 file_year, file_month = Param("file_year", type=int), Param("file_month", **MONTH)
+# The month a trip was picked up in
 year, month = Param("year", type=int), Param("month", **MONTH)
+```
 
+A `Tree` lists every kind of file and directory in the dataset:
 
+```python
 class Lake(Tree):
+    # The input files
     raw = File(
         P("raw") / T(t"{file_year:04d}-{file_month:02d}.csv"), many=True, optional=True
     )
+    # One directory for each pickup month, and the parts in it
     month_dir = Dir(
         P("trips") / T(t"year={year:04d}") / T(t"month={month:02d}"), many=True
     )
     trips = File(month_dir / T(t"from-{file_year:04d}-{file_month:02d}.csv"), many=True)
+    # The output files
     monthly = File(P("monthly") / T(t"{year:04d}-{month:02d}.csv"), many=True)
 
 
 lake = Lake(Param("lake"))
 ```
 
-- The month a file was published for and the month a trip was picked up in are different facts, so they are different parameters.
-- `lake` is still symbolic. No directory has been chosen.
+`T(t"...")` looks like an f-string, but keeps the blanks instead of filling them in. `many=True` says there can be more than one. The dataset's own directory, `lake`, is a blank as well.
 
-The same expression writes a path and reads it back as typed values:
+Filling in the blanks gives a path, and matching a path gives the values back, as integers:
 
 ```pycon
 >>> values = {"year": 2024, "month": 1, "file_year": 2024, "file_month": 2}
@@ -66,33 +141,36 @@ The same expression writes a path and reads it back as typed values:
 >>> found = lake.trips.match(path)
 >>> found["month"], found["file_month"]
 (1, 2)
->>> print(lake.trips.match("data/trips/year=2024/month=1/from-2024-02.csv"))
-None
 ```
 
-`month=1` is not how this layout writes January, so it does not match.
+That is the late part: picked up in month 1, published in month 2.
 
-## Say what each step does
+## Say what each step reads and writes
 
-A `Step` declares the paths a step uses:
+A `Step` lists the paths one step of the job uses. It doesn't contain the code that does the work:
 
 ```python
 from wend import Absent, Exists, Listable, Readable, Step
 
+# Split one input file by pickup month
 partition = Step(
     src=lake.raw.requires(File, Exists, Readable),
     out=lake.trips.ensures(File, Exists),
 )
+# Join the parts of one pickup month
 compact = Step(
     src=lake.month_dir.requires(Listable),
     out=lake.monthly.ensures(File, Exists),
 )
+# Delete an input file that is no longer needed
 purge = Step(old=lake.raw.ensures(Absent))
 ```
 
-`partition` splits one raw file by pickup month, `compact` joins the parts of one month, and `purge` deletes a raw file. Only the data knows which months a raw file holds, so `partition` leaves `year` and `month` open.
+`requires` says what must be true of a path before the step runs, and `ensures` what will be true after it. From these, wend knows that `partition` reads `src` and writes `out`.
 
-The simpler choice is one fixed name in each month's directory:
+You can't say which pickup months an input file holds until you open it. So `partition` leaves `year` and `month` blank, which tells wend that it may write to *any* month.
+
+Here is the version that overwrites, with a fixed name for every part:
 
 ```python
 fixed_name = Step(
@@ -101,9 +179,9 @@ fixed_name = Step(
 )
 ```
 
-## Find collisions between runs
+## Catch the overwriting
 
-`relate_runs` asks whether two different runs can write one path. Here they share a lake and read different files:
+Can splitting two *different* input files write the same path? `relate_runs` answers that from the descriptions:
 
 ```pycon
 >>> from wend import Differ, Same, relate_runs
@@ -114,11 +192,14 @@ fixed_name = Step(
 'never'
 ```
 
-With a fixed name, two files that both hold January trips overwrite each other. With the source in the name, no two files ever share a path. That holds for every month, not only for these three, provided the values are of builtin types.
+`two_files` describes the question: the same dataset, and a different published year or month.
 
-## Find what has to wait
+- **`'sometimes'`**: with the fixed name, two input files can write one path, so one can overwrite the other.
+- **`'never'`**: with the published month in the name, they can't. This covers every possible month, not only these three. It assumes ordinary values, of Python's builtin types.
 
-`Step.bind` fixes what is known about one run. An `EffectGraph` then relates every run to every other:
+## Catch the early join
+
+Now list the whole job: three files to split, three months to join and three files to delete. `Step.bind` fills in the blanks that are known in advance, and an `EffectGraph` compares every step's paths with every other's:
 
 ```python
 from wend.effects import EffectGraph
@@ -131,33 +212,57 @@ def plan(root, partition=partition):
         runs[f"compact {y}-{m:02d}"] = compact.bind(lake=root, year=y, month=m)
         runs[f"purge {y}-{m:02d}"] = purge.bind(source)
         runs[f"partition {y}-{m:02d}"] = partition.bind(source)
-    # An open year in one run is not the year of another: shared=False.
+    # shared=False: a blank year in one step need not be the blank year in another.
     return EffectGraph(runs, shared=False, existing=[root])
 
 
 graph = plan("planned")
 ```
 
+What does joining January have to wait for?
+
 ```pycon
->>> sorted(graph.dependencies()["compact 2024-01"])
+>>> needs = graph.dependencies()
+>>> sorted(needs["compact 2024-01"])
 ['partition 2024-01', 'partition 2024-02', 'partition 2024-03']
->>> graph.hazards
-[<partition 2024-01.src before purge 2024-01.old: always>, <partition 2024-02.src before purge 2024-02.old: always>, <partition 2024-03.src before purge 2024-03.old: always>]
->>> graph.conflicts
-[]
->>> [conflict.certainty for conflict in plan("fixed", fixed_name).conflicts]
-['sometimes', 'sometimes', 'sometimes']
 ```
 
-- **A dependency:** January's compaction waits for *every* file, since any of them may hold January trips. A loop that finishes one month before the next is wrong.
-- **A hazard:** a raw file is purged only after it has been split.
-- **A conflict:** with a fixed name, each pair of files may write one path.
+All three files, not only January's, because any of them may hold January trips. Compare that with the month-by-month loop. These are the steps it would leave until after January is joined:
 
-`graph.order()` is an order that respects the first two.
+```pycon
+>>> loop = [
+...     f"{kind} {y}-{m:02d}" for y, m in RAW for kind in ("partition", "compact", "purge")
+... ]
+>>> joined = loop.index("compact 2024-01")
+>>> [step for step in loop[joined:] if step in needs["compact 2024-01"]]
+['partition 2024-02', 'partition 2024-03']
+```
 
-## See what each mistake costs
+That is the first mistake, found without running anything. `graph.order()` gives an order that waits for every file:
 
-The work itself is ordinary Python:
+```pycon
+>>> order = graph.order()
+>>> max(order.index(f"partition 2024-{m:02d}") for m in (1, 2, 3)) < order.index(
+...     "compact 2024-01"
+... )
+True
+```
+
+The graph finds two more things:
+
+```pycon
+>>> graph.hazards[0]
+<partition 2024-01.src before purge 2024-01.old: always>
+>>> len(graph.conflicts), len(plan("fixed", fixed_name).conflicts)
+(0, 3)
+```
+
+- A **hazard** is a file that must be read before it is deleted. `order()` respects these too.
+- A **conflict** is two steps that may write one path. The good plan has none. With the fixed name, each of the three pairs of input files has one. `order()` can't fix a conflict, so look at `conflicts` before you run.
+
+## Run all three
+
+The work is ordinary Python. `split` and `write` handle the data, and `execute` runs the steps in the order it is given, then counts the trips in each output:
 
 ```python
 from collections import defaultdict
@@ -196,12 +301,11 @@ def execute(root, graph, order):
     }
 ```
 
+First the planned order, then the month-by-month loop, then the fixed name:
+
 ```pycon
 >>> execute("planned", graph, graph.order())
 {1: 4, 2: 3, 3: 2}
->>> loop = [
-...     f"{kind} {y}-{m:02d}" for y, m in RAW for kind in ("partition", "compact", "purge")
-... ]
 >>> execute("loop", plan("loop"), loop)
 {1: 3, 2: 2, 3: 2}
 >>> fixed = plan("fixed", fixed_name)
@@ -209,25 +313,25 @@ def execute(root, graph, order):
 {1: 1, 2: 1, 3: 2}
 ```
 
-The planned order keeps all nine trips. The loop loses two and the fixed name loses five, and neither raises an error.
+These are the three rows of the nine-trip table. The planned order keeps all nine trips. The loop loses two and the fixed name loses five, and neither raises an error.
 
-`order()` returns an order for `fixed` even though its steps conflict: the graph reports a conflict, and choosing a winner is up to you. Look at `conflicts` before you run.
+## Find the files again
 
-## Discover what is there
-
-`glob` finds the files and gives their typed values, and `where` filters them. These parts hold trips from outside their file's month:
+The descriptions that wrote the files can also find them. `glob` looks through the directory and gives each file's values, and `where` keeps the ones you want. These parts hold the late trips, where the pickup month and the published month differ:
 
 ```pycon
->>> spilled = Lake("planned").trips.where(lambda m: m["month"] != m["file_month"])
->>> for m in spilled.glob():
-...     print(m["month"], m["file_month"], m.path)
-1 2 planned/trips/year=2024/month=01/from-2024-02.csv
-2 3 planned/trips/year=2024/month=02/from-2024-03.csv
+>>> late = Lake("planned").trips.where(lambda m: m["month"] != m["file_month"])
+>>> for m in late.glob():
+...     print("picked up in", m["month"], "published in", m["file_month"], m.path)
+picked up in 1 published in 2 planned/trips/year=2024/month=01/from-2024-02.csv
+picked up in 2 published in 3 planned/trips/year=2024/month=02/from-2024-03.csv
 ```
+
+There is no regular expression to keep in step with the code that writes the names.
 
 ## Copy the dataset to another root
 
-`rebase` puts the layout under another root, and a `Lens` between the two maps each file to its new path and back. This copies the files and leaves the old tree:
+`rebase` gives the same description under another directory. A `Lens` pairs the two, so it can turn each old path into the new one, and back. This copies the files and leaves the old ones in place:
 
 ```python
 import shutil
@@ -247,11 +351,11 @@ for name in ("trips", "monthly"):
 planned/monthly/2024-01.csv
 ```
 
-A lens can also map between two spellings. The full project takes a tree Polars wrote, with `month=1`, into this layout.
+A lens can also translate between two ways of naming files. Polars writes January's directory as `month=1`, not `month=01`, and the full project uses a lens to bring its files into this dataset.
 
-## Validate the tree
+## Check that nothing is out of place
 
-`validate` compares a directory with the schema. First as copied, then with an interrupted write and a directory from a tool that spells months its own way:
+`validate` compares what is on disk with the description of the dataset. The copy is fine at first. Then add a leftover from an interrupted write, and a directory from a tool that writes `month=1`:
 
 ```pycon
 >>> Lake("archive").validate().ok
@@ -266,38 +370,38 @@ Report('archive': 2 extra)
 
 ## Do you need wend for this?
 
-Not for these three files. Read them all at once and let Polars write the partitions (`write_parquet` with `partition_by=["year", "month"]`), and neither mistake can happen. The full project does this too, and gets the same row counts. That stops being enough when files arrive over time, when they are too large for one pass, or when several jobs share the tree. Then each file is a run of its own, and runs can collide or start too early.
+Not for these three files. Polars can read them all at once and write one directory for each pickup month (`write_parquet` with `partition_by=["year", "month"]`), and then neither mistake can happen. The full project does this too, and gets the same counts. That stops being enough when files arrive over time, when they are too large to read together, or when several jobs write to the same dataset. Then each file is handled on its own, and the two mistakes are possible again.
 
-The fix for those runs is short in pathlib as well: split every file before compacting any, and put the source in the file name. What wend adds is saying that both are needed.
+The fix is short in pathlib as well: split every file before joining any, and put the published month in the part's name. What wend adds is saying that both are needed.
 
 The project includes a careful [pathlib and regex version](<https://github.com/lmmx/wend/blob/master/examples/taxi/baseline.py>), whose tests check that the two write, read and reject the same paths:
 
 |  | wend | pathlib and regexes |
 | --- | --- | --- |
-| Places that spell each layout | one | three: an f-string, a regex and a glob |
-| Bad padding, month 13, misfiled raw files | rejected | rejected, by formatting each parsed path again |
-| Two runs writing one path | found from the declarations | found before writing only by reading every raw file, or as the second write starts, with `open(path, "x")` |
-| What has to wait | derived | up to the author |
-| False alarms | possible: runs that *might* meet are kept apart | none, for the data it read |
+| Places you write each path's pattern | one | three: an f-string, a regex and a glob |
+| `month=1`, month 13, or an input file in the wrong place | rejected | rejected, by formatting each parsed path again |
+| Two input files writing one path | found from the declared paths | found before writing only by reading every raw file, or as the second write starts, with `open(path, "x")` |
+| Which steps have to wait | worked out for you | up to you to notice |
+| False alarms | possible: steps that *might* touch one path are kept apart | none, for the data it read |
 | Needs | wend and Python 3.14 | nothing |
 
 Other tools cover parts of this:
 
-- **Polars** [writes and reads](<https://docs.pola.rs/user-guide/io/hive/>) trees partitioned like this one.
+- **Polars** [writes and reads](<https://docs.pola.rs/user-guide/io/hive/>) datasets split into directories like this one.
 - **Snakemake** derives dependencies from [file patterns](<https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html>), refuses to choose between two rules that can make one file, and has *checkpoints* for outputs that are not known before a job runs. It also runs the jobs, which wend does not.
 
 ## What wend promises here
 
-- **It reasons about declarations, not code.** Had `partition` said that a file holds only its own month, wend would have called the loop safe. Nothing checks that a step does only what it declares.
-- **It covers the runs you list.** March's total is short of any March trips in April's file.
+- **It believes what you tell it.** wend compares the paths you declare and never looks at your code. Had `partition` said that a file holds only its own month's trips, wend would have called the loop safe.
+- **It covers the steps you list.** April's file may hold March trips. It isn't in this job, so March's output doesn't have them.
 - **It compares paths as text.** A symlink can give one file two names.
 - **`validate` looks at names, not contents,** at the moment it runs.
 
 [Effects](<https://lmmx.github.io/wend/concepts/effects/index.md>) has the detail.
 
-## The next gap: outputs the data decides
+## The next gap: outputs you only know from the data
 
-wend can *plan* a step whose outputs depend on the data, but not *run* one. A `Step` has to know all its paths on entry, and `partition` does not know its months yet:
+A `Step` can also check its paths for you: that its inputs are there before it starts, and its outputs after it ends. `execute` uses this for `compact` and `purge`, with `with step() as p`. It can't for `partition`, because a `Step` has to know all its paths before it starts, and the pickup months are only known once the file is open:
 
 ```pycon
 >>> partition.check(lake="planned", file_year=2024, file_month=1)
@@ -313,7 +417,7 @@ wend.errors.MissingBindingError: Missing bindings: ['month', 'year']
 
 So `execute` above checks the input itself, and the parts it writes are neither checked nor recorded for you. You can do both by hand, one part at a time, with `confirm` and `Ledger.record`. The full project confirms each part. Snakemake's checkpoints address the same problem in a workflow engine.
 
-An [experimental design](<https://github.com/lmmx/wend/pull/169>) lets a run name each output as the data reveals it. At the end, the run lists each file it named and whether it was produced, kept or could not be verified. That list lives in memory and is not a saved log. The design is **not part of any release**, its names and rules may change, and nothing on this page uses it.
+An [experimental design](<https://github.com/lmmx/wend/pull/169>) lets a step name each output once it has seen the data. At the end, it lists each file it named and whether the file was produced, kept or could not be verified. That list lives in memory and is not a saved log. The design is **not part of any release**, its names and rules may change, and nothing on this page uses it.
 
 ## Next
 

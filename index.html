@@ -300,10 +300,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-schema-for-a-whole-dataset" class="md-nav__link">
+  <a href="#find-lost-data-before-a-job-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One schema for a whole dataset
+        Find lost data before a job runs
       </span>
     </span>
   </a>
@@ -1892,10 +1892,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-schema-for-a-whole-dataset" class="md-nav__link">
+  <a href="#find-lost-data-before-a-job-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One schema for a whole dataset
+        Find lost data before a job runs
       </span>
     </span>
   </a>
@@ -1988,42 +1988,53 @@ parameters, how values are formatted — instead of collapsing it to a string. T
 expression can be resolved, partially bound, transformed structurally, matched against
 concrete paths, used to discover files on disk, compiled for batch resolution, and
 inferred from an existing directory tree.</p>
-<h2 id="one-schema-for-a-whole-dataset">One schema for a whole dataset<a class="headerlink" href="#one-schema-for-a-whole-dataset" title="Permanent link">&para;</a></h2>
-<p>New York's taxi commission publishes a file of green taxi trips each month, and the
-files hold a few trips from other months. Split them into a dataset partitioned by pickup
-month, and two ordinary choices lose trips without an error:</p>
+<h2 id="find-lost-data-before-a-job-runs">Find lost data before a job runs<a class="headerlink" href="#find-lost-data-before-a-job-runs" title="Permanent link">&para;</a></h2>
+<p>New York's taxi commission publishes a file of trips for each month. A few trips in each file
+were <em>picked up</em> in another month: February 2024's file of green taxi trips has six from
+January, and March's has seven from February. Suppose you want one output file for each
+<strong>pickup</strong> month. You split each input file into parts by pickup month, then join the parts
+for each month.</p>
+<p>Two reasonable ways to write that lose trips, without an error:</p>
+<ul>
+<li><strong>Joining too early.</strong> Handle one month at a time, and January's output is written before
+  February's file has added its six January trips.</li>
+<li><strong>Overwriting.</strong> Give every part the same name, <code>part-0.parquet</code>, and February's six January trips
+  replace the ones January's file wrote.</li>
+</ul>
+<p>This is how many trips each output file keeps:</p>
 <table>
 <thead>
 <tr>
-<th>rows in each monthly file</th>
-<th style="text-align: right;">2024-01</th>
-<th style="text-align: right;">2024-02</th>
-<th style="text-align: right;">2024-03</th>
+<th>How the job is run</th>
+<th style="text-align: right;">Jan output</th>
+<th style="text-align: right;">Feb output</th>
+<th style="text-align: right;">Mar output</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>in the order wend plans</td>
+<td>Correct: split every file, then join</td>
 <td style="text-align: right;">56,555</td>
 <td style="text-align: right;">53,578</td>
 <td style="text-align: right;">57,447</td>
 </tr>
 <tr>
-<td>finishing each month before the next</td>
+<td>Joining too early: one month at a time</td>
 <td style="text-align: right;">56,549</td>
 <td style="text-align: right;">53,571</td>
 <td style="text-align: right;">57,447</td>
 </tr>
 <tr>
-<td>one fixed file name per month</td>
+<td>Overwriting: one fixed part name</td>
 <td style="text-align: right;"><strong>6</strong></td>
 <td style="text-align: right;"><strong>7</strong></td>
 <td style="text-align: right;">57,447</td>
 </tr>
 </tbody>
 </table>
-<p>The declared paths show both, before anything runs: that January's monthly file has to
-wait for every source file, and that two source files may write one path. This is the second question:</p>
+<p>You can write the correct job without wend. What wend does is find both mistakes from a description
+of the paths, before the job runs. Here <code>year</code> and <code>month</code> are when a trip was picked up, and
+<code>file_year</code> and <code>file_month</code> are the month in the input file's name:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Differ</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">Same</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">relate_runs</span>
 
 <span class="n">lake</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">)</span>
@@ -2036,16 +2047,18 @@ wait for every source file, and that two source files may write one path. This i
 
 <span class="n">two_files</span> <span class="o">=</span> <span class="n">Same</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">),</span> <span class="n">Differ</span><span class="p">(</span><span class="s2">"file_year"</span><span class="p">,</span> <span class="s2">"file_month"</span><span class="p">)</span>
 </code></pre></div>
+<p>Can two different input files write the same part?</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">fixed</span><span class="p">,</span> <span class="n">fixed</span><span class="p">,</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'sometimes'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">named</span><span class="p">,</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'never'</span>
 </code></pre></div>
-<p><code>'never'</code> holds for every month, for values of builtin types. The same schema then finds the
-dataset's files with their typed values, maps them to another root and validates the tree. The
-<a href="tutorial/taxi-dataset/">tutorial</a> does all of it, the waiting included, and says when pathlib
-or Polars alone is enough. wend reasons about the paths a step declares. It does
-not check what the step's code does.</p>
+<p>With the fixed name they sometimes can, so one may overwrite the other. With the input's month
+in the name they never can, for any month and values of builtin types.</p>
+<p>The <a href="tutorial/taxi-dataset/">tutorial</a> builds this job with nine trips. It also has wend
+work out that January's output must wait for all three input files, and uses the same
+description to find, copy and check the files. wend compares the paths you declare. It does
+not check what your code does.</p>
 <h2 id="one-expression-both-ways">One expression, both ways<a class="headerlink" href="#one-expression-both-ways" title="Permanent link">&para;</a></h2>
 <!--
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>

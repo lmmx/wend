@@ -158,7 +158,7 @@ Each check describes the filesystem at the moment it runs. A file that exists wh
 
 ## See also
 
-- [Tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): a partitioned dataset, with the runs that write it related before any starts.
+- [Tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): group taxi trips by month, and find the steps that would overwrite each other or start too early.
 - [Effects](<https://lmmx.github.io/wend/concepts/effects/index.md>): every condition, what it checks, and the error it raises.
 - [Lineage and caching](<https://lmmx.github.io/wend/guides/lineage/index.md>): record what each run of a step made from what, with `Ledger.run`.
 - API reference: `Step`, `PathExpr.requires`, `PathExpr.ensures`, `wend.conditions`, `wend.errors`.

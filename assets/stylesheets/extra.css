@@ -61,3 +61,11 @@
     margin: 0.3rem auto 0;
   }
 }
+
+/* The theme gives every column at least 5rem, which pushes a four-column table off a phone. */
+@media screen and (max-width: 44.9375em) {
+  .md-typeset table:not([class]) :is(th, td) {
+    min-width: 0;
+    padding-inline: 0.5em;
+  }
+}

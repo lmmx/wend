@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, copy and validate the files.">
+        <meta name="description" content="Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -442,10 +442,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#make-the-files" class="md-nav__link">
+  <a href="#the-files-hold-each-others-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Make the files
+        The files hold each other's trips
       </span>
     </span>
   </a>
@@ -453,10 +453,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#declare-the-layout-once" class="md-nav__link">
+  <a href="#two-ways-to-lose-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declare the layout once
+        Two ways to lose trips
       </span>
     </span>
   </a>
@@ -464,10 +464,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#say-what-each-step-does" class="md-nav__link">
+  <a href="#what-changes-in-your-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Say what each step does
+        What changes in your code
       </span>
     </span>
   </a>
@@ -475,10 +475,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-collisions-between-runs" class="md-nav__link">
+  <a href="#set-up-the-nine-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find collisions between runs
+        Set up the nine trips
       </span>
     </span>
   </a>
@@ -486,10 +486,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-what-has-to-wait" class="md-nav__link">
+  <a href="#describe-the-paths-once" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find what has to wait
+        Describe the paths once
       </span>
     </span>
   </a>
@@ -497,10 +497,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-what-each-mistake-costs" class="md-nav__link">
+  <a href="#say-what-each-step-reads-and-writes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See what each mistake costs
+        Say what each step reads and writes
       </span>
     </span>
   </a>
@@ -508,10 +508,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#discover-what-is-there" class="md-nav__link">
+  <a href="#catch-the-overwriting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Discover what is there
+        Catch the overwriting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#catch-the-early-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Catch the early join
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-all-three" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run all three
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-the-files-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Find the files again
       </span>
     </span>
   </a>
@@ -530,10 +563,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#validate-the-tree" class="md-nav__link">
+  <a href="#check-that-nothing-is-out-of-place" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Validate the tree
+        Check that nothing is out of place
       </span>
     </span>
   </a>
@@ -563,10 +596,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-next-gap-outputs-the-data-decides" class="md-nav__link">
+  <a href="#the-next-gap-outputs-you-only-know-from-the-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The next gap: outputs the data decides
+        The next gap: outputs you only know from the data
       </span>
     </span>
   </a>
@@ -1982,10 +2015,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#make-the-files" class="md-nav__link">
+  <a href="#the-files-hold-each-others-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Make the files
+        The files hold each other's trips
       </span>
     </span>
   </a>
@@ -1993,10 +2026,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#declare-the-layout-once" class="md-nav__link">
+  <a href="#two-ways-to-lose-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declare the layout once
+        Two ways to lose trips
       </span>
     </span>
   </a>
@@ -2004,10 +2037,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#say-what-each-step-does" class="md-nav__link">
+  <a href="#what-changes-in-your-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Say what each step does
+        What changes in your code
       </span>
     </span>
   </a>
@@ -2015,10 +2048,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-collisions-between-runs" class="md-nav__link">
+  <a href="#set-up-the-nine-trips" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find collisions between runs
+        Set up the nine trips
       </span>
     </span>
   </a>
@@ -2026,10 +2059,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-what-has-to-wait" class="md-nav__link">
+  <a href="#describe-the-paths-once" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find what has to wait
+        Describe the paths once
       </span>
     </span>
   </a>
@@ -2037,10 +2070,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-what-each-mistake-costs" class="md-nav__link">
+  <a href="#say-what-each-step-reads-and-writes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See what each mistake costs
+        Say what each step reads and writes
       </span>
     </span>
   </a>
@@ -2048,10 +2081,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#discover-what-is-there" class="md-nav__link">
+  <a href="#catch-the-overwriting" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Discover what is there
+        Catch the overwriting
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#catch-the-early-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Catch the early join
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-all-three" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run all three
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#find-the-files-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Find the files again
       </span>
     </span>
   </a>
@@ -2070,10 +2136,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#validate-the-tree" class="md-nav__link">
+  <a href="#check-that-nothing-is-out-of-place" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Validate the tree
+        Check that nothing is out of place
       </span>
     </span>
   </a>
@@ -2103,10 +2169,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-next-gap-outputs-the-data-decides" class="md-nav__link">
+  <a href="#the-next-gap-outputs-you-only-know-from-the-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The next gap: outputs the data decides
+        The next gap: outputs you only know from the data
       </span>
     </span>
   </a>
@@ -2155,48 +2221,170 @@
 
 
 <h1 id="tutorial-a-partitioned-dataset">Tutorial: a partitioned dataset<a class="headerlink" href="#tutorial-a-partitioned-dataset" title="Permanent link">&para;</a></h1>
-<p>New York's taxi commission publishes one file of trips a month. This tutorial splits those
-files into a dataset partitioned by pickup month, and declares its paths <strong>once</strong>. That
-declaration writes the files, finds them again, copies them to a new root and checks the tree. It also shows,
-before anything runs, two mistakes that would lose trips without an error.</p>
-<p>A file published for one month holds a few trips picked up in another. These are the rows each
-monthly file ends up with, from the real green taxi files for January to March 2024:</p>
+<p>You have one file of taxi trips for each month, and you want to group the trips by the month
+they were <em>picked up</em> in. It sounds like the same thing. It isn't, and two reasonable
+ways to write the job lose trips without raising an error.</p>
+<p>This tutorial shows how the trips get lost, and then how wend points to both mistakes from the
+paths alone, before the job has run or read any data.</p>
+<h2 id="the-files-hold-each-others-trips">The files hold each other's trips<a class="headerlink" href="#the-files-hold-each-others-trips" title="Permanent link">&para;</a></h2>
+<p>New York's taxi commission publishes a file for each month. A few of the trips in a file were
+picked up in a different month. So there are two months to keep apart:</p>
+<ul>
+<li>the <strong>published month</strong>, in the name of the input file;</li>
+<li>the <strong>pickup month</strong>, which is a fact about each trip, and decides which output it belongs in.</li>
+</ul>
+<p>Here is a tiny version with nine trips. February's file has one trip picked up in January, and
+March's file has one picked up in February:</p>
 <table>
 <thead>
 <tr>
-<th></th>
-<th style="text-align: right;">2024-01</th>
-<th style="text-align: right;">2024-02</th>
-<th style="text-align: right;">2024-03</th>
+<th>Input file</th>
+<th style="text-align: right;">Picked up in Jan</th>
+<th style="text-align: right;">Picked up in Feb</th>
+<th style="text-align: right;">Picked up in Mar</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>in the order wend plans</td>
+<td>published for January</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>published for February</td>
+<td style="text-align: right;"><strong>1</strong></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>published for March</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"><strong>1</strong></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><strong>Correct output</strong></td>
+<td style="text-align: right;"><strong>4</strong></td>
+<td style="text-align: right;"><strong>3</strong></td>
+<td style="text-align: right;"><strong>2</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The job has two steps:</p>
+<ol>
+<li><strong>Split</strong> each input file by pickup month. Each part goes into a directory for its pickup month.</li>
+<li><strong>Join</strong> the parts in each directory into one output file for that month. Data engineers call
+   this <em>compacting</em>.</li>
+</ol>
+<p>After every file is split, January's directory holds two parts, one from each of two
+input files:</p>
+<div class="language-text highlight"><pre><span></span><code>trips/year=2024/month=01/
+  from-2024-01.csv  3 trips
+  from-2024-02.csv  1 trip
+</code></pre></div>
+<h2 id="two-ways-to-lose-trips">Two ways to lose trips<a class="headerlink" href="#two-ways-to-lose-trips" title="Permanent link">&para;</a></h2>
+<p><strong>Joining too early.</strong> A natural loop handles one month at a time: split January's file, join
+January's directory, then go on to February. But January's directory is not complete yet. When
+February's file is split, its January trip arrives after January's output was written, and the
+output never gets it.</p>
+<p><strong>Overwriting.</strong> Suppose every input file writes its part under one fixed name, such as
+<code>part-0.csv</code>. January's file writes <code>month=01/part-0.csv</code> with three trips. Then February's file
+writes the same <code>month=01/part-0.csv</code> with one trip, and the first three are gone. Splitting every
+file before joining does not help.</p>
+<p>This is how many of the nine trips reach each output file:</p>
+<table>
+<thead>
+<tr>
+<th>How the job is run</th>
+<th style="text-align: right;">Jan output</th>
+<th style="text-align: right;">Feb output</th>
+<th style="text-align: right;">Mar output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct: split every file, then join</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>Joining too early: one month at a time</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>Overwriting: one fixed part name</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+<p>The same happens with the real files for green taxis, January to March 2024. There, February's
+file holds six trips picked up in January, and March's file holds seven picked up in February.
+Again, each number is the trips <em>kept in the output</em> for a pickup month, not the size of an input
+file:</p>
+<table>
+<thead>
+<tr>
+<th>How the job is run</th>
+<th style="text-align: right;">Jan output</th>
+<th style="text-align: right;">Feb output</th>
+<th style="text-align: right;">Mar output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct: split every file, then join</td>
 <td style="text-align: right;">56,555</td>
 <td style="text-align: right;">53,578</td>
 <td style="text-align: right;">57,447</td>
 </tr>
 <tr>
-<td>finishing each month before the next</td>
+<td>Joining too early: one month at a time</td>
 <td style="text-align: right;">56,549</td>
 <td style="text-align: right;">53,571</td>
 <td style="text-align: right;">57,447</td>
 </tr>
 <tr>
-<td>one fixed file name per month</td>
+<td>Overwriting: one fixed part name</td>
 <td style="text-align: right;"><strong>6</strong></td>
 <td style="text-align: right;"><strong>7</strong></td>
 <td style="text-align: right;">57,447</td>
 </tr>
 </tbody>
 </table>
-<p>The page needs Python 3.14 and wend 0.6.1 or later, with no extras. Its examples build on each
-other: run them in order, in an empty directory. They use small stand-in files. The
-<a href="https://github.com/lmmx/wend/tree/master/examples/taxi">full project</a> runs on the real ones.</p>
-<h2 id="make-the-files">Make the files<a class="headerlink" href="#make-the-files" title="Permanent link">&para;</a></h2>
-<p>Each line stands for one trip, by its pickup date. February's file has a trip from January, and
-March's has one from February.</p>
+<ul>
+<li>Joining too early loses exactly the late trips: six from January and seven from February.</li>
+<li>Overwriting keeps <em>only</em> the late trips, because the later file replaced everything before it.</li>
+<li>March is the same in every row because no file after March's is part of the job.</li>
+</ul>
+<p>You don't need wend to do this correctly. Splitting every file first and putting the input's month
+in the part's name is enough, in ordinary Python or in Polars. The hard part is noticing that you
+need both. wend can tell you, from a description of the paths each step reads and writes.</p>
+<h2 id="what-changes-in-your-code">What changes in your code<a class="headerlink" href="#what-changes-in-your-code" title="Permanent link">&para;</a></h2>
+<p>Usually a path is a string made at the moment it is needed:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">part_path</span><span class="p">(</span><span class="n">lake</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="n">file_year</span><span class="p">,</span> <span class="n">file_month</span><span class="p">):</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lake</span><span class="si">}</span><span class="s2">/trips/year=</span><span class="si">{</span><span class="n">year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">/month=</span><span class="si">{</span><span class="n">month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"/from-</span><span class="si">{</span><span class="n">file_year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">file_month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">.csv"</span>
+    <span class="p">)</span>
+</code></pre></div>
+<p>Python can use the string, but it can't tell what the parts mean. With wend, you describe the path
+once, and leave the values as named blanks. You can fill them in to get a path, read them back out
+of a path, or compare two descriptions before any value is known. The last is what finds the two
+mistakes.</p>
+<p>Your own code still does the work of reading and writing the data.</p>
+<p>The rest of this page builds the nine-trip job. It needs Python 3.14 and wend 0.6.1 or later, with
+no extras. Run the examples in order, in an empty directory. The <a href="https://github.com/lmmx/wend/tree/master/examples/taxi">full
+project</a> does the same with the real
+files.</p>
+<h2 id="set-up-the-nine-trips">Set up the nine trips<a class="headerlink" href="#set-up-the-nine-trips" title="Permanent link">&para;</a></h2>
+<p>Each date stands for one trip, by the day it was picked up. The key is the month its file was
+published for:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="n">RAW</span> <span class="o">=</span> <span class="p">{</span>
@@ -2205,35 +2393,44 @@ March's has one from February.</p>
     <span class="p">(</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span> <span class="p">[</span><span class="s2">"2024-02-29"</span><span class="p">,</span> <span class="s2">"2024-03-02"</span><span class="p">,</span> <span class="s2">"2024-03-09"</span><span class="p">],</span>
 <span class="p">}</span>
 </code></pre></div>
-<h2 id="declare-the-layout-once">Declare the layout once<a class="headerlink" href="#declare-the-layout-once" title="Permanent link">&para;</a></h2>
-<p>A <a class="autorefs autorefs-internal" title="            Tree" href="../../reference/api/schema/#wend.schema.Tree"><code>Tree</code></a> names every kind of path in the dataset:</p>
+<h2 id="describe-the-paths-once">Describe the paths once<a class="headerlink" href="#describe-the-paths-once" title="Permanent link">&para;</a></h2>
+<p>A <a class="autorefs autorefs-internal" title="            wend.Param
+
+
+  
+      dataclass
+  " href="../../reference/api/wend/#wend.Param"><code>Param</code></a> is a named blank. The two kinds of month get different names, since they
+are different facts:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dir</span><span class="p">,</span> <span class="n">File</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">T</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">Tree</span>
 
 <span class="n">MONTH</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="s2">"choices"</span><span class="p">:</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">13</span><span class="p">)}</span>
+
+<span class="c1"># The month a file was published for</span>
 <span class="n">file_year</span><span class="p">,</span> <span class="n">file_month</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"file_year"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"file_month"</span><span class="p">,</span> <span class="o">**</span><span class="n">MONTH</span><span class="p">)</span>
+<span class="c1"># The month a trip was picked up in</span>
 <span class="n">year</span><span class="p">,</span> <span class="n">month</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"year"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"month"</span><span class="p">,</span> <span class="o">**</span><span class="n">MONTH</span><span class="p">)</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">Lake</span><span class="p">(</span><span class="n">Tree</span><span class="p">):</span>
+</code></pre></div>
+<p>A <a class="autorefs autorefs-internal" title="            Tree" href="../../reference/api/schema/#wend.schema.Tree"><code>Tree</code></a> lists every kind of file and directory in the dataset:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Lake</span><span class="p">(</span><span class="n">Tree</span><span class="p">):</span>
+    <span class="c1"># The input files</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">File</span><span class="p">(</span>
         <span class="n">P</span><span class="p">(</span><span class="s2">"raw"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">file_year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">file_month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">),</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">optional</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
+    <span class="c1"># One directory for each pickup month, and the parts in it</span>
     <span class="n">month_dir</span> <span class="o">=</span> <span class="n">Dir</span><span class="p">(</span>
         <span class="n">P</span><span class="p">(</span><span class="s2">"trips"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"year=</span><span class="si">{</span><span class="n">year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"month=</span><span class="si">{</span><span class="n">month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
     <span class="n">trips</span> <span class="o">=</span> <span class="n">File</span><span class="p">(</span><span class="n">month_dir</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"from-</span><span class="si">{</span><span class="n">file_year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">file_month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">),</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="c1"># The output files</span>
     <span class="n">monthly</span> <span class="o">=</span> <span class="n">File</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="s2">"monthly"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">),</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="n">lake</span> <span class="o">=</span> <span class="n">Lake</span><span class="p">(</span><span class="n">Param</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">))</span>
 </code></pre></div>
-<ul>
-<li>The month a file was published for and the month a trip was picked up in are different facts,
-  so they are different parameters.</li>
-<li><code>lake</code> is still symbolic. No directory has been chosen.</li>
-</ul>
-<p>The same expression writes a path and reads it back as typed values:</p>
+<p><code>T(t"...")</code> looks like an f-string, but keeps the blanks instead of filling them in. <code>many=True</code>
+says there can be more than one. The dataset's own directory, <code>lake</code>, is a blank as well.</p>
+<p>Filling in the blanks gives a path, and matching a path gives the values back, as integers:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"year"</span><span class="p">:</span> <span class="mi">2024</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"file_year"</span><span class="p">:</span> <span class="mi">2024</span><span class="p">,</span> <span class="s2">"file_month"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">lake</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lake</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">path</span>
@@ -2241,36 +2438,39 @@ March's has one from February.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">lake</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">found</span><span class="p">[</span><span class="s2">"month"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"file_month"</span><span class="p">]</span>
 <span class="go">(1, 2)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">lake</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s2">"data/trips/year=2024/month=1/from-2024-02.csv"</span><span class="p">))</span>
-<span class="go">None</span>
 </code></pre></div>
-<p><code>month=1</code> is not how this layout writes January, so it does not match.</p>
-<h2 id="say-what-each-step-does">Say what each step does<a class="headerlink" href="#say-what-each-step-does" title="Permanent link">&para;</a></h2>
-<p>A <a class="autorefs autorefs-internal" title="            Step" href="../../reference/api/conditions/#wend.conditions.Step"><code>Step</code></a> declares the paths a step uses:</p>
+<p>That is the late part: picked up in month 1, published in month 2.</p>
+<h2 id="say-what-each-step-reads-and-writes">Say what each step reads and writes<a class="headerlink" href="#say-what-each-step-reads-and-writes" title="Permanent link">&para;</a></h2>
+<p>A <a class="autorefs autorefs-internal" title="            Step" href="../../reference/api/conditions/#wend.conditions.Step"><code>Step</code></a> lists the paths one step of the job uses. It doesn't contain the code that
+does the work:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Absent</span><span class="p">,</span> <span class="n">Exists</span><span class="p">,</span> <span class="n">Listable</span><span class="p">,</span> <span class="n">Readable</span><span class="p">,</span> <span class="n">Step</span>
 
+<span class="c1"># Split one input file by pickup month</span>
 <span class="n">partition</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span>
     <span class="n">src</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">,</span> <span class="n">Readable</span><span class="p">),</span>
     <span class="n">out</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">),</span>
 <span class="p">)</span>
+<span class="c1"># Join the parts of one pickup month</span>
 <span class="n">compact</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span>
     <span class="n">src</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">month_dir</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">Listable</span><span class="p">),</span>
     <span class="n">out</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">monthly</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">),</span>
 <span class="p">)</span>
+<span class="c1"># Delete an input file that is no longer needed</span>
 <span class="n">purge</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span><span class="n">old</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">Absent</span><span class="p">))</span>
 </code></pre></div>
-<p><code>partition</code> splits one raw file by pickup month, <code>compact</code> joins the parts of one month, and
-<code>purge</code> deletes a raw file. Only the data knows which months a raw file holds, so <code>partition</code>
-leaves <code>year</code> and <code>month</code> open.</p>
-<p>The simpler choice is one fixed name in each month's directory:</p>
+<p><code>requires</code> says what must be true of a path before the step runs, and <code>ensures</code> what will be true
+after it. From these, wend knows that <code>partition</code> reads <code>src</code> and writes <code>out</code>.</p>
+<p>You can't say which pickup months an input file holds until you open it. So <code>partition</code> leaves
+<code>year</code> and <code>month</code> blank, which tells wend that it may write to <em>any</em> month.</p>
+<p>Here is the version that overwrites, with a fixed name for every part:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">fixed_name</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span>
     <span class="n">src</span><span class="o">=</span><span class="n">partition</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"src"</span><span class="p">],</span>
     <span class="n">out</span><span class="o">=</span><span class="p">(</span><span class="n">lake</span><span class="o">.</span><span class="n">month_dir</span> <span class="o">/</span> <span class="s2">"part-0.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">),</span>
 <span class="p">)</span>
 </code></pre></div>
-<h2 id="find-collisions-between-runs">Find collisions between runs<a class="headerlink" href="#find-collisions-between-runs" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            wend.relate_runs" href="../../reference/api/wend/#wend.relate_runs"><code>relate_runs</code></a> asks whether two different runs can write one path. Here they
-share a lake and read different files:</p>
+<h2 id="catch-the-overwriting">Catch the overwriting<a class="headerlink" href="#catch-the-overwriting" title="Permanent link">&para;</a></h2>
+<p>Can splitting two <em>different</em> input files write the same path? <a class="autorefs autorefs-internal" title="            wend.relate_runs" href="../../reference/api/wend/#wend.relate_runs"><code>relate_runs</code></a>
+answers that from the descriptions:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Differ</span><span class="p">,</span> <span class="n">Same</span><span class="p">,</span> <span class="n">relate_runs</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">two_files</span> <span class="o">=</span> <span class="n">Same</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">),</span> <span class="n">Differ</span><span class="p">(</span><span class="s2">"file_year"</span><span class="p">,</span> <span class="s2">"file_month"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">fixed_name</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="n">fixed_name</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
@@ -2278,12 +2478,17 @@ share a lake and read different files:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">partition</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="n">partition</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'never'</span>
 </code></pre></div>
-<p>With a fixed name, two files that both hold January trips overwrite each other. With the source
-in the name, no two files ever share a path. That holds for every month, not only for these
-three, provided the values are of builtin types.</p>
-<h2 id="find-what-has-to-wait">Find what has to wait<a class="headerlink" href="#find-what-has-to-wait" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            bind" href="../../reference/api/conditions/#wend.conditions.Step.bind"><code>Step.bind</code></a> fixes what is known about one run. An
-<a class="autorefs autorefs-internal" title="            EffectGraph" href="../../reference/api/effects/#wend.effects.EffectGraph"><code>EffectGraph</code></a> then relates every run to every other:</p>
+<p><code>two_files</code> describes the question: the same dataset, and a different published year or month.</p>
+<ul>
+<li><strong><code>'sometimes'</code></strong>: with the fixed name, two input files can write one path, so one can overwrite
+  the other.</li>
+<li><strong><code>'never'</code></strong>: with the published month in the name, they can't. This covers every
+  possible month, not only these three. It assumes ordinary values, of Python's builtin types.</li>
+</ul>
+<h2 id="catch-the-early-join">Catch the early join<a class="headerlink" href="#catch-the-early-join" title="Permanent link">&para;</a></h2>
+<p>Now list the whole job: three files to split, three months to join and three files to delete.
+<a class="autorefs autorefs-internal" title="            bind" href="../../reference/api/conditions/#wend.conditions.Step.bind"><code>Step.bind</code></a> fills in the blanks that are known in advance, and an
+<a class="autorefs autorefs-internal" title="            EffectGraph" href="../../reference/api/effects/#wend.effects.EffectGraph"><code>EffectGraph</code></a> compares every step's paths with every other's:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend.effects</span><span class="w"> </span><span class="kn">import</span> <span class="n">EffectGraph</span>
 
 
@@ -2294,30 +2499,49 @@ three, provided the values are of builtin types.</p>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"compact </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">compact</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">year</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">month</span><span class="o">=</span><span class="n">m</span><span class="p">)</span>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"purge </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">purge</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"partition </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">partition</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
-    <span class="c1"># An open year in one run is not the year of another: shared=False.</span>
+    <span class="c1"># shared=False: a blank year in one step need not be the blank year in another.</span>
     <span class="k">return</span> <span class="n">EffectGraph</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">existing</span><span class="o">=</span><span class="p">[</span><span class="n">root</span><span class="p">])</span>
 
 
 <span class="n">graph</span> <span class="o">=</span> <span class="n">plan</span><span class="p">(</span><span class="s2">"planned"</span><span class="p">)</span>
 </code></pre></div>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">graph</span><span class="o">.</span><span class="n">dependencies</span><span class="p">()[</span><span class="s2">"compact 2024-01"</span><span class="p">])</span>
+<p>What does joining January have to wait for?</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">needs</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">dependencies</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">needs</span><span class="p">[</span><span class="s2">"compact 2024-01"</span><span class="p">])</span>
 <span class="go">['partition 2024-01', 'partition 2024-02', 'partition 2024-03']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span><span class="o">.</span><span class="n">hazards</span>
-<span class="go">[&lt;partition 2024-01.src before purge 2024-01.old: always&gt;, &lt;partition 2024-02.src before purge 2024-02.old: always&gt;, &lt;partition 2024-03.src before purge 2024-03.old: always&gt;]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span><span class="o">.</span><span class="n">conflicts</span>
-<span class="go">[]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">conflict</span><span class="o">.</span><span class="n">certainty</span> <span class="k">for</span> <span class="n">conflict</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">(</span><span class="s2">"fixed"</span><span class="p">,</span> <span class="n">fixed_name</span><span class="p">)</span><span class="o">.</span><span class="n">conflicts</span><span class="p">]</span>
-<span class="go">['sometimes', 'sometimes', 'sometimes']</span>
+</code></pre></div>
+<p>All three files, not only January's, because any of them may hold January trips. Compare that with
+the month-by-month loop. These are the steps it would leave until after January is joined:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="p">[</span>
+<span class="gp">... </span>    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">y</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">RAW</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"partition"</span><span class="p">,</span> <span class="s2">"compact"</span><span class="p">,</span> <span class="s2">"purge"</span><span class="p">)</span>
+<span class="gp">... </span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">joined</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"compact 2024-01"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">step</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">loop</span><span class="p">[</span><span class="n">joined</span><span class="p">:]</span> <span class="k">if</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">needs</span><span class="p">[</span><span class="s2">"compact 2024-01"</span><span class="p">]]</span>
+<span class="go">['partition 2024-02', 'partition 2024-03']</span>
+</code></pre></div>
+<p>That is the first mistake, found without running anything. <code>graph.order()</code> gives an order that
+waits for every file:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">order</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">order</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">max</span><span class="p">(</span><span class="n">order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="sa">f</span><span class="s2">"partition 2024-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="o">&lt;</span> <span class="n">order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="s2">"compact 2024-01"</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>The graph finds two more things:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">graph</span><span class="o">.</span><span class="n">hazards</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="go">&lt;partition 2024-01.src before purge 2024-01.old: always&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">graph</span><span class="o">.</span><span class="n">conflicts</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="p">(</span><span class="s2">"fixed"</span><span class="p">,</span> <span class="n">fixed_name</span><span class="p">)</span><span class="o">.</span><span class="n">conflicts</span><span class="p">)</span>
+<span class="go">(0, 3)</span>
 </code></pre></div>
 <ul>
-<li><strong>A dependency:</strong> January's compaction waits for <em>every</em> file, since any of them may hold
-  January trips. A loop that finishes one month before the next is wrong.</li>
-<li><strong>A hazard:</strong> a raw file is purged only after it has been split.</li>
-<li><strong>A conflict:</strong> with a fixed name, each pair of files may write one path.</li>
+<li>A <strong>hazard</strong> is a file that must be read before it is deleted. <code>order()</code> respects these too.</li>
+<li>A <strong>conflict</strong> is two steps that may write one path. The good plan has none. With the fixed name,
+  each of the three pairs of input files has one. <code>order()</code> can't fix a conflict, so look at
+  <code>conflicts</code> before you run.</li>
 </ul>
-<p><code>graph.order()</code> is an order that respects the first two.</p>
-<h2 id="see-what-each-mistake-costs">See what each mistake costs<a class="headerlink" href="#see-what-each-mistake-costs" title="Permanent link">&para;</a></h2>
-<p>The work itself is ordinary Python:</p>
+<h2 id="run-all-three">Run all three<a class="headerlink" href="#run-all-three" title="Permanent link">&para;</a></h2>
+<p>The work is ordinary Python. <code>split</code> and <code>write</code> handle the data, and <code>execute</code> runs the steps in
+the order it is given, then counts the trips in each output:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
 
 
@@ -2353,34 +2577,32 @@ three, provided the values are of builtin types.</p>
         <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">Lake</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">monthly</span><span class="o">.</span><span class="n">glob</span><span class="p">()</span>
     <span class="p">}</span>
 </code></pre></div>
+<p>First the planned order, then the month-by-month loop, then the fixed name:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">execute</span><span class="p">(</span><span class="s2">"planned"</span><span class="p">,</span> <span class="n">graph</span><span class="p">,</span> <span class="n">graph</span><span class="o">.</span><span class="n">order</span><span class="p">())</span>
 <span class="go">{1: 4, 2: 3, 3: 2}</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="p">[</span>
-<span class="gp">... </span>    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">y</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">RAW</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"partition"</span><span class="p">,</span> <span class="s2">"compact"</span><span class="p">,</span> <span class="s2">"purge"</span><span class="p">)</span>
-<span class="gp">... </span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">execute</span><span class="p">(</span><span class="s2">"loop"</span><span class="p">,</span> <span class="n">plan</span><span class="p">(</span><span class="s2">"loop"</span><span class="p">),</span> <span class="n">loop</span><span class="p">)</span>
 <span class="go">{1: 3, 2: 2, 3: 2}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">fixed</span> <span class="o">=</span> <span class="n">plan</span><span class="p">(</span><span class="s2">"fixed"</span><span class="p">,</span> <span class="n">fixed_name</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">execute</span><span class="p">(</span><span class="s2">"fixed"</span><span class="p">,</span> <span class="n">fixed</span><span class="p">,</span> <span class="n">fixed</span><span class="o">.</span><span class="n">order</span><span class="p">())</span>
 <span class="go">{1: 1, 2: 1, 3: 2}</span>
 </code></pre></div>
-<p>The planned order keeps all nine trips. The loop loses two and the fixed name loses five, and
-neither raises an error.</p>
-<p><code>order()</code> returns an order for <code>fixed</code> even though its steps conflict: the graph reports a
-conflict, and choosing a winner is up to you. Look at <code>conflicts</code> before you run.</p>
-<h2 id="discover-what-is-there">Discover what is there<a class="headerlink" href="#discover-what-is-there" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            glob" href="../../reference/api/wend/#wend.PathExpr.glob"><code>glob</code></a> finds the files and gives their typed values, and
-<a class="autorefs autorefs-internal" title="            where" href="../../reference/api/wend/#wend.PathExpr.where"><code>where</code></a> filters them. These parts hold trips from outside their file's
-month:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">spilled</span> <span class="o">=</span> <span class="n">Lake</span><span class="p">(</span><span class="s2">"planned"</span><span class="p">)</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"month"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">m</span><span class="p">[</span><span class="s2">"file_month"</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">spilled</span><span class="o">.</span><span class="n">glob</span><span class="p">():</span>
-<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"month"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"file_month"</span><span class="p">],</span> <span class="n">m</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-<span class="go">1 2 planned/trips/year=2024/month=01/from-2024-02.csv</span>
-<span class="go">2 3 planned/trips/year=2024/month=02/from-2024-03.csv</span>
+<p>These are the three rows of the nine-trip table. The planned order keeps all nine trips. The loop
+loses two and the fixed name loses five, and neither raises an error.</p>
+<h2 id="find-the-files-again">Find the files again<a class="headerlink" href="#find-the-files-again" title="Permanent link">&para;</a></h2>
+<p>The descriptions that wrote the files can also find them. <a class="autorefs autorefs-internal" title="            glob" href="../../reference/api/wend/#wend.PathExpr.glob"><code>glob</code></a> looks through
+the directory and gives each file's values, and <a class="autorefs autorefs-internal" title="            where" href="../../reference/api/wend/#wend.PathExpr.where"><code>where</code></a> keeps the ones you
+want. These parts hold the late trips, where the pickup month and the published month differ:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">late</span> <span class="o">=</span> <span class="n">Lake</span><span class="p">(</span><span class="s2">"planned"</span><span class="p">)</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"month"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">m</span><span class="p">[</span><span class="s2">"file_month"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">late</span><span class="o">.</span><span class="n">glob</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">"picked up in"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"month"</span><span class="p">],</span> <span class="s2">"published in"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"file_month"</span><span class="p">],</span> <span class="n">m</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+<span class="go">picked up in 1 published in 2 planned/trips/year=2024/month=01/from-2024-02.csv</span>
+<span class="go">picked up in 2 published in 3 planned/trips/year=2024/month=02/from-2024-03.csv</span>
 </code></pre></div>
+<p>There is no regular expression to keep in step with the code that writes the names.</p>
 <h2 id="copy-the-dataset-to-another-root">Copy the dataset to another root<a class="headerlink" href="#copy-the-dataset-to-another-root" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a> puts the layout under another root, and a
-<a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a> between the two maps each file to its new path and back. This copies the files and leaves the old tree:</p>
+<p><a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a> gives the same description under another directory. A
+<a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a> pairs the two, so it can turn each old path into the new one, and back. This
+copies the files and leaves the old ones in place:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lens</span>
@@ -2395,11 +2617,12 @@ month:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">move</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="s2">"archive/monthly/2024-01.csv"</span><span class="p">))</span>
 <span class="go">planned/monthly/2024-01.csv</span>
 </code></pre></div>
-<p>A lens can also map between two spellings. The full project takes a tree Polars wrote, with
-<code>month=1</code>, into this layout.</p>
-<h2 id="validate-the-tree">Validate the tree<a class="headerlink" href="#validate-the-tree" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            validate" href="../../reference/api/schema/#wend.schema.Tree.validate"><code>validate</code></a> compares a directory with the schema. First as copied,
-then with an interrupted write and a directory from a tool that spells months its own way:</p>
+<p>A lens can also translate between two ways of naming files. Polars writes January's directory as
+<code>month=1</code>, not <code>month=01</code>, and the full project uses a lens to bring its files into this dataset.</p>
+<h2 id="check-that-nothing-is-out-of-place">Check that nothing is out of place<a class="headerlink" href="#check-that-nothing-is-out-of-place" title="Permanent link">&para;</a></h2>
+<p><a class="autorefs autorefs-internal" title="            validate" href="../../reference/api/schema/#wend.schema.Tree.validate"><code>validate</code></a> compares what is on disk with the description of the
+dataset. The copy is fine at first. Then add a leftover from an interrupted write, and a directory
+from a tool that writes <code>month=1</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">Lake</span><span class="p">(</span><span class="s2">"archive"</span><span class="p">)</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span><span class="o">.</span><span class="n">ok</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">Path</span><span class="p">(</span><span class="s2">"archive/trips/year=2024/month=01/from-2024-01.csv.tmp"</span><span class="p">)</span><span class="o">.</span><span class="n">touch</span><span class="p">()</span>
@@ -2410,13 +2633,13 @@ then with an interrupted write and a directory from a tool that spells months it
 <span class="go">  &lt;extra 'archive/trips/year=2024/month=01/from-2024-01.csv.tmp' [month_dir]&gt;</span>
 </code></pre></div>
 <h2 id="do-you-need-wend-for-this">Do you need wend for this?<a class="headerlink" href="#do-you-need-wend-for-this" title="Permanent link">&para;</a></h2>
-<p>Not for these three files. Read them all at once and let Polars write the partitions
-(<code>write_parquet</code> with <code>partition_by=["year", "month"]</code>), and neither mistake can happen. The full
-project does this too, and gets the same row counts. That stops being enough when files
-arrive over time, when they are too large for one pass, or when several jobs share the tree. Then
-each file is a run of its own, and runs can collide or start too early.</p>
-<p>The fix for those runs is short in pathlib as well: split every file before compacting any, and
-put the source in the file name. What wend adds is saying that both are needed.</p>
+<p>Not for these three files. Polars can read them all at once and write one directory for each
+pickup month (<code>write_parquet</code> with <code>partition_by=["year", "month"]</code>), and then neither mistake can
+happen. The full project does this too, and gets the same counts. That stops being enough when
+files arrive over time, when they are too large to read together, or when several jobs write to
+the same dataset. Then each file is handled on its own, and the two mistakes are possible again.</p>
+<p>The fix is short in pathlib as well: split every file before joining any, and put the published
+month in the part's name. What wend adds is saying that both are needed.</p>
 <p>The project includes a careful
 <a href="https://github.com/lmmx/wend/blob/master/examples/taxi/baseline.py">pathlib and regex version</a>,
 whose tests check that the two write, read and reject the same paths:</p>
@@ -2430,28 +2653,28 @@ whose tests check that the two write, read and reject the same paths:</p>
 </thead>
 <tbody>
 <tr>
-<td>Places that spell each layout</td>
+<td>Places you write each path's pattern</td>
 <td>one</td>
 <td>three: an f-string, a regex and a glob</td>
 </tr>
 <tr>
-<td>Bad padding, month 13, misfiled raw files</td>
+<td><code>month=1</code>, month 13, or an input file in the wrong place</td>
 <td>rejected</td>
 <td>rejected, by formatting each parsed path again</td>
 </tr>
 <tr>
-<td>Two runs writing one path</td>
-<td>found from the declarations</td>
+<td>Two input files writing one path</td>
+<td>found from the declared paths</td>
 <td>found before writing only by reading every raw file, or as the second write starts, with <code>open(path, "x")</code></td>
 </tr>
 <tr>
-<td>What has to wait</td>
-<td>derived</td>
-<td>up to the author</td>
+<td>Which steps have to wait</td>
+<td>worked out for you</td>
+<td>up to you to notice</td>
 </tr>
 <tr>
 <td>False alarms</td>
-<td>possible: runs that <em>might</em> meet are kept apart</td>
+<td>possible: steps that <em>might</em> touch one path are kept apart</td>
 <td>none, for the data it read</td>
 </tr>
 <tr>
@@ -2463,25 +2686,28 @@ whose tests check that the two write, read and reject the same paths:</p>
 </table>
 <p>Other tools cover parts of this:</p>
 <ul>
-<li><strong>Polars</strong> <a href="https://docs.pola.rs/user-guide/io/hive/">writes and reads</a> trees partitioned like
-  this one.</li>
+<li><strong>Polars</strong> <a href="https://docs.pola.rs/user-guide/io/hive/">writes and reads</a> datasets split into
+  directories like this one.</li>
 <li><strong>Snakemake</strong> derives dependencies from <a href="https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html">file patterns</a>,
   refuses to choose between two rules that can make one file, and has <em>checkpoints</em> for outputs
   that are not known before a job runs. It also runs the jobs, which wend does not.</li>
 </ul>
 <h2 id="what-wend-promises-here">What wend promises here<a class="headerlink" href="#what-wend-promises-here" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>It reasons about declarations, not code.</strong> Had <code>partition</code> said that a file holds only its
-  own month, wend would have called the loop safe. Nothing checks that a step does only
-  what it declares.</li>
-<li><strong>It covers the runs you list.</strong> March's total is short of any March trips in April's file.</li>
+<li><strong>It believes what you tell it.</strong> wend compares the paths you declare and never looks at your
+  code. Had <code>partition</code> said that a file holds only its own month's trips, wend would have called
+  the loop safe.</li>
+<li><strong>It covers the steps you list.</strong> April's file may hold March trips. It isn't in this job, so
+  March's output doesn't have them.</li>
 <li><strong>It compares paths as text.</strong> A symlink can give one file two names.</li>
 <li><strong><code>validate</code> looks at names, not contents,</strong> at the moment it runs.</li>
 </ul>
 <p><a href="../../concepts/effects/">Effects</a> has the detail.</p>
-<h2 id="the-next-gap-outputs-the-data-decides">The next gap: outputs the data decides<a class="headerlink" href="#the-next-gap-outputs-the-data-decides" title="Permanent link">&para;</a></h2>
-<p>wend can <em>plan</em> a step whose outputs depend on the data, but not <em>run</em> one. A <code>Step</code> has to know
-all its paths on entry, and <code>partition</code> does not know its months yet:</p>
+<h2 id="the-next-gap-outputs-you-only-know-from-the-data">The next gap: outputs you only know from the data<a class="headerlink" href="#the-next-gap-outputs-you-only-know-from-the-data" title="Permanent link">&para;</a></h2>
+<p>A <code>Step</code> can also check its paths for you: that its inputs are there before it starts, and its
+outputs after it ends. <code>execute</code> uses this for <code>compact</code> and <code>purge</code>, with <code>with step() as p</code>. It
+can't for <code>partition</code>, because a <code>Step</code> has to know all its paths before it starts, and the pickup
+months are only known once the file is open:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">partition</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="s2">"planned"</span><span class="p">,</span> <span class="n">file_year</span><span class="o">=</span><span class="mi">2024</span><span class="p">,</span> <span class="n">file_month</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">  </span><span class="c">...</span>
@@ -2496,10 +2722,11 @@ all its paths on entry, and <code>partition</code> does not know its months yet:
 recorded for you. You can do both by hand, one part at a time, with
 <a class="autorefs autorefs-internal" title="            confirm" href="../../reference/api/wend/#wend.PathExpr.confirm"><code>confirm</code></a> and <a class="autorefs autorefs-internal" title="            record" href="../../reference/api/lineage/#wend.lineage.Ledger.record"><code>Ledger.record</code></a>. The full
 project confirms each part. Snakemake's checkpoints address the same problem in a workflow engine.</p>
-<p>An <a href="https://github.com/lmmx/wend/pull/169">experimental design</a> lets a run name each output as
-the data reveals it. At the end, the run lists each file it named and whether it was produced, kept
-or could not be verified. That list lives in memory and is not a saved log. The design is <strong>not part of any release</strong>,
-its names and rules may change, and nothing on this page uses it.</p>
+<p>An <a href="https://github.com/lmmx/wend/pull/169">experimental design</a> lets a step
+name each output once it has seen the data. At the end, it lists each file it named and whether the
+file was produced, kept or could not be verified. That list lives in memory and is not a saved log.
+The design is <strong>not part of any release</strong>, its names and rules may change, and nothing on this page
+uses it.</p>
 <h2 id="next">Next<a class="headerlink" href="#next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../concepts/relations/">Relations</a> and <a href="../../concepts/effects/">Effects</a>: how wend compares

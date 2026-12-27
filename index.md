@@ -4,17 +4,24 @@ Symbolic, typed, invertible filesystem paths built from Python t‑strings (3.14
 
 A wend expression records *how* a path is built — which parts are literal, which are parameters, how values are formatted — instead of collapsing it to a string. The same expression can be resolved, partially bound, transformed structurally, matched against concrete paths, used to discover files on disk, compiled for batch resolution, and inferred from an existing directory tree.
 
-## One schema for a whole dataset
+## Find lost data before a job runs
 
-New York's taxi commission publishes a file of green taxi trips each month, and the files hold a few trips from other months. Split them into a dataset partitioned by pickup month, and two ordinary choices lose trips without an error:
+New York's taxi commission publishes a file of trips for each month. A few trips in each file were *picked up* in another month: February 2024's file of green taxi trips has six from January, and March's has seven from February. Suppose you want one output file for each **pickup** month. You split each input file into parts by pickup month, then join the parts for each month.
 
-| rows in each monthly file | 2024-01 | 2024-02 | 2024-03 |
+Two reasonable ways to write that lose trips, without an error:
+
+- **Joining too early.** Handle one month at a time, and January's output is written before February's file has added its six January trips.
+- **Overwriting.** Give every part the same name, `part-0.parquet`, and February's six January trips replace the ones January's file wrote.
+
+This is how many trips each output file keeps:
+
+| How the job is run | Jan output | Feb output | Mar output |
 | --- | ---: | ---: | ---: |
-| in the order wend plans | 56,555 | 53,578 | 57,447 |
-| finishing each month before the next | 56,549 | 53,571 | 57,447 |
-| one fixed file name per month | **6** | **7** | 57,447 |
+| Correct: split every file, then join | 56,555 | 53,578 | 57,447 |
+| Joining too early: one month at a time | 56,549 | 53,571 | 57,447 |
+| Overwriting: one fixed part name | **6** | **7** | 57,447 |
 
-The declared paths show both, before anything runs: that January's monthly file has to wait for every source file, and that two source files may write one path. This is the second question:
+You can write the correct job without wend. What wend does is find both mistakes from a description of the paths, before the job runs. Here `year` and `month` are when a trip was picked up, and `file_year` and `file_month` are the month in the input file's name:
 
 ```python
 from wend import Differ, P, Param, Same, T, relate_runs
@@ -30,6 +37,8 @@ named = month_dir / T(t"from-{file_year:04d}-{file_month:02d}.parquet")
 two_files = Same("lake"), Differ("file_year", "file_month")
 ```
 
+Can two different input files write the same part?
+
 ```pycon
 >>> relate_runs(fixed, fixed, *two_files).same
 'sometimes'
@@ -37,7 +46,9 @@ two_files = Same("lake"), Differ("file_year", "file_month")
 'never'
 ```
 
-`'never'` holds for every month, for values of builtin types. The same schema then finds the dataset's files with their typed values, maps them to another root and validates the tree. The [tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>) does all of it, the waiting included, and says when pathlib or Polars alone is enough. wend reasons about the paths a step declares. It does not check what the step's code does.
+With the fixed name they sometimes can, so one may overwrite the other. With the input's month in the name they never can, for any month and values of builtin types.
+
+The [tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>) builds this job with nine trips. It also has wend work out that January's output must wait for all three input files, and uses the same description to find, copy and check the files. wend compares the paths you declare. It does not check what your code does.
 
 ## One expression, both ways
 

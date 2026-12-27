@@ -143,7 +143,7 @@ wend.errors.MissingPathError: 'data/train/chunk_0002.parquet' does not exist (re
 
 ## Next
 
-- [Tutorial: a partitioned dataset](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): use one schema for a whole dataset, and find the runs that would lose data before any of them starts.
+- [Tutorial: a partitioned dataset](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): describe a whole dataset once, and find two mistakes that would lose data before the job runs.
 - [How wend works](<https://lmmx.github.io/wend/concepts/index.md>): the idea behind these operations, and what else an expression can do.
 - [Parameters](<https://lmmx.github.io/wend/concepts/parameters/index.md>): the four kinds of parameter, and why `split` cannot be bound to `../etc`.
 - [Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/index.md>): what happens when a path can be read more than one way.

@@ -29,6 +29,7 @@ on:
       - "docs/conftest.py"
       - "docs/scripts/**"
       - "docs/site/**"
+      - "examples/taxi/**"
       - "src/wend/**"
       - "zensical.toml"
   workflow_dispatch:
@@ -94,6 +95,12 @@ jobs:
         run: uv run --no-project -p 3.14 python docs/scripts/check_site.py
       - name: Run the examples in the pages
         run: uv run -p 3.14 pytest docs
+      # The tutorial promises what a released wend does, so its project and its page also
+      # run on the release examples/taxi/pyproject.toml pins, not on this source.
+      - name: Run the tutorial on the released wend
+        run: |
+          uv run --project examples/taxi -p 3.14 --group test pytest examples/taxi
+          uv run --project examples/taxi -p 3.14 --group test pytest docs/site/tutorial
       - uses: actions/upload-artifact@v4
         with:
           name: site

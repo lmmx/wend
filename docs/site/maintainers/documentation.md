@@ -54,6 +54,11 @@ directory. A `pycon` block is a doctest, so its output must match. A block whose
 string contains `notest` is skipped. A fenced block inside an HTML comment runs but is not
 shown, which suits setup such as creating the files an example reads.
 
+The tutorial is about a released wend. The workflow also runs its page and its project,
+`examples/taxi`, on the version that project pins from PyPI. The project's tests check that
+the row counts on the page are those in its `output.txt`, which `pipeline.py` prints from
+the real files. After a release, change the pin and run both again.
+
 ## Agents and llms.txt
 
 The `llmstxt` plugin writes `llms.txt` (an index of the pages, with their descriptions),

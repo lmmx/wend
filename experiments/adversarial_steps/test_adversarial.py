@@ -239,7 +239,7 @@ def test_m2_attacks_against_converged_successor() -> None:
     assert by_id["M2-D-doubt-by-port-and-since-ports"].classification == "defended"
     assert by_id["M2-E-head-param-key-warning"].classification == "defended"
     assert by_id["M2-F-resting-on-atomicity"].classification == "defended"
-    assert by_id["M2-F7-resting-on-whole-manifest-scope"].classification == "limitation"
+    assert by_id["M2-F7-resting-on-whole-manifest-scope"].classification == "defended"
 
 
 def test_m2_traces_file_matches_builder() -> None:

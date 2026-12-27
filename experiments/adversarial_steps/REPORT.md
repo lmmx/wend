@@ -121,9 +121,9 @@ Retargeted against converged `src/wend/_experimental/successor.py@6a685b01` (loa
 
 ### New Milestone 2 Findings
 
-1. **`M2-F7-resting-on-whole-manifest-scope` (`limitation`)**:
-   - After `whole_pk = history.gather(R_mfw, pk3, [k=1, k=2])` **succeeds**, entering a downstream run with `resting_on=[whole_pk]` fails with `UnsettledError: <Run k=1: sealed> no longer stands: <Run k=2: sealed> may have changed manifest (via manifest)`.
-   - Cause: `resting_on=` checks every port of `whole.receipts` (`dict.fromkeys(r.run.runs.step.paths, _CHANGES)`), rather than scoping each `Whole` to `{gathered_port, *_inputs()}`.
+1. **`M2-F7-resting-on-whole-manifest-scope` (fixed in `successor.py@972a4089`)**:
+   - On `6a685b01`, entering a downstream run with `resting_on=[whole_pk]` after `gather(R_mfw, pk3, [k=1, k=2])` succeeded failed with `UnsettledError: ... may have changed manifest (via manifest)` because `resting_on=` checked all ports of `whole.receipts` instead of `{whole.port, *_inputs()}`.
+   - Fixed in `972a4089` via `Whole.port: str | None = None`; `M2-F7` now passes as `defended`.
 2. **Implicit `_makes=True` footgun on `requires(File, Writable).ensures(File, Exists)`**:
    - Omitting `Exists` from `requires` causes Wend to infer verb `'create'`, making `_makes=True`, which skips R7.5 (`_origins`) even on an append-only file. Declare `requires(File, Exists, Writable).ensures(File, Exists)` (`verbs=['write']`, `_makes=False`) for genuinely non-`makes` append-only manifests.
 

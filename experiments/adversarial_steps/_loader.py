@@ -83,22 +83,24 @@ def load_successor_m2(
     source: str | None = None,
     *,
     module_name: str = "_wend_successor_m2",
-    rev: str = "6a685b01",
+    rev: str = "972a4089",
 ) -> types.ModuleType:
     """Load converged M2 ``successor.py`` (or mutated ``source``).
 
     Uses ``src/wend/_experimental/successor.py`` when it already carries the M2
-    ``Doubt.by_port`` surface (post-merge); otherwise reads ``rev`` via ``git show``
-    so this branch stays strictly scoped to ``experiments/adversarial_steps/``.
+    ``Doubt.by_port`` surface and scoped ``Whole.port`` (post-merge); otherwise
+    reads ``rev`` via ``git show`` so this branch stays strictly scoped to
+    ``experiments/adversarial_steps/``.
     """
     import subprocess
 
     live_path = HERE.parent.parent / "src" / "wend" / "_experimental" / "successor.py"
+    live_text = live_path.read_text(encoding="utf-8") if live_path.exists() else ""
     if source is not None:
         code = source
         origin = str(live_path)
-    elif live_path.exists() and "by_port: str" in live_path.read_text(encoding="utf-8"):
-        code = live_path.read_text(encoding="utf-8")
+    elif "by_port: str" in live_text and "port: str | None = None" in live_text:
+        code = live_text
         origin = str(live_path)
     else:
         code = subprocess.check_output(
@@ -116,13 +118,14 @@ def load_successor_m2(
     return mod
 
 
-def successor_m2_source(rev: str = "6a685b01") -> str:
+def successor_m2_source(rev: str = "972a4089") -> str:
     """Return raw source text of converged M2 ``successor.py``."""
     import subprocess
 
     live_path = HERE.parent.parent / "src" / "wend" / "_experimental" / "successor.py"
-    if live_path.exists() and "by_port: str" in live_path.read_text(encoding="utf-8"):
-        return live_path.read_text(encoding="utf-8")
+    live_text = live_path.read_text(encoding="utf-8") if live_path.exists() else ""
+    if "by_port: str" in live_text and "port: str | None = None" in live_text:
+        return live_text
     return subprocess.check_output(
         ["git", "show", f"{rev}:src/wend/_experimental/successor.py"], text=True
     )

@@ -494,6 +494,48 @@ def _open_enum(cls: type[enum.Enum]) -> bool:
     return found is not ours
 
 
+def _compute_domain(
+    p: Param, builtin: bool | None
+) -> tuple[tuple[Any, ...] | None, bool]:
+    used_builtin = False
+    if p.type is bool:
+        values: list[Any] = [False, True]
+    elif isinstance(p.type, type) and issubclass(p.type, enum.Enum):
+        values = list(p.type)
+        if not values or (builtin is not None and _open_enum(p.type)):
+            return None, False
+    elif p.choices is not None:
+        if builtin is not None:
+            if not builtin:
+                return None, False
+            used_builtin = True
+        # In a fixed order, whatever the hash of a string: samples come from it.
+        values = sorted(p.choices, key=lambda v: (type(v).__name__, repr(v)))
+        seen = {(type(v), repr(v)) for v in values}
+        for c in list(values):
+            twins = _twins(c)
+            if twins is None:
+                if builtin is not None:
+                    return None, used_builtin
+                continue
+            for twin in twins:
+                if (type(twin), repr(twin)) not in seen:
+                    seen.add((type(twin), repr(twin)))
+                    values.append(twin)
+        if p.type is not None:
+            values = [v for v in values if isinstance(v, p.type)]
+    else:
+        return None, False
+    return (tuple(values) if len(values) <= MAX_DOMAIN else None), used_builtin
+
+
+@functools.lru_cache(maxsize=2048)
+def _cached_domain(
+    p: Param, builtin: bool | None
+) -> tuple[tuple[Any, ...] | None, bool]:
+    return _compute_domain(p, builtin)
+
+
 def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
     """Every value ``p`` accepts, when they are few and known.
 
@@ -509,35 +551,14 @@ def _domain(p: Param, assumed: _Assumed | None = None) -> list[Any] | None:
     known are returned, all or not, for searches, which verify what they find
     by rendering.
     """
-    if p.type is bool:
-        values: list[Any] = [False, True]
-    elif isinstance(p.type, type) and issubclass(p.type, enum.Enum):
-        values = list(p.type)
-        if not values or (assumed is not None and _open_enum(p.type)):
-            return None
-    elif p.choices is not None:
-        if assumed is not None:
-            if not assumed.builtin:
-                return None
-            assumed.used.add("builtin_values")
-        # In a fixed order, whatever the hash of a string: samples come from it.
-        values = sorted(p.choices, key=lambda v: (type(v).__name__, repr(v)))
-        seen = {(type(v), repr(v)) for v in values}
-        for c in list(values):
-            twins = _twins(c)
-            if twins is None:
-                if assumed is not None:
-                    return None
-                continue
-            for twin in twins:
-                if (type(twin), repr(twin)) not in seen:
-                    seen.add((type(twin), repr(twin)))
-                    values.append(twin)
-        if p.type is not None:
-            values = [v for v in values if isinstance(v, p.type)]
-    else:
-        return None
-    return values if len(values) <= MAX_DOMAIN else None
+    builtin = None if assumed is None else assumed.builtin
+    try:
+        values, used_builtin = _cached_domain(p, builtin)
+    except TypeError:
+        values, used_builtin = _compute_domain(p, builtin)
+    if used_builtin and assumed is not None:
+        assumed.used.add("builtin_values")
+    return None if values is None else list(values)
 
 
 def _environments(
@@ -1316,6 +1337,26 @@ def _overlap(
             else "no shapes of the two intersect"
         )
         return Overlap("no", reason=why, assumptions=assumptions)
+    # Fast path: verify candidates produced directly by the shape solver before
+    # spending up to 96 render() calls on sample values. Any path checked here
+    # is remembered so the fallback loop below neither loses witnesses nor
+    # repeats failed _readings() calls.
+    inverted = True
+    checked_solved: set[str] = set()
+    if candidates:
+        for path in list(candidates)[: witnesses * 4]:
+            checked_solved.add(path)
+            ra = _readings(a, path, 8)
+            rb = _readings(b, path, 8)
+            if ra is None or rb is None:
+                inverted = False
+                continue
+            for u in ra:
+                for v in rb:
+                    if all(u[k] == v[k] and type(u[k]) is type(v[k]) for k in common):
+                        return Overlap(
+                            "yes", Witness(path, u, v), "a witness renders from both"
+                        )
     # Candidates rendered from sample values carry the binding that renders
     # them, so they need no matching on that side. With shared bindings, both
     # sides rendered from one environment are compared directly.
@@ -1347,13 +1388,14 @@ def _overlap(
                     "one binding renders the same path from both",
                 )
     # YES needs a verified witness; it does not depend on any assumption.
-    inverted = True
     # Sampled candidates first: their texts come from real values, so the
     # witness reads naturally; then the shortest texts the shapes allow.
     ordered = [c for c in candidates if c in known] + [
         c for c in candidates if c not in known
     ]
     for path in ordered[: witnesses * 4]:
+        if path in checked_solved and path not in known:
+            continue
         ka, kb = known.get(path, (None, None))
         ra = [ka] if ka is not None else _readings(a, path, 8)
         rb = [kb] if kb is not None else _readings(b, path, 8)

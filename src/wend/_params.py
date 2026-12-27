@@ -288,9 +288,27 @@ def _same_choices(a: frozenset[Any] | None, b: frozenset[Any] | None) -> bool:
     return True
 
 
+def _choice_sort_key(value: Any) -> tuple[int, Any, str]:
+    """Sort key putting bools, finite numbers, and other values in clean order."""
+    if isinstance(value, bool):
+        return (0, int(value), show(value))
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and value != value:  # NaN
+            return (2, 0, show(value))
+        return (1, value, show(value))
+    return (2, 0, show(value))
+
+
+def _sort_choices(choices: frozenset[Any]) -> list[Any]:
+    """Choices in deterministic, numerically ordered display order."""
+    return sorted(choices, key=_choice_sort_key)
+
+
 def _show_choices(choices: frozenset[Any]) -> str:
-    """The choices as a set display, sorted by repr so it is deterministic."""
-    return "{" + ", ".join(sorted(map(show, choices))) + "}" if choices else "set()"
+    """The choices as a set display, sorted numerically then by repr."""
+    return (
+        "{" + ", ".join(map(show, _sort_choices(choices))) + "}" if choices else "set()"
+    )
 
 
 def _is_choice(value: Any, choices: frozenset[Any]) -> bool:

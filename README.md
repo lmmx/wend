@@ -25,6 +25,12 @@ uv pip install "wend[pydantic]"  # path fields for Pydantic models
 uv pip install "wend[fsspec]"  # discovery and inference on object stores
 ```
 
+## Tutorial
+
+[A partitioned dataset](https://lmmx.github.io/wend/tutorial/taxi-dataset/): one path schema
+splits New York's taxi files by pickup month, shows before running which steps collide or must
+wait, then discovers, moves and validates the files.
+
 ## Requirements
 
 - Python 3.14+ (t-strings, PEP 750)

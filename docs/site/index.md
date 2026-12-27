@@ -22,6 +22,49 @@ expression can be resolved, partially bound, transformed structurally, matched a
 concrete paths, used to discover files on disk, compiled for batch resolution, and
 inferred from an existing directory tree.
 
+## One schema for a whole dataset
+
+New York's taxi commission publishes a file of green taxi trips each month, and the
+files hold a few trips from other months. Split them into a dataset partitioned by pickup
+month, and two ordinary choices lose trips without an error:
+
+| rows in each monthly file | 2024-01 | 2024-02 | 2024-03 |
+|---|---:|---:|---:|
+| in the order wend plans | 56,555 | 53,578 | 57,447 |
+| finishing each month before the next | 56,549 | 53,571 | 57,447 |
+| one fixed file name per month | **6** | **7** | 57,447 |
+
+wend finds both from the declared paths, before anything runs. Here it asks whether two
+different source files can ever write one path:
+
+```python
+from wend import Differ, P, Param, Same, T, relate_runs
+
+lake = Param("lake")
+year, month = Param("year", type=int), Param("month", type=int)
+file_year, file_month = Param("file_year", type=int), Param("file_month", type=int)
+
+month_dir = P(lake) / T(t"year={year:04d}") / T(t"month={month:02d}")
+fixed = month_dir / "part-0.parquet"
+named = month_dir / T(t"from-{file_year:04d}-{file_month:02d}.parquet")
+
+two_files = Same("lake"), Differ("file_year", "file_month")
+```
+
+```pycon
+>>> relate_runs(fixed, fixed, *two_files).same
+'sometimes'
+>>> relate_runs(named, named, *two_files).same
+'never'
+```
+
+The same schema then finds the dataset's files with their typed values, moves them to another
+root and validates the tree. The [tutorial](tutorial/taxi-dataset.md) does all of it, and
+compares it with pathlib and regexes. wend reasons about the paths a step declares. It does
+not check what the step's code does.
+
+## One expression, both ways
+
 <!--
 ```python
 from pathlib import Path
@@ -77,6 +120,7 @@ None
 
 - [Quickstart](getting-started/quickstart.md): build, render, match and glob one
   expression, in about ten minutes.
+- [Tutorial](tutorial/taxi-dataset.md): plan, write, move and validate a partitioned dataset.
 - [How wend works](concepts/index.md): the idea behind the library, and a map of the
   concept pages.
 
@@ -101,6 +145,7 @@ of a DataFrame.
 | find the paths that exist | [`glob`][wend.PathExpr.glob], [unions][wend.PathUnion], [queries][wend.Query] |
 | keep its relation to other paths | [`rebase`][wend.PathExpr.rebase], [`sibling`][wend.PathExpr.sibling], [`cousin`][wend.PathExpr.cousin] |
 | say what must be true when it is used | [conditions][wend.conditions], [`Step`][wend.Step] |
+| find which runs collide or must wait | [`relate_runs`][wend.relate_runs], [`EffectGraph`][wend.effects.EffectGraph] |
 | map one tree onto another | [`Lens`][wend.Lens] |
 | describe a whole project | [`Tree`][wend.schema.Tree] |
 | recover it from an existing tree | [`infer`][wend.infer.infer] |

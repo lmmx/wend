@@ -51,4 +51,6 @@ On an earlier Python, `t"..."` is a syntax error.
 ## Next
 
 - [Quickstart](quickstart.md): build, render, match and glob one expression.
+- [Tutorial](../tutorial/taxi-dataset.md): one schema for a partitioned dataset, from planning
+  its runs to validating its files.
 - [API reference](../reference/index.md): which modules need which extra.

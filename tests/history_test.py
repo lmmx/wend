@@ -1691,3 +1691,61 @@ def test_a_different_output_can_name_another_keys_file() -> None:
     other = (P(root) / T(t"a{k}.csv")).ensures(File, Exists)
     with pytest.raises(ValueError, match="shared_outputs"):
         Runs(Step(first=first, other=other), key=["k"])
+
+
+@pytest.mark.parametrize("change", ["created", "removed", "absent", "other"])
+def test_a_kept_directory_cannot_be_relabelled(
+    tmp_path: Path, log: Path, change: str
+) -> None:
+    out = (P(root) / "d" / k).ensures(Dir, Exists)
+    runs = Runs(Step(out=out), key=["k"])
+    (tmp_path / "d/x").mkdir(parents=True)
+    with History.open(log, runs) as h:
+        with runs.enter(root=tmp_path, k="x", history=h) as r:
+            r.keep(out)
+    with History.open(log, runs) as h:
+        with pytest.raises(UnsettledError, match="producer"):
+            h.gather(runs, out, of(tmp_path))
+    header, begin, end = map(json.loads, log.read_text().splitlines())
+    end["files"][0][4] = change
+    data = "".join(json.dumps(x) + "\n" for x in (header, begin, end)).encode()
+    log.write_bytes(data)
+    with pytest.raises(UnsettledError, match="change disagrees"):
+        History.open(log, runs)
+    assert log.read_bytes() == data
+
+
+def test_migration_checks_evidence_bindings(tmp_path: Path, log: Path) -> None:
+    original = Path(__file__).with_name("fixtures") / "history-v1.jsonl"
+    header, begin, end, *_ = map(json.loads, original.read_text().splitlines())
+    end["files"][1][3]["k"] = "y"
+    data = "".join(json.dumps(x) + "\n" for x in (header, begin, end)).encode()
+    log.write_bytes(data)
+    dest = tmp_path / "new"
+    with pytest.raises(UnsettledError, match="bindings disagree"):
+        History.migrate_v1(log, dest, copy)
+    assert not dest.exists() and log.read_bytes() == data
+
+
+def test_hidden_production_round_trips_but_cannot_back_a_keep(
+    tmp_path: Path, log: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from wend import history as subject
+
+    out = (P(root) / k).requires(Creatable)
+    create = Runs(Step(dst=out), key=["k"])
+    after = (P(root) / k).ensures(File, Exists)
+    retain = Runs(Step(dst=after), key=["k"])
+    path = tmp_path / "x"
+    look = subject._look
+    with History.open(log, create, retain) as h, monkeypatch.context() as mp:
+        with create.enter(root=tmp_path, k="x", history=h) as run:
+            write(run[out].path)
+            mp.setattr(subject, "_look", lambda p: () if p == path else look(p))
+        assert isinstance(run.receipt.all(out)[0], Produced)
+    settle()
+    with History.open(log, create, retain) as h:
+        with retain.enter(root=tmp_path, k="x", history=h) as run:
+            run.keep(after)
+        with pytest.raises(UnsettledError, match="unverified origin"):
+            h.gather(retain, after, of(tmp_path))

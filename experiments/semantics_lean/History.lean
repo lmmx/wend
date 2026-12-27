@@ -246,7 +246,7 @@ def History.setLatest (h : History) (step key : String) (runId : Nat) :
     List ((String × String) × Nat) :=
   ((step, key), runId) :: h.latest.filter (fun ((s, k), _) => !(s == step && k == key))
 
-/-- Rule R3: compute whether `x` seals cleanly and return `(sealed, endings, wrote)`. -/
+/-- Ownership is supplied by path analysis. Even a shared singleton is unsearched. -/
 def Port.valid (p : Port) : Bool :=
   if p.hasPut then !p.partialInput && (p.owned != p.sharedOutput) && (p.searched == p.owned)
   else !p.sharedOutput && (!p.partialInput || !p.searched)
@@ -256,6 +256,7 @@ theorem shared_never_searched {p : Port} (v : p.valid) (s : p.sharedOutput) :
   simp [Port.valid, s] at v
   exact v.2.2.trans v.2.1.2
 
+/-- R3. The caller checks body success and declared filesystem conditions. -/
 def sealRun (h : History) (x : Run) (named : List NamedEntry)
     (listing : List (String × Option (List String))) :
     Bool × List ReceiptEntry × List String :=
@@ -350,6 +351,17 @@ theorem taken_covers {p : Port} {r : Bool} {ns os : List String} {f : String}
   simp [taken] at t
   simpa [m] using t.2 f o
 
+/-- Complete a successful body with the exact R4 scope of its wholes. -/
+def receipt (h : History) (x : Run) (named : List NamedEntry)
+    (listing : List (String × Option (List String))) (related offered : List String) :
+    Option Run := do
+  let (ok, ends, wrote) := sealRun h x named listing
+  guard ok
+  let covered := x.ports.filterMap fun (p, v) =>
+    let files := named.filterMap fun m => if m.port == p then some m.file else none
+    if taken v (related.contains p) files offered then some p else none
+  return { x with named, endings := some ends, wrote, taken := covered }
+
 def Run.finish (x : Run) := x.ended.getD 0
 def Run.sealTime (x : Run) := x.sealing.getD 0
 def Run.inputs (x : Run) := x.ports.filterMap fun (p, v) => if v.needs then some p else none
@@ -357,6 +369,13 @@ def Run.output (x : Run) (e : ReceiptEntry) : Bool :=
   (x.findPort e.port).any Port.hasPut && x.wrote.contains e.file
 
 def sameKey (x y : Run) := x.step == y.step && x.key == y.key
+
+/-- R5. The step includes its declaration. A key is a rendered identity. -/
+def enter (h : History) (x : Run) : Option History := do
+  guard (x.ports.all (·.2.valid))
+  guard (!h.runs.any fun y => y.id == x.id || (sameKey x y && y.ended.isNone))
+  return { runs := h.runs ++ [x], latest := h.setLatest x.step x.key x.id, clock := x.entered }
+
 
 /-- R7.5. A failed key can also have left *no* file. -/
 def unfinished (h : History) (x : Run) : Bool :=
@@ -420,7 +439,7 @@ def origins (h : History) : Nat → Run → String → Bool
       let cutoff := (last.map Run.finish).getD 0
       let unsafePut := h.runs.any fun y =>
         y.id != x.id && y.began.isSome && y.entered < x.finish &&
-        (y.ended.isNone || y.finish > cutoff) &&
+        (y.ended.isNone || y.finish >= cutoff) &&
         (y.mayPorts m.file Verb.isPut).any fun q =>
           y.ended.isNone || y.finish >= x.sealTime ||
           ((!y.isSealed || y.unsearched.contains q) && (kept || !accounted h y q x.sealTime))
@@ -535,5 +554,38 @@ example : check [attempt 0 .produced, { attempt 1 .produced with endings := none
 example : check [{ attempt 0 .produced with
     named := [{ (attempt 0 .produced).named.head! with after := .seen "other" 5 42 50 }] }]
     = none := by decide +kernel
+
+/-- A writer ending during sealing is a doubt even when it is the latest
+    exact writer, including deep in another run's provenance. -/
+private def copyRun (i : Nat) (src dst : String) (start stop : Int) : Run :=
+  let input : Port := ⟨[src], [.read], true, false, true, true, false, false, true⟩
+  let output : Port := ⟨[dst], [.create], false, true, true, true, false, false, true⟩
+  let m := (attempt 0 .produced).named.head!
+  { (attempt i .produced) with
+    step := dst, entered := start, began := some (start+1),
+    sealing := some (start+2), ended := some stop, ports := [("in",input),("out",output)],
+    named := [{ m with port := "in", file := src, before := sampleLook }, { m with file := dst }],
+    endings := some [⟨"in",src,.observed⟩, ⟨"out",dst,.produced⟩], wrote := [dst] }
+
+private def chain (extra : List Run) : History :=
+  ⟨[attempt 0 .produced, copyRun 1 "f" "b" 5 13] ++ extra ++ [copyRun 3 "b" "c" 14 17],
+    [(("c","k"),3)], 17⟩
+
+private def chainDisk : Snapshot :=
+  ⟨fun _ => sampleLook, fun x p => (x.findPort p).map Port.files⟩
+
+example : gather (chain []) chainDisk "c" "out" ["k"] = some ["c"] := by decide +kernel
+example : gather (chain [attempt 2 .retained]) chainDisk "c" "out" ["k"] = none := by
+  decide +kernel
+example : gather (chain []) { chainDisk with look := fun _ => .none } "c" "out" ["k"] =
+    none := by decide +kernel
+
+private def chunks : Port :=
+  ⟨["0","1","2"], [.read], true, false, false, false, false, true, false⟩
+example : taken chunks true ["0"] ["0","1"] = false := by decide
+example : taken chunks true ["1","0"] ["0","1"] = true := by decide
+example : usedUp [copyRun 1 "f" "b" 5 13] [] "f" sampleLook = false := by decide +kernel
+example : usedUp [copyRun 1 "f" "b" 5 13, copyRun 3 "b" "c" 14 17] [3] "f" sampleLook =
+    true := by decide +kernel
 
 end SemanticsLean.DataSteps

@@ -1519,8 +1519,13 @@ class History:
                 before = (
                     o.port in scope
                     and runs._outputs(o.port)
-                    and (kept or not runs._makes(o.port))
-                    and o.change not in ("absent", "created")
+                    and (
+                        kept
+                        or (
+                            not runs._makes(o.port)
+                            and o.change not in ("absent", "created")
+                        )
+                    )
                 )
                 if o.port not in inputs and not before:
                     continue
@@ -1977,7 +1982,7 @@ class _Log:
         runs: list[Run] = []
         for n, line in enumerate(lines, 1):
             try:
-                obj = json.loads(line, object_pairs_hook=_object)
+                obj = json.loads(line.decode("utf-8"), object_pairs_hook=_object)
                 if not isinstance(obj, dict):
                     raise ValueError("expected a JSON object")
                 if n == 1:
@@ -2084,45 +2089,17 @@ class _Log:
             raise ValueError("invalid ending times")
         run._state = "aborted"
         if "files" in line:
-            outcomes: list[Any] = []
-            for kind, port, path, bindings, change, was, now, *why in line["files"]:
-                found = {k: _value(v) for k, v in bindings.items()}
-                bound = run._bound.paths[port]
-                values = {k: found[k] for k in bound.param_names}
-                if (
-                    str(Path(bound.render(values))) != path
-                    or not Path(path).is_absolute()
-                ):
-                    raise ValueError("file outside the recorded port")
-                for look in (was, now):
-                    if look is not None and (
-                        not isinstance(look, list)
-                        or len(look) not in (0, 2, 5)
-                        or any(type(x) is not int for x in look)
-                    ):
-                        raise ValueError("invalid look")
-                if kind in ("Produced", "Retained") and (
-                    not run.runs._outputs(port)
-                    or not now
-                    or (kind == "Produced" and change not in ("created", "changed"))
-                    or (
-                        kind == "Retained"
-                        and (not was or (len(now) != 2 and change != "unchanged"))
-                    )
-                ):
-                    raise ValueError("invalid output evidence")
-                outcomes.append(
-                    _ENDINGS[kind](
-                        port,
-                        Path(path),
-                        MappingProxyType(found),
-                        change,
-                        None,
-                        None if was is None else tuple(was),
-                        None if now is None else tuple(now),
-                        *why,
-                    )
-                )
+            if not all(
+                isinstance(line[k], list) for k in ("files", "unsearched", "taken")
+            ):
+                raise ValueError("invalid receipt")
+            outcomes = tuple(_read_outcome(run, entry) for entry in line["files"])
+            named = {(o.port, o.path) for o in outcomes}
+            if len(named) != len(outcomes) or any(
+                run.runs._settled(p)
+                for p in run.runs.step.paths.keys() - {o.port for o in outcomes}
+            ):
+                raise ValueError("duplicate or missing file")
             missed = frozenset(line["unsearched"]) | run.runs.shared_outputs
             taken = frozenset(line["taken"])
             if (
@@ -2132,7 +2109,7 @@ class _Log:
                 raise ValueError("invalid unsearched or taken ports")
             run._receipt = Receipt(
                 run,
-                tuple(outcomes),
+                outcomes,
                 missed,
                 taken,
                 history._assumes,
@@ -2140,6 +2117,73 @@ class _Log:
             run._state = "sealed"
         history._end(event, end)
         history._clock = max(history._clock, end)
+
+
+def _read_outcome(run: Run, entry: list[Any]) -> Outcome[Any]:
+    """Replay a named file only if its evidence describes that same file."""
+    kind, port, path, bindings, change, was, now, *why = entry
+    found = {k: _value(v) for k, v in bindings.items()}
+    declared = run.runs.step.paths[port]
+    if found.keys() != declared.param_names or any(
+        not _alike(found[k], run.bindings[k])
+        for k in found.keys() & run.bindings.keys()
+    ):
+        raise ValueError("file bindings disagree with run")
+    if str(Path(declared.render(found))) != path or not Path(path).is_absolute():
+        raise ValueError("file outside the recorded port")
+    for look in (was, now):
+        if look is not None and (
+            not isinstance(look, list)
+            or len(look) not in (0, 2, 5)
+            or any(type(x) is not int for x in look)
+        ):
+            raise ValueError("invalid look")
+    if was is None:
+        possible = {"absent"} if now is None else {"created"}
+    elif now is None:
+        possible = {"removed"}
+    elif not was or not now:
+        possible = {"unknown"}
+    elif len(now) == 2 and was == now:
+        # A retained directory stores identity only, not times or size.
+        possible = {"changed", "unchanged", "unknown"}
+    elif was[:4] != now[:4]:
+        possible = {"changed"}
+    else:
+        possible = {"unchanged", "unknown"} if was == now else {"unknown"}
+    if change not in possible:
+        raise ValueError("change disagrees with recorded looks")
+    output = run.runs._outputs(port)
+    if kind == "Retained":
+        if (
+            not output
+            or not now
+            or was != now
+            or (len(now) != 2 and change != "unchanged")
+        ):
+            raise ValueError("invalid retained file")
+    elif kind == "Produced":
+        if (
+            not output
+            or now is None
+            or change not in ("created", "changed")
+            or (len(now) == 2 and was == now)
+        ):
+            raise ValueError("invalid production")
+    elif kind == "Observed" and output and now is not None:
+        raise ValueError("output was neither produced nor kept")
+    if len(why) != int(kind == "Unverified") or (why and not isinstance(why[0], str)):
+        raise ValueError("invalid ending reason")
+    return _ENDINGS[kind](
+        port,
+        Path(path),
+        MappingProxyType(found),
+        change,
+        None,
+        None if was is None else tuple(was),
+        None if now is None else tuple(now),
+        *why,
+    )
 
 
 _VALUES: dict[str, Callable[[str], Any]] = {

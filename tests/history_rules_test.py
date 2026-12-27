@@ -80,6 +80,7 @@ class Run:
     sealing: int | None = None
     end: int | None = None
     endings: dict[tuple[str, str], str] | None = None
+    after: dict[tuple[str, str], Look] = field(default_factory=dict)
     wrote: set[str] = field(default_factory=set)  # outputs named, and there
     there: set[tuple[str, str]] = field(default_factory=set)
 
@@ -152,6 +153,7 @@ class History:
             if (port.needs or x.only_reads(p)) and set(x.found.get(p, ())) - named:
                 return False
         x.endings = ends
+        x.after = looks
         x.there = {at for at, after in looks.items() if after is not None}
         x.wrote = {f for (p, f), after in looks.items()
                    if x.ports[p].verbs & PUTS and after is not None}  # fmt: skip
@@ -223,8 +225,23 @@ class History:
                     silent = {q for q in silent if kept or not self.accounted(y, q, x)}
                     if y.end and set(may(y, f, PUTS)) & silent:
                         loose.append(y.end)
-                if kept and f not in last:
-                    return False
+                if kept:
+                    if f not in last:
+                        return False
+                    writer = last[f][1]
+                    width = 1 if x.named[p, f]["folder"] else 3
+                    before, after = x.named[p, f]["before"], x.after[p, f]
+                    if not before or not after or before[:width] != after[:width]:
+                        return False
+                    if not any(
+                        g == f
+                        and writer.ports[q].verbs & PUTS
+                        and how in {"produced", "retained"}
+                        and writer.named[q, g]["folder"] == x.named[p, f]["folder"]
+                        and (writer.after[q, g] or [])[:width] == before[:width]
+                        for (q, g), how in (writer.endings or {}).items()
+                    ):
+                        return False
                 if any(end > last.get(f, (0, None))[0] for end in loose):
                     return False
                 for _, y in last.values():
@@ -408,7 +425,7 @@ def steps() -> dict[str, tuple[list[str], object]]:
                                  "two": port([f"n/{k}"], "read", needs=True),
                                  "out": port([f"o/{k}"], "create")}),
         "note": (two, lambda k: {"src": port([f"in/{k}"], "read", needs=True),
-                                 "out": port(["log"], "write", needs=True)}),
+                                 "out": port(["log"], "write", needs=True, searched=False)}),
     }  # fmt: skip
 
 

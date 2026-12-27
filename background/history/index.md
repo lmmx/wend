@@ -43,5 +43,6 @@ These entries record the features built on the normal form, one entry per piece 
 | [Match gaps](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-match-gaps-61.md>) | the last format-spec differences between `render` and `match` |
 | [Filesystem backends](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-fs-backends-62.md>) | the filesystem protocol, fsspec and prefix listing |
 | [Documentation site](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-docs-site-78.md>) | how this site is built, checked and published |
+| [Taxi tutorial](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-taxi-tutorial.md>) | what the tutorial measures, what its review refuted, and what the example cannot do |
 
-The number at the end of each file name is the issue or pull request the entry belongs to.
+The number at the end of a file name, where there is one, is the issue or pull request the entry belongs to.

@@ -877,14 +877,19 @@ when the parent is literal), unless `d` is hidden or ignored as above:
 
 An observed path that no entry matches, and that is not a directory of a
 path some entry matches or names literally, is a stray. Only the topmost
-stray is reported.
+stray is reported, unless `inspect_stray=True`: then a file at any depth below a
+stray directory, not hidden or ignored as above and not reached through a symlinked
+directory, is reported too if it is *misfiled*.
 - A stray is *wrong-kind* if an entry of the other kind matches it.
 - Otherwise it is *misfiled* if its name matches some entry's last segment.
 - Otherwise it is *extra*, reported with the nearest directory entry above it.
 
 A missing path that a wrong-kind stray occupies is reported once, as
 wrong-kind. Paths that several entries match are listed as overlaps, which
-are not problems. Validation reports every problem, not the first.
+are not problems. Validation reports every problem, not the first. A missing,
+misfiled or wrong-kind problem holds its entry's expression, `r / e`, and the values
+that the observed path gives: all of them for a path of the wrong kind, those in the name
+for a misfiled one, and those of the directory for a missing file.
 
 **Scaffolding** is an effect. It creates the directories of directory
 entries and the parent directories of file entries, missing ancestors first.

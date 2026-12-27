@@ -57,9 +57,7 @@ class Lake(Tree):
     month_dir = Dir(
         P("trips") / T(t"year={year:04d}") / T(t"month={month:02d}"), many=True
     )
-    trips = File(
-        month_dir / T(t"from-{file_year:04d}-{file_month:02d}.csv"), many=True
-    )
+    trips = File(month_dir / T(t"from-{file_year:04d}-{file_month:02d}.csv"), many=True)
     monthly = File(P("monthly") / T(t"{year:04d}-{month:02d}.csv"), many=True)
 
 
@@ -212,14 +210,17 @@ def execute(root, graph, order):
             with step() as p:
                 p["old"].unlink()
     return {
-        m["month"]: len(Path(m.path).read_text().split()) for m in Lake(root).monthly.glob()
+        m["month"]: len(Path(m.path).read_text().split())
+        for m in Lake(root).monthly.glob()
     }
 ```
 
 ```pycon
 >>> execute("planned", graph, graph.order())
 {1: 4, 2: 3, 3: 2}
->>> loop = [f"{kind} {y}-{m:02d}" for y, m in RAW for kind in ("partition", "compact", "purge")]
+>>> loop = [
+...     f"{kind} {y}-{m:02d}" for y, m in RAW for kind in ("partition", "compact", "purge")
+... ]
 >>> execute("loop", plan("loop"), loop)
 {1: 3, 2: 2, 3: 2}
 >>> fixed = plan("fixed", fixed_name)

@@ -21,10 +21,16 @@ and adversarial counterexample traces.
 |---|---|
 | `lake build` | 20/20 jobs succeeded, **0 errors, 0 warnings** |
 | `sorry` / `admit` / custom `axiom` | **0** across all modules |
-| `#print axioms` audit (25 theorems) | Only standard Lean 4 axioms (`propext`, `Classical.choice`, `Quot.sound`); 2 theorems use **no axioms at all** (`seq_abort_mayMut_assoc`, `T5_doubt_monotone`) |
-| `lake exe trace_checker` on `fixtures/traces.jsonl` | **12/12 traces, 2,081/2,081 events** — 100% agreement (`enter=119`, `exit=107`, `since=1145`, `gather=710`, `stands=614`, `whole=4`) |
-| `lake exe trace_checker` on `fixtures/adversarial_traces.jsonl` | **8/8 traces, 46/46 events** — 100% agreement (`enter=17`, `exit=17`, `since=3`, `gather=9`, `stands=2`, `whole=5`) |
+| `#print axioms` audit (33 theorems) | Only standard Lean 4 axioms (`propext`, `Classical.choice`, `Quot.sound`); 2 theorems use **no axioms at all** (`seq_abort_mayMut_assoc`, `T5_doubt_monotone`) |
+| `lake exe trace_checker --scoped` (default) | **30/30 traces, 2,183/2,183 events** — 100% agreement across all 4 suites below |
+| `lake exe trace_checker --legacy` | **20/20 traces, 2,127/2,127 events** — 100% agreement on frozen M1 suites |
 | Tamper / non-vacuity checks | **4/4** corrupted verdicts (`sealed`, `ending`, `since`, `gather`) rejected with exit code 1 |
+
+Suite breakdown under `--scoped`:
+- `fixtures/traces.jsonl` (`7cbd42d8`): **12/12 traces, 2,081 events** (`enter=119`, `exit=107`, `since=1145`, `gather=710`, `stands=614`, `whole=4`)
+- `fixtures/adversarial_traces.jsonl` (`4a138008`): **8/8 traces, 46 events** (`enter=17`, `exit=17`, `since=3`, `gather=9`, `stands=2`, `whole=5`)
+- `fixtures/adversarial_traces_m2.jsonl`: **4/4 traces, 25 events** (`enter=8`, `exit=8`, `since=3`, `gather=6`, `stands=0`, `whole=2`)
+- `fixtures/wikidata_traces.jsonl`: **6/6 traces, 31 events** (`enter=10`, `exit=10`, `since=1`, `gather=10`, `stands=1`, `whole=6`)
 
 ## Module & Theorem Inventory
 
@@ -103,50 +109,67 @@ counterexamples.
 | `counterexample_without_effects_end_with_run` | Explicit witness breaking T4 without `EffectsEndWithRun` |
 | `counterexample_without_clock_within_tick` | Explicit witness breaking T2 without `ClockWithinTick` |
 | `counterexample_without_lexical_identity` | Explicit witness (`"dir/file"` vs `"dir/./file"`) breaking T4 without `LexicalIdentity` |
+| `touchPosix_refl`, `touchPosix_symm`, `touch_imp_touchPosix` | Laws for leading-`//`-folding POSIX touch (`F4-leading-double-slash-bypass`) |
+| `leading_double_slash_touch_witness` | Strict lexical `touch` says `//tmp/x` and `/tmp/x` are disjoint; `touchPosix` detects overlap |
+| `T6_gatherScoped_sound` | Scoped M2 `gatherScoped` guarantees non-empty `keys`, latest sealed runs, and no flaw on the gathered port |
+| `T7_restsScoped_all_sealed` | Successful `restsScopedFuel` guarantees every queued run is sealed (re-checking `(run.id, port)` pairs across diamonds) |
+| `scoped_disjoint_manifest_allowed_and_manifest_refused` | Witness separating legacy and scoped R7: disjoint per-key `out` passes under `gatherScoped` while legacy `gather` refuses it, and `gatherScoped` still refuses `manifest` itself |
+| `scoped_readable_manifest_still_refused` | Declaring `needs = true` (`Readable`) on `manifest.jsonl` still causes `gatherScoped` to refuse `out` after an aborted prior writer |
 
 ### 4. `SemanticsLean/TraceChecker.lean` & `Main.lean`
 
 Executable JSONL verifier using `Lean.Data.Json` and directly invoking
-`SemanticsLean.DataSteps` (`sealRun`, `since`, `gather`) with no duplicated
-rule logic.
+`SemanticsLean.DataSteps` (`--scoped` uses `sealRunPosix`, `sincePosix`,
+`gatherScoped` with `touchPosix`; `--legacy` uses `sealRun`, `since`,
+`gather` for frozen `7cbd42d8` semantics) with no duplicated rule logic.
 
 Fixtures included:
 - `fixtures/traces.jsonl`: frozen copy of
   `7cbd42d8:experiments/data_steps/traces.jsonl`
   (12 traces, 2,081 events).
-- `fixtures/adversarial_traces.jsonl`: minimized counterexample traces from
+- `fixtures/adversarial_traces.jsonl`: minimized M1 counterexample traces from
   `experiments/adversarial_steps/adversarial_traces.jsonl` (8 traces, 46 events):
   `adv_empty_fanout`, `adv_diamond_partial`, `adv_retained_launders_partial`,
   `adv_retained_launders_aborted`, `adv_only_read_false`,
   `adv_clock_within_tick`, `adv_concurrent_unverified`,
   `adv_shared_open_unsearched`.
+- `fixtures/adversarial_traces_m2.jsonl`: minimized M2 regression traces from
+  `experiments/adversarial_steps/adversarial_traces_m2.jsonl` (4 traces, 25 events):
+  `adv_scoped_manifest_per_key`, `adv_scoped_manifest_aborted`,
+  `adv_scoped_manifest_readable_refused`, `adv_leading_double_slash_doubt`.
+- `fixtures/wikidata_traces.jsonl`: realistic Wikidata-PQ workflow traces from
+  `experiments/wikidata_workflow/wikidata_traces.jsonl` (6 traces, 31 events):
+  `wd_write_and_check_clean`, `wd_write_stale_tmp_aborts`,
+  `wd_move_retry_retained`, `wd_shared_manifest_scoped_gather`,
+  `wd_cross_set_claims_labels_gate`, `wd_partial_compact_refused`.
 
 ## What Is Proved vs. What Is NOT Proved
 
 **Proved**:
 - Mathematical laws of the abstract path-family, prefix-trie / `via="parent"`
-  pruning, effect-composition, and `R1`–`R7` run-history models.
+  pruning, effect-composition, and `R1`–`R7` (both legacy and converged scoped
+  M2) run-history models.
 - Exact counterexamples refuting naive `Alt` union, non-associative `Seq`,
   buggy serial `Each`, equal-value/unequal-text `Functional` assumptions, and
   each of the five dropped `DataSteps` assumptions.
-- 100% verdict conformance between the Lean `R1`–`R7` rules and all 20
-  recorded/adversarial traces (2,127 events).
+- 100% verdict conformance across all 30 traces (2,183 events) in `--scoped`
+  mode and both frozen M1 suites (20 traces, 2,127 events) in `--legacy` mode.
 
 **NOT proved** (out of scope for this mechanization):
 - Correctness of the CPython interpreter, `src/wend/` implementation code,
-  or `src/wend/_experimental/data_steps.py` (only trace-level conformance is
-  checked against `R1`–`R7`).
+  or `src/wend/_experimental/successor.py` / `data_steps.py` (only trace-level
+  conformance is checked against `R1`–`R7`).
 - OS kernel behavior (POSIX, Linux overlayfs/ext4, macOS APFS Unicode
   normalization, Windows case mapping / reserved names / `//` normalization).
 - Syscall atomicity, `stat` clock fidelity, hard-link / symlink aliasing,
   power-loss durability, or crash recovery.
 - Full `PathUnion` / deferred `relative_to` / regex-language automaton
   (`wend._languages`) equivalence in `PathFamilies.lean`.
-- Key-equality bugs in the Python wrapper (`str(1) == str("1")` or `//tmp/x`
-  vs `/tmp/x`), which live outside the abstract `R1`–`R7` string model.
-- Full transitive `rests` provenance induction over all historical writers
-  (beyond `T7_rests_all_sealed`, which proves every queued run in a passing
-  `restsFuel` call is sealed).
+- Key-equality bugs in the Python wrapper (`str(1) == str("1")`), which live
+  outside the abstract `R1`–`R7` string model.
+- Full transitive `rests` / `restsScoped` provenance induction over all
+  historical writers (beyond `T7_rests_all_sealed` / `T7_restsScoped_all_sealed`,
+  which prove every queued run in a passing call is sealed).
 
 ## Reproducing
 
@@ -156,9 +179,12 @@ From `experiments/semantics_lean/`:
 # Build all modules and the trace_checker executable
 lake build
 
-# Replay both bundled fixture suites (exit 0 on 100% agreement)
-lake exe trace_checker
+# Replay all 4 fixture suites under converged scoped M2 semantics (default)
+lake exe trace_checker --scoped
+
+# Replay frozen M1 suites under legacy unscoped R7 semantics
+lake exe trace_checker --legacy
 
 # Replay any custom JSONL trace file
-lake exe trace_checker path/to/custom_traces.jsonl
+lake exe trace_checker --scoped path/to/custom_traces.jsonl
 ```

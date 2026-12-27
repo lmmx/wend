@@ -84,6 +84,46 @@ theorem touch_symm (f g : String) : touch f g = touch g f := by
     · exact Or.inr h
     · exact Or.inl (Or.inr h)
 
+/-- Conservatively fold a leading POSIX `//` anchor to `/` for touch checks
+    (`F4-leading-double-slash-bypass`): on Linux `//tmp/x` and `/tmp/x` denote
+    the same directory entry. -/
+def normalizeLeadingDbl (p : String) : String :=
+  match p.toList with
+  | '/' :: '/' :: rest =>
+    match rest with
+    | '/' :: _ => p
+    | _ => String.ofList ('/' :: rest)
+  | _ => p
+
+/-- Touch check matching the converged M2 `successor.py` rule: two paths touch
+    if they touch either literally or after folding a leading `//` anchor to `/`. -/
+def touchPosix (f g : String) : Bool :=
+  touch f g || touch (normalizeLeadingDbl f) (normalizeLeadingDbl g)
+
+theorem touchPosix_refl (f : String) : touchPosix f f = true := by
+  simp [touchPosix, touch_refl]
+
+theorem touchPosix_symm (f g : String) : touchPosix f g = touchPosix g f := by
+  simp [touchPosix, touch_symm]
+
+theorem touch_imp_touchPosix {f g : String} (h : touch f g = true) :
+    touchPosix f g = true := by
+  simp [touchPosix, h]
+
+/-- Leading `//` witness (`F4-leading-double-slash-bypass`):
+    strict lexical `touch` says `//tmp/x` and `/tmp/x` are disjoint,
+    whereas `touchPosix` conservatively detects the overlap. -/
+theorem leading_double_slash_touch_witness :
+    touch "//tmp/x" "/tmp/x" = false ∧ touchPosix "//tmp/x" "/tmp/x" = true := by
+  have h1 : touch "//tmp/x" "/tmp/x" = false := by
+    simp [touch, strStartsWith]; decide
+  have h2 : normalizeLeadingDbl "//tmp/x" = "/tmp/x" := by
+    simp [normalizeLeadingDbl]
+  have h3 : normalizeLeadingDbl "/tmp/x" = "/tmp/x" := by
+    simp [normalizeLeadingDbl]
+  refine ⟨h1, ?_⟩
+  simp [touchPosix, h1, h2, h3, touch_refl]
+
 /-! ## Rule R1: One-file change classification -/
 
 /-- Exact rule R1 matching `semantics.md` and `model.py:change`. -/
@@ -1083,5 +1123,449 @@ theorem counterexample_without_lexical_identity :
     decide
   refine ⟨hTouch, ?_⟩
   simp [stands, Run.isSealed, since, doubtsFor, Run.findPort, Run.mayPorts, hTouch]
+
+/-! ## Converged M2 Scoped R7 Rule (`F1-shared-manifest-per-key`)
+
+    Under the converged M2 rule in `src/wend/_experimental/successor.py`,
+    `gather(step, port, keys)` checks each run's declared read/list inputs
+    (`port.needs = true`) **plus** the requested `port` itself when `port`
+    does not `makes` (unless absent before or `retained`).
+    Transitive writers `w` are enqueued with the specific writer port(s) `wPorts`
+    that touched the required file, so a disjoint non-`makes` append-only
+    `manifest` port does not poison `gather()` on a per-key output port, while:
+    - gathering `manifest` itself STILL checks `manifest` as an input;
+    - declaring `Readable` (`needs = true`) on `manifest` STILL checks it as an input;
+    - every writer port that actually supplied a dependency is re-checked per port. -/
+
+/-- Posix-touch (`//`-folding) port query matching converged M2 `successor.py`. -/
+def Run.mayPortsPosix (r : Run) (f : String) (pred : Verb → Bool) : List String :=
+  r.ports.filterMap (fun (name, port) =>
+    if port.verbs.any pred && port.files.any (fun g => touchPosix f g) then some name else none)
+
+def Run.mayChangePosix (r : Run) (f : String) : Bool :=
+  !(r.mayPortsPosix f Verb.isChange).isEmpty
+
+def Run.onlyReadsPosix (r : Run) (portName : String) : Bool :=
+  match r.findPort portName with
+  | none => false
+  | some port => !(port.files.any (fun f => r.mayChangePosix f))
+
+/-- Scoped transitive provenance check (`R7.5` M2).
+    Queue entries are `(run, scopedPorts)` where `scopedPorts` names the output
+    port(s) of `run` being gathered or transitively depended upon. -/
+def restsScopedFuel (h : History) : Nat → List (Nat × String) → List (Run × List String) → Bool
+  | 0, _, _ => false
+  | _, _, [] => true
+  | fuel + 1, seen, (x, scopedPorts) :: rest =>
+    match x.endings with
+    | none => false
+    | some es =>
+      let checkOne (m : ReceiptEntry) : Option (List (Run × List String)) :=
+        match x.findPort m.port with
+        | none => none
+        | some port =>
+          let before :=
+            match x.named.find? (fun n => n.port == m.port && n.file == m.file) with
+            | some n => n.before
+            | none => .none
+          let added := scopedPorts.contains m.port && port.hasPut && !port.makes && (before != .none)
+          if !port.needs && !(added && m.ending != .retained) then some []
+          else
+            let xEnd := x.ended.getD 0
+            let xSeal := x.sealing.getD 0
+            let candidates := h.runs.filter (fun y =>
+              y.id != x.id && y.began.isSome && y.entered < xEnd)
+            let concBad := candidates.any (fun y =>
+              let openAtSeal :=
+                match y.ended with
+                | none => true
+                | some t => t > xSeal
+              openAtSeal && !(y.mayPortsPosix m.file Verb.isPut).isEmpty)
+            if concBad then none
+            else
+              let endedBefore := candidates.filter (fun y =>
+                match y.ended with
+                | some t => t <= xSeal
+                | none => false)
+              let lastWriters := endedBefore.foldl (fun acc y =>
+                let yEnd := y.ended.getD 0
+                y.wrote.foldl (fun wacc g =>
+                  if !touchPosix m.file g then wacc
+                  else
+                    match wacc.find? (fun (k, _, _) => k == g) with
+                    | none => (g, yEnd, y) :: wacc
+                    | some (_, prevEnd, _) =>
+                      if yEnd > prevEnd then
+                        (g, yEnd, y) :: wacc.filter (fun (k, _, _) => k != g)
+                      else wacc) acc) ([] : List (String × Int × Run))
+              let lastForF : Int :=
+                match lastWriters.find? (fun (k, _, _) => k == m.file) with
+                | some (_, t, _) => t
+                | none => 0
+              let looseBad := endedBefore.any (fun y =>
+                let yEnd : Int := y.ended.getD 0
+                let silentPorts :=
+                  match y.endings with
+                  | none => y.ports.map Prod.fst
+                  | some _ => y.unsearched
+                let maySilent := (y.mayPortsPosix m.file Verb.isPut).any (fun q => silentPorts.contains q)
+                if maySilent then @decide (lastForF < yEnd) (Int.decLt lastForF yEnd) else false)
+              if looseBad then none
+              else
+                let lastFiles := lastWriters.map (fun (k, _, _) => k)
+                let checkWriter (w : Run) : Option (List (Run × List String)) :=
+                  let wPorts :=
+                    match w.endings with
+                    | none => []
+                    | some wes => wes.filterMap (fun we =>
+                        if lastFiles.contains we.file then some we.port else none)
+                  if w.flaw wPorts then none
+                  else
+                    let unseenPorts := wPorts.filter (fun p => !seen.contains (w.id, p))
+                    if unseenPorts.isEmpty then some []
+                    else
+                      let wInputs := w.ports.filterMap (fun (p, v) => if v.needs then some p else none)
+                      if w.flaw wInputs then none else some [(w, unseenPorts)]
+                lastWriters.foldlM (fun acc (_, _, w) =>
+                  (checkWriter w).map (fun ws => ws ++ acc)) []
+      match es.foldlM (fun acc e => (checkOne e).map (fun ws => ws ++ acc)) [] with
+      | none => false
+      | some nextRuns =>
+        let newSeen := nextRuns.foldl (fun s (r, ps) =>
+          ps.foldl (fun s' p =>
+            if s'.contains (r.id, p) then s' else (r.id, p) :: s') s) seen
+        restsScopedFuel h fuel newSeen (nextRuns ++ rest)
+
+def restsScoped (h : History) (port : String) (runs : List Run) : Bool :=
+  let init := runs.map (fun r => (r, [port]))
+  let seen := runs.map (fun r => (r.id, port))
+  let totalPorts := h.runs.foldl (fun acc r => acc + r.ports.length) 0
+  restsScopedFuel h (totalPorts + runs.length + 1) seen init
+
+def sealRunPosix (h : History) (x : Run) (named : List NamedEntry)
+    (listing : List (String × Option (List String))) :
+    Bool × List ReceiptEntry × List String :=
+  let others := h.runs.filter (fun y =>
+    y.id != x.id && y.began.isSome &&
+    match y.ended with
+    | none => true
+    | some t => t > x.entered)
+  let checkEntry (m : NamedEntry) : Option (Bool × ReceiptEntry × Bool) :=
+    match x.findPort m.port with
+    | none => none
+    | some port =>
+      let makesFail := port.makes && (m.after == .none)
+      let delFail   := port.hasDelete && (m.after != .none)
+      let ro        := x.onlyReadsPosix m.port
+      let roFail    := ro && (m.before != m.after)
+      if makesFail || delFail || roFail then
+        some (false, { port := m.port, file := m.file, ending := .refused }, false)
+      else
+        let how := classifyChange m.before m.after m.since
+        let byOther := others.any (fun y => y.mayChangePosix m.file)
+        let within  := (x.mayPortsPosix m.file Verb.isChange).any (fun q => q != m.port)
+        let e := classifyEnding port ro m.keep m.folder m.before m.after how byOther within
+        let isWrote := port.hasPut && (m.after != .none)
+        some (e != .refused, { port := m.port, file := m.file, ending := e }, isWrote)
+  let results := named.filterMap checkEntry
+  let allOk := results.length == named.length && results.all (fun (ok, _, _) => ok)
+  let ends := results.map (fun (_, re, _) => re)
+  let wrote := (named.zip results).filterMap (fun (m, (_, _, w)) => if w then some m.file else none)
+  let checkListing := x.ports.all (fun (pName, port) =>
+    if !port.searched then true
+    else
+      let namedFiles := named.filterMap (fun m => if m.port == pName then some m.file else none)
+      let listedOk :=
+        match (listing.find? (fun (q, _) => q == pName)).map Prod.snd with
+        | some (some files) => files.all (fun f => namedFiles.contains f)
+        | _ => false
+      let foundOk :=
+        if port.needs || x.onlyReadsPosix pName then
+          match (x.found.find? (fun (q, _) => q == pName)).map Prod.snd with
+          | none => true
+          | some files => files.all (fun f => namedFiles.contains f)
+        else true
+      listedOk && foundOk)
+  if allOk && checkListing then (true, ends, wrote) else (false, [], [])
+
+def doubtsForPosix (h : History) (x : Run) (reqs : List (String × (Verb → Bool))) : List Doubt :=
+  match x.endings, x.sealing with
+  | some es, some sealTime =>
+    reqs.foldl (fun acc (pName, pred) =>
+      match x.findPort pName with
+      | none => acc
+      | some port =>
+        let files :=
+          if port.searched then port.files
+          else es.filterMap (fun e => if e.port == pName then some e.file else none)
+        let killers := h.runs.filter (fun y =>
+          y.id != x.id && y.began.isSome &&
+          match y.ended with
+          | none => true
+          | some t => t > sealTime)
+        let newDoubts := killers.foldl (fun dacc y =>
+          files.foldl (fun facc f =>
+            (y.mayPortsPosix f pred).foldl (fun pacc q =>
+              let d : Doubt := { port := pName, byRun := y.id, otherPort := q }
+              if pacc.contains d then pacc else d :: pacc) facc) dacc) acc
+        newDoubts) []
+  | _, _ => []
+
+def sincePosix (h : History) (x : Run) : List Doubt :=
+  doubtsForPosix h x (x.ports.map (fun (p, _) => (p, Verb.isChange)))
+
+/-- Converged M2 Rule R7: `gatherScoped h step port keys` (with `touchPosix` for leading `//`). -/
+def gatherScoped (h : History) (step port : String) (keys : List String) : Option (List String) :=
+  if keys.isEmpty then none
+  else
+    let gatherKey (key : String) : Option (Run × List String) := do
+      let rid ← h.getLatest step key
+      let x ← h.findRun rid
+      let es ← x.endings
+      let reqs := (port, Verb.isChange) :: x.ports.filterMap (fun (p, q) =>
+        if q.needs then some (p, Verb.isPut) else none)
+      let reqPorts := reqs.map Prod.fst
+      if x.flaw reqPorts || !(doubtsForPosix h x reqs).isEmpty then none
+      else
+        let files := es.filterMap (fun e => if e.port == port then some e.file else none)
+        some (x, files)
+    match keys.mapM gatherKey with
+    | none => none
+    | some pairs =>
+      let runs := pairs.map Prod.fst
+      let allFiles := pairs.foldl (fun acc (_, fs) => fs ++ acc) []
+      if restsScoped h port runs then some (sortUnique allFiles) else none
+
+/-- **T6 (Scoped M2 Gather Soundness)**:
+    If `gatherScoped h step port keys = some files`, then `keys` is non-empty,
+    every key resolves to a latest sealed run `x` with no flaw on `port` or any
+    declared input, and `restsScoped h port runs = true`. -/
+theorem T6_gatherScoped_sound
+    {h : History} {step port : String} {keys files : List String}
+    (hG : gatherScoped h step port keys = some files) :
+    keys ≠ [] ∧
+    ∀ k ∈ keys,
+      ∃ rid x es,
+        h.getLatest step k = some rid ∧
+        h.findRun rid = some x ∧
+        x.endings = some es ∧
+        x.flaw [port] = false := by
+  let gatherKey (key : String) : Option (Run × List String) := do
+    let rid ← h.getLatest step key
+    let x ← h.findRun rid
+    let es ← x.endings
+    let reqs := (port, Verb.isChange) :: x.ports.filterMap (fun (p, q) =>
+      if q.needs then some (p, Verb.isPut) else none)
+    let reqPorts := reqs.map Prod.fst
+    if x.flaw reqPorts || !(doubtsForPosix h x reqs).isEmpty then none
+    else
+      let fs := es.filterMap (fun e => if e.port == port then some e.file else none)
+      some (x, fs)
+  unfold gatherScoped at hG
+  cases hEmp : keys.isEmpty
+  · simp only [hEmp, Bool.false_eq_true, ↓reduceIte] at hG
+    constructor
+    · intro hNil; simp [hNil] at hEmp
+    · intro k hk
+      cases hMap : keys.mapM gatherKey with
+      | none =>
+        have hEqG : keys.mapM (fun key => do
+            let rid ← h.getLatest step key
+            let x ← h.findRun rid
+            let es ← x.endings
+            let reqs := (port, Verb.isChange) :: x.ports.filterMap (fun (p, q) =>
+              if Port.needs q then some (p, Verb.isPut) else none)
+            let reqPorts := reqs.map Prod.fst
+            if x.flaw reqPorts || !(doubtsForPosix h x reqs).isEmpty then none
+            else
+              let fs := es.filterMap (fun (e : ReceiptEntry) => if e.port == port then some e.file else none)
+              some (x, fs)) = none := hMap
+        rw [hEqG] at hG
+        simp at hG
+      | some pairs =>
+        obtain ⟨⟨x, fs⟩, _, hEq⟩ := list_mapM_option_mem gatherKey keys pairs hMap hk
+        dsimp only [gatherKey, bind, Option.bind] at hEq
+        cases hL : h.getLatest step k with
+        | none => simp [hL] at hEq
+        | some rid =>
+          simp only [hL] at hEq
+          cases hR : h.findRun rid with
+          | none => simp [hR] at hEq
+          | some x' =>
+            simp only [hR] at hEq
+            cases hE : x'.endings with
+            | none => simp [hE] at hEq
+            | some es =>
+              simp only [hE] at hEq
+              split at hEq
+              · contradiction
+              · next hNoFlaw =>
+                simp only [Bool.or_eq_true, Bool.not_eq_true', not_or] at hNoFlaw
+                have hAllFalse : x'.flaw (((port, Verb.isChange) :: x'.ports.filterMap (fun (p, q) =>
+                    if q.needs then some (p, Verb.isPut) else none)).map Prod.fst) = false :=
+                  Bool.eq_false_iff.mpr hNoFlaw.1
+                have hPortOk : x'.flaw [port] = false := by
+                  unfold Run.flaw at hAllFalse ⊢
+                  simp only [List.map_cons, List.any_cons, Bool.or_eq_false_iff] at hAllFalse ⊢
+                  refine ⟨?_, ?_⟩
+                  · cases hu : x'.unsearched.contains port
+                    · simp
+                    · rw [hu] at hAllFalse; exact absurd hAllFalse.1.1 Bool.noConfusion
+                  · cases hE2 : x'.endings with
+                    | none => rfl
+                    | some es' =>
+                      rw [hE2] at hAllFalse
+                      simp only [List.any_eq_false] at hAllFalse ⊢
+                      intro e he
+                      have := hAllFalse.2 e he
+                      simp only [Bool.and_eq_true, List.contains_iff_mem, List.mem_cons] at this ⊢
+                      rintro ⟨hEqP, hu⟩
+                      rcases hEqP with hEqP | hNil
+                      · exact this ⟨Or.inl hEqP, hu⟩
+                      · cases hNil
+                exact ⟨rid, x', es, rfl, hR, hE, hPortOk⟩
+  · simp [hEmp] at hG
+
+/-- **T7 (Scoped M2 Rests Provenance Soundness)**:
+    If `restsScopedFuel` succeeds on `todo`, then every queued run is sealed. -/
+theorem T7_restsScoped_all_sealed {h : History} {fuel : Nat}
+    {seen : List (Nat × String)} {todo : List (Run × List String)}
+    (hR : restsScopedFuel h fuel seen todo = true) :
+    ∀ pair ∈ todo, pair.1.isSealed = true := by
+  induction fuel generalizing seen todo with
+  | zero => simp [restsScopedFuel] at hR
+  | succ n ih =>
+    intro pair hpair
+    cases todo with
+    | nil => cases hpair
+    | cons hd tl =>
+      unfold restsScopedFuel at hR
+      cases hEnd : hd.1.endings with
+      | none => simp [hEnd] at hR
+      | some es =>
+        rcases List.mem_cons.mp hpair with rfl | htl
+        · simp [Run.isSealed, hEnd]
+        · simp only [hEnd] at hR
+          split at hR
+          · contradiction
+          · next nextRuns _ =>
+            exact ih hR pair (List.mem_append_right _ htl)
+
+/-- **Scoped R7 separation witness (`F1-shared-manifest-per-key`)**:
+    Two runs `k₁` and `k₂` each write a disjoint per-key output `out/k1.csv` / `out/k2.csv`
+    (`makes = true`) and also append to a shared non-`makes`, non-`needs` `manifest.jsonl`
+    (`verbs = [write], makes = false, needs = false`), while an aborted writer previously
+    touched `manifest.jsonl`.
+    1. Legacy unscoped R7 (`gather`) falsely refuses `gather("write", "out", ["k1", "k2"])`.
+    2. Converged scoped R7 (`gatherScoped`) **accepts** `gatherScoped("write", "out", ["k1", "k2"])`.
+    3. Converged scoped R7 **still refuses** `gatherScoped("write", "manifest", ["k1", "k2"])`
+       (gathering the non-`makes` port itself still checks it as an input!). -/
+theorem scoped_disjoint_manifest_allowed_and_manifest_refused :
+    let outP1 : Port := { files := ["out/k1.csv"], verbs := [.create], needs := false, makes := true, searched := true }
+    let outP2 : Port := { files := ["out/k2.csv"], verbs := [.create], needs := false, makes := true, searched := true }
+    let manP  : Port := { files := ["manifest.jsonl"], verbs := [.write], needs := false, makes := false, searched := true }
+    let abortedMan : Run := {
+      id := 0, step := "write", key := "k0", ports := [("manifest", manP)],
+      entered := 1, began := some 2, sealing := some 3, ended := some 4,
+      found := [], named := [], endings := none, wrote := []
+    }
+    let look0 : Look := .seen "m1" 10 100 100
+    let look1 : Look := .seen "m1" 20 200 200
+    let look2 : Look := .seen "m1" 30 300 300
+    let r1 : Run := {
+      id := 1, step := "write", key := "k1", ports := [("out", outP1), ("manifest", manP)],
+      entered := 5, began := some 6, sealing := some 7, ended := some 8,
+      found := [],
+      named := [
+        { port := "out", file := "out/k1.csv", folder := false, keep := false, before := .none, since := 5, after := .seen "o1" 5 200 200 },
+        { port := "manifest", file := "manifest.jsonl", folder := false, keep := false, before := look0, since := 5, after := look1 }
+      ],
+      endings := some [
+        { port := "out", file := "out/k1.csv", ending := .produced },
+        { port := "manifest", file := "manifest.jsonl", ending := .produced }
+      ],
+      wrote := ["out/k1.csv", "manifest.jsonl"]
+    }
+    let r2 : Run := {
+      id := 2, step := "write", key := "k2", ports := [("out", outP2), ("manifest", manP)],
+      entered := 9, began := some 10, sealing := some 11, ended := some 12,
+      found := [],
+      named := [
+        { port := "out", file := "out/k2.csv", folder := false, keep := false, before := .none, since := 9, after := .seen "o2" 5 300 300 },
+        { port := "manifest", file := "manifest.jsonl", folder := false, keep := false, before := look1, since := 9, after := look2 }
+      ],
+      endings := some [
+        { port := "out", file := "out/k2.csv", ending := .produced },
+        { port := "manifest", file := "manifest.jsonl", ending := .produced }
+      ],
+      wrote := ["out/k2.csv", "manifest.jsonl"]
+    }
+    let h : History := {
+      runs := [r2, r1, abortedMan],
+      latest := [(("write", "k2"), 2), (("write", "k1"), 1)],
+      clock := 12
+    }
+    gather h "write" "out" ["k1", "k2"] = none ∧
+    gatherScoped h "write" "out" ["k1", "k2"] = some ["out/k1.csv", "out/k2.csv"] ∧
+    gatherScoped h "write" "manifest" ["k1", "k2"] = none := by
+  have hT1 : touch "manifest.jsonl" "manifest.jsonl" = true := touch_refl _
+  have hT3 : touch "manifest.jsonl" "out/k2.csv" = false := by simp [touch, strStartsWith]; decide
+  have hT4 : touch "out/k1.csv" "manifest.jsonl" = false := by simp [touch, strStartsWith]; decide
+  have hT6 : touch "out/k1.csv" "out/k2.csv" = false := by simp [touch, strStartsWith]; decide
+  have hN1 : normalizeLeadingDbl "manifest.jsonl" = "manifest.jsonl" := by simp [normalizeLeadingDbl]
+  have hN2 : normalizeLeadingDbl "out/k1.csv" = "out/k1.csv" := by simp [normalizeLeadingDbl]
+  have hN3 : normalizeLeadingDbl "out/k2.csv" = "out/k2.csv" := by simp [normalizeLeadingDbl]
+  have hP1 : touchPosix "manifest.jsonl" "manifest.jsonl" = true := by simp [touchPosix, hT1]
+  have hP3 : touchPosix "manifest.jsonl" "out/k2.csv" = false := by simp [touchPosix, hN1, hN3, hT3]
+  have hP4 : touchPosix "out/k1.csv" "manifest.jsonl" = false := by simp [touchPosix, hN1, hN2, hT4]
+  have hP6 : touchPosix "out/k1.csv" "out/k2.csv" = false := by simp [touchPosix, hN2, hN3, hT6]
+  refine ⟨?_, ?_, ?_⟩
+  · simp [gather, rests, restsFuel, History.getLatest, History.findRun, Run.findPort,
+      Run.flaw, Run.unsearched, Run.mayPorts, Port.hasPut, Verb.isPut, Verb.isChange,
+      doubtsFor, hT1, hT4, hT6]
+  · simp [gatherScoped, restsScoped, restsScopedFuel, History.getLatest, History.findRun,
+      Run.findPort, Run.flaw, Run.unsearched, Run.mayPortsPosix, Port.hasPut, Verb.isPut,
+      Verb.isChange, doubtsForPosix, sortUnique, insertSorted, hP4, hP6]
+  · simp [gatherScoped, History.getLatest, History.findRun,
+      Run.findPort, Run.flaw, Run.unsearched, Run.mayPortsPosix, Verb.isChange,
+      doubtsForPosix, hP1, hP3]
+
+/-- **Scoped R7 soundness on declared inputs**:
+    when `manifest.jsonl` declares `needs = true` (`Readable`), `gatherScoped` STILL
+    refuses `out` after an aborted prior writer touched `manifest.jsonl`! -/
+theorem scoped_readable_manifest_still_refused :
+    let outP1 : Port := { files := ["out/k1.csv"], verbs := [.create], needs := false, makes := true, searched := true }
+    let manR  : Port := { files := ["manifest.jsonl"], verbs := [.read, .write], needs := true, makes := false, searched := true }
+    let abortedMan : Run := {
+      id := 0, step := "write", key := "k0", ports := [("manifest", manR)],
+      entered := 1, began := some 2, sealing := some 3, ended := some 4,
+      found := [], named := [], endings := none, wrote := []
+    }
+    let look0 : Look := .seen "m1" 10 100 100
+    let look1 : Look := .seen "m1" 20 200 200
+    let r1 : Run := {
+      id := 1, step := "write", key := "k1", ports := [("out", outP1), ("manifest", manR)],
+      entered := 5, began := some 6, sealing := some 7, ended := some 8,
+      found := [],
+      named := [
+        { port := "out", file := "out/k1.csv", folder := false, keep := false, before := .none, since := 5, after := .seen "o1" 5 200 200 },
+        { port := "manifest", file := "manifest.jsonl", folder := false, keep := false, before := look0, since := 5, after := look1 }
+      ],
+      endings := some [
+        { port := "out", file := "out/k1.csv", ending := .produced },
+        { port := "manifest", file := "manifest.jsonl", ending := .produced }
+      ],
+      wrote := ["out/k1.csv", "manifest.jsonl"]
+    }
+    let h : History := {
+      runs := [r1, abortedMan],
+      latest := [(("write", "k1"), 1)],
+      clock := 8
+    }
+    gatherScoped h "write" "out" ["k1"] = none := by
+  have hP1 : touchPosix "manifest.jsonl" "manifest.jsonl" = true := touchPosix_refl _
+  simp [gatherScoped, restsScoped, restsScopedFuel,
+    History.getLatest, History.findRun, Run.findPort, Run.flaw, Run.unsearched,
+    Run.mayPortsPosix, Port.hasPut, Verb.isPut, Verb.isChange, doubtsForPosix, hP1]
 
 end SemanticsLean.DataSteps

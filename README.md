@@ -27,9 +27,10 @@ uv pip install "wend[fsspec]"  # discovery and inference on object stores
 
 ## Tutorial
 
-[A partitioned dataset](https://lmmx.github.io/wend/tutorial/taxi-dataset/): one path schema
-splits New York's taxi files by pickup month, shows before running which steps collide or must
-wait, then discovers, copies and validates the files.
+[A partitioned dataset](https://lmmx.github.io/wend/tutorial/taxi-dataset/) groups New York's taxi
+trips by the month they were picked up in. It shows two ways the job can silently lose trips, how
+wend finds both from the paths before the job runs, and how the same description finds, copies and
+checks the files.
 
 ## Requirements
 

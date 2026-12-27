@@ -196,7 +196,7 @@ https://lmmx.github.io/wend/.
 [project.plugins.llmstxt.sections]
 "Start here" = [
   {"index.md" = "Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+)."},
-  {"tutorial/taxi-dataset.md" = "Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, copy and validate the files."},
+  {"tutorial/taxi-dataset.md" = "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files."},
 ]
 "Get started" = [
   {"getting-started/installation.md" = "Install wend with pip or uv: it needs Python 3.14 or later, has no dependencies, and has three optional extras."},

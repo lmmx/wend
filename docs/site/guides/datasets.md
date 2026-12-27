@@ -227,8 +227,8 @@ None
 
 ## See also
 
-- [Tutorial](../tutorial/taxi-dataset.md): a partitioned dataset, with the runs that write it
-  related before any starts.
+- [Tutorial](../tutorial/taxi-dataset.md): group taxi trips by month, and find the steps that would
+  overwrite each other or start too early.
 - [Parameters](../concepts/parameters.md): segments, `choices=` and `type=`.
 - [Rendering and matching](../concepts/matching.md): how `match` and `glob` verify each
   path they read.

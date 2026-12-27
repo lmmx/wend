@@ -179,7 +179,7 @@ private def traceIdStr (j : Json) : String :=
   | .ok (.num n) => toString n
   | _ => "?"
 
-private def replayEvent (where_ : String) (h : History) (stats : Stats) (ev : Json) :
+private def replayEvent (where_ : String) (useScoped : Bool) (h : History) (stats : Stats) (ev : Json) :
     Except String (History × Stats) := do
   let kind ← getStr ev "do"
   match kind with
@@ -220,6 +220,7 @@ private def replayEvent (where_ : String) (h : History) (stats : Stats) (ev : Js
     let r1 : Run := { r with named := named, sealing := some tSeal }
     let (sealOk, gotEnds, gotWrote) :=
       if raised then (false, [], [])
+      else if useScoped then sealRunPosix h1 r1 named listing
       else sealRun h1 r1 named listing
     let (h2, tEnd) := tick h1
     let r2 : Run :=
@@ -248,7 +249,7 @@ private def replayEvent (where_ : String) (h : History) (stats : Stats) (ev : Js
     let expDoubts ← expArr.toList.mapM parseDoubt
     let some r := h.findRun rid
       | throw s!"{where_}: unknown run {rid}"
-    let gotDoubts := sortDoubts (since h r)
+    let gotDoubts := sortDoubts (if useScoped then sincePosix h r else since h r)
     let expSorted := sortDoubts expDoubts
     if gotDoubts != expSorted then
       throw s!"{where_}: since doubts mismatch for run {rid}:\n  got: {repr gotDoubts}\n  exp: {repr expSorted}"
@@ -264,7 +265,9 @@ private def replayEvent (where_ : String) (h : History) (stats : Stats) (ev : Js
     let expFiles : Option (List String) ←
       if expJson.isNull then pure none
       else pure (some (sortUnique (← parseStrList expJson)))
-    let gotFiles := gather h step port ofKeys
+    let gotFiles :=
+      if useScoped then gatherScoped h step port ofKeys
+      else gather h step port ofKeys
     if gotFiles != expFiles then
       throw s!"{where_}: gather mismatch for ({step}, {port}, {repr ofKeys}):\n  got: {repr gotFiles}\n  exp: {repr expFiles}"
     let s1 := { stats with
@@ -274,7 +277,7 @@ private def replayEvent (where_ : String) (h : History) (stats : Stats) (ev : Js
   | other => throw s!"{where_}: unknown event kind '{other}'"
 
 /-- Replay one JSON object trace line. -/
-def replayTrace (line : String) : Except String Stats := do
+def replayTrace (line : String) (useScoped : Bool := true) : Except String Stats := do
   let j ← Json.parse line
   let tid := traceIdStr j
   let events ← getArr j "events"
@@ -283,20 +286,20 @@ def replayTrace (line : String) : Except String Stats := do
   let mut idx := 0
   for ev in events do
     let where_ := s!"trace {tid}, event {idx}"
-    let (h', s') ← replayEvent where_ h stats ev
+    let (h', s') ← replayEvent where_ useScoped h stats ev
     h := h'
     stats := s'
     idx := idx + 1
   return stats
 
 /-- Replay every non-empty line of a JSONL file content string. -/
-def replayJsonl (content : String) : Except String Stats := do
+def replayJsonl (content : String) (useScoped : Bool := true) : Except String Stats := do
   let mut total : Stats := {}
   let lines := content.splitOn "\n"
   for line in lines do
     let trimmed := line.trimAscii.toString
     if !trimmed.isEmpty then
-      let s ← replayTrace trimmed
+      let s ← replayTrace trimmed useScoped
       total := total.merge s
   return total
 

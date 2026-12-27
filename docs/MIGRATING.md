@@ -3,6 +3,19 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
+## From 0.6 to the next release
+
+Nothing is removed. Two answers may differ from 0.6.1's, and both are safer or sharper:
+
+| change | 0.6.1 | now | why |
+|---|---|---|---|
+| `EffectGraph.stages()` for a step that checks it may create a path (`Creatable`, `Writable`), and another that declares a path with no conditions below the same directory, which may be missing | could share a stage | different stages | the second step's effect is unknown: it may make the directory the check looks for |
+| `relate`, `relate_runs` and `EffectGraph` on paths they left `"unknown"` | `"unknown"` | sometimes `"never"`, or `"sometimes"` with an example | more is proved. Code that treats both as "may meet" is unaffected; a test that pins an exact verdict or example may need updating |
+
+`wend.history` is new and proposed. A job that keeps a `Ledger` can go on doing so: the ledger says
+whether an input's *contents* changed, and a history says whether a set of files is all that its runs
+made. Neither reads the other's file.
+
 ## From 0.5 to 0.6
 
 | change | 0.5 | now | why |

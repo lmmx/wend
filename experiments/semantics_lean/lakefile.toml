@@ -1,0 +1,10 @@
+name = "semantics_lean"
+version = "0.1.0"
+defaultTargets = ["SemanticsLean", "trace_checker"]
+
+[[lean_lib]]
+name = "SemanticsLean"
+
+[[lean_exe]]
+name = "trace_checker"
+root = "Main"

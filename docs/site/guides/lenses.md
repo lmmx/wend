@@ -188,7 +188,9 @@ Two sources, one page, and no error. When `lossless` is `False`, look for repeat
 
 ```pycon
 >>> from collections import Counter
->>> targets = Counter(out for _, out in dropped.map(["src/api/read.md", "src/guide/read.md"]))
+>>> targets = Counter(
+...     out for _, out in dropped.map(["src/api/read.md", "src/guide/read.md"])
+... )
 >>> [str(out) for out, times in targets.items() if times > 1]
 ['flat/read.html']
 ```

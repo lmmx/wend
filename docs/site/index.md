@@ -57,7 +57,12 @@ With wend you write the layout down once, and leave a named gap for each value t
 ```python
 from pathlib import Path
 
-for name in ["train/chunk_0000", "train/chunk_0001", "train/chunk_10000", "test/chunk_0000"]:
+for name in [
+    "train/chunk_0000",
+    "train/chunk_0001",
+    "train/chunk_10000",
+    "test/chunk_0000",
+]:
     Path("data", name + ".parquet").parent.mkdir(parents=True, exist_ok=True)
     Path("data", name + ".parquet").touch()
 ```

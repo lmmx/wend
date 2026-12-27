@@ -19,8 +19,14 @@ notes:
 ```python
 from pathlib import Path
 
-names = [f"data/{split}/part-{i:03d}.parquet" for split in ("train", "valid") for i in range(5)]
-names += [f"checkpoints/run_{run}/epoch_{e:02d}.pt" for run in (1, 2) for e in (1, 2, 3)]
+names = [
+    f"data/{split}/part-{i:03d}.parquet"
+    for split in ("train", "valid")
+    for i in range(5)
+]
+names += [
+    f"checkpoints/run_{run}/epoch_{e:02d}.pt" for run in (1, 2) for e in (1, 2, 3)
+]
 names += ["checkpoints/run_2/notes.txt", "README.md"]
 
 for name in names:
@@ -90,7 +96,11 @@ from wend import Dir, File, Param, Segment, T
 from wend.schema import Tree
 
 split = Segment("split", choices={"train", "valid"})
-part, run, epoch = Param("part", type=int), Param("run", type=int), Param("epoch", type=int)
+part, run, epoch = (
+    Param("part", type=int),
+    Param("run", type=int),
+    Param("epoch", type=int),
+)
 
 
 class Project(Tree):

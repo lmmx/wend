@@ -197,6 +197,7 @@ None
 
 ## See also
 
+- [Tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): a partitioned dataset, with the runs that write it related before any starts.
 - [Parameters](<https://lmmx.github.io/wend/concepts/parameters/index.md>): segments, `choices=` and `type=`.
 - [Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/index.md>): how `match` and `glob` verify each path they read.
 - [Polars](<https://lmmx.github.io/wend/integrations/polars/index.md>): render a path for every row of a DataFrame.

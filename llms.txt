@@ -12,6 +12,7 @@ https://lmmx.github.io/wend/.
 ## Start here
 
 - [Home](<https://lmmx.github.io/wend/index.md>): Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+).
+- [Tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, copy and validate the files.
 
 ## Get started
 

@@ -45,4 +45,5 @@ On an earlier Python, `t"..."` is a syntax error.
 ## Next
 
 - [Quickstart](<https://lmmx.github.io/wend/getting-started/quickstart/index.md>): build, render, match and glob one expression.
+- [Tutorial](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): one schema for a partitioned dataset, from planning its runs to validating its files.
 - [API reference](<https://lmmx.github.io/wend/reference/index.md>): which modules need which extra.

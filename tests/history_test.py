@@ -122,7 +122,9 @@ def test_a_declaration_is_checked_against_its_step() -> None:
 
 def test_a_root_in_the_key_is_warned_of() -> None:
     with pytest.warns(WendWarning, match="'root' is a key and the root of dst"):
-        runs = Runs(Step(dst=make_b), key=["root", "k"], open=["f"])
+        runs = Runs(
+            Step(dst=make_b), key=["root", "k"], open=["f"], shared_outputs=["dst"]
+        )
     assert not runs.owns(make_b)
     assert copy.owns(make_b)
 
@@ -285,7 +287,7 @@ def test_keeping_a_sample_does_not_make_it_a_whole(tmp_path: Path) -> None:
     assert len(history.gather(copy, make_b, of(tmp_path))) == 1
 
 
-def test_a_kept_file_of_a_failed_run_is_taken_at_its_word(tmp_path: Path) -> None:
+def test_a_kept_file_of_a_failed_run_has_no_producer(tmp_path: Path) -> None:
     write(tmp_path / "a/x/1")
     history = History()
     with pytest.raises(RuntimeError):
@@ -296,8 +298,9 @@ def test_a_kept_file_of_a_failed_run_is_taken_at_its_word(tmp_path: Path) -> Non
     with copy.enter(root=tmp_path, k="x", history=history) as run:
         run.at(read_a, f="1")
         run.keep(make_b, f="1")
-    (outcome,) = history.gather(copy, make_b, of(tmp_path))
-    assert isinstance(outcome, Retained)
+    assert isinstance(run.receipt.all(make_b)[0], Retained)
+    with pytest.raises(UnsettledError, match="no recorded producer"):
+        history.gather(copy, make_b, of(tmp_path))
 
 
 # -- a part that is a scoped manifest --------------------------------------------
@@ -387,7 +390,7 @@ def test_a_run_is_known_by_the_paths_it_has(tmp_path: Path) -> None:
 def test_two_values_with_one_file_are_not_taken_for_each_other(tmp_path: Path) -> None:
     x = Param("x")
     out = (P(root) / T(t"{x:.1f}.csv")).ensures(File, Exists)
-    runs = Runs(Step(out=out), key=["x"])
+    runs = Runs(Step(out=out), key=["x"], shared_outputs=["out"])
     history = History()
     with runs.enter(root=tmp_path, x=1.01, history=history) as run:
         write(run[out].path)
@@ -502,7 +505,7 @@ def test_what_a_failed_run_may_have_left_is_not_taken(tmp_path: Path) -> None:
 def test_a_manifest_that_all_runs_add_to(tmp_path: Path) -> None:
     log = P(root) / "log.jsonl"
     append = log.requires(File, Exists, Writable).ensures(File, Exists)
-    runs = Runs(Step(out=make_one, log=append), key=["k"])
+    runs = Runs(Step(out=make_one, log=append), key=["k"], shared_outputs=["log"])
     write(tmp_path / "log.jsonl", "")
     history = History()
     for key in "xy":
@@ -733,7 +736,7 @@ def test_damage_elsewhere_is_refused(tmp_path: Path, log: Path) -> None:
         lines[:1] + lines[2:],  # a run that never began
         lines[:2] + lines[3:4] + lines[3:],  # one that begins twice
         [*lines[:2], b"\0" * 40 + b"\n", *lines[2:]],
-        [b'{"wend.history": 2}\n', *lines[1:]],
+        [b'{"wend.history": 3}\n', *lines[1:]],
         lines[1:],
     ):
         log.write_bytes(b"".join(bad))
@@ -845,7 +848,7 @@ def test_the_file_is_lines_of_json(tmp_path: Path, log: Path) -> None:
     with History.open(log, copy) as history:
         do_copy(tmp_path, history)
     header, began, ended = map(json.loads, log.read_text().splitlines())
-    assert header == {"wend.history": 1}
+    assert header == {"wend.history": 2}
     assert began["with"] == {"k": "x", "root": {"path": str(tmp_path)}}
     assert [x[:2] for x in ended["files"]] == [["Observed", "src"], ["Produced", "dst"]]
 
@@ -1305,11 +1308,11 @@ def test_a_file_that_is_no_history_is_left_alone(tmp_path: Path, text: str) -> N
 
 
 def test_a_first_line_cut_short_is_a_new_history(tmp_path: Path) -> None:
-    for text in ("", '{"wend.his', '{"wend.history": 1}'):
+    for text in ("", '{"wend.his', '{"wend.history": 2}'):
         log = write(tmp_path / "log", text)
         with History.open(log, copy) as history:
             assert history.runs == ()
-        assert log.read_text() == '{"wend.history": 1}\n'
+        assert log.read_text() == '{"wend.history": 2}\n'
 
 
 def test_a_run_that_ends_before_the_first_is_damage(tmp_path: Path) -> None:
@@ -1439,7 +1442,7 @@ in_mart = P(root) / "mart" / "sub" / T(t"{f}")
 
 
 def test_what_went_into_a_directory_is_used_by_what_reads_it(tmp_path: Path) -> None:
-    build = Runs(Step(src=raw_file.requires(*READ), dst=make_mart), key=["k"])
+    build = Runs(Step(src=raw_file.requires(*READ), dst=make_mart), key=[])
     of_key = (P(root) / "mart" / "sub" / T(t"{k}.csv")).ensures(File, Exists)
     fill = Runs(Step(src=raw_file.requires(*READ), dst=of_key), key=["k"])
     whole_mart = Runs(Step(src=read_mart, dst=notes.ensures(File, Exists)), key=[])
@@ -1475,6 +1478,7 @@ def test_a_file_only_added_to_needs_no_reader(tmp_path: Path) -> None:
     added = notes.requires(File, Exists, Writable).ensures(File, Exists)
     noting = Runs(
         Step(src=raw_file.requires(*READ), dst=make_part, log=added),
+        shared_outputs=["log"],
         key=["k"],
         open=["f"],
     )
@@ -1536,3 +1540,154 @@ def test_a_directory_read_as_one_may_lack_what_a_failed_run_deleted(
         write(tmp_path / "notes.txt")
     with pytest.raises(UnsettledError, match="may have left out, or deleted"):
         history.gather(read, notes.ensures(File, Exists), [{"root": tmp_path}])
+
+
+@pytest.mark.parametrize("before", ["outside", "changed", "failed", "produced"])
+def test_kept_provenance_survives_replay(
+    tmp_path: Path, log: Path, before: str
+) -> None:
+    write(tmp_path / "a/x/1")
+    path = tmp_path / "b/x/1"
+    with History.open(log, copy, merge) as h:
+        if before != "outside":
+            do_copy(tmp_path, h)
+        if before in {"outside", "changed"}:
+            write(path, "unrecorded")
+        if before == "failed":
+            with pytest.raises(RuntimeError):
+                with copy.enter(root=tmp_path, k="x", history=h):
+                    # Even a failure with no detectable change breaks provenance.
+                    raise RuntimeError
+        settle()
+        for _ in range(2):
+            with copy.enter(root=tmp_path, k="x", history=h) as run:
+                run.at(read_a, f="1")
+                run.keep(make_b, f="1")
+            assert isinstance(run.receipt.all(make_b)[0], Retained)
+        with merge.enter(root=tmp_path, k="x", history=h) as join:
+            join.at(read_b, f="1")
+            write(join[make_one].path)
+    with History.open(log, copy, merge) as h:
+        for runs, port in ((copy, make_b), (merge, make_one)):
+            if before == "produced":
+                assert len(h.gather(runs, port, of(tmp_path))) == 1
+            else:
+                with pytest.raises(
+                    UnsettledError, match="producer|changed after|may have left"
+                ):
+                    h.gather(runs, port, of(tmp_path))
+        do_copy(tmp_path, h)
+        assert len(h.gather(copy, make_b, of(tmp_path))) == 1
+
+
+def test_ownership_is_required_even_for_one_file(tmp_path: Path, log: Path) -> None:
+    for port in (make_total, (P(root) / f).ensures(File, Exists)):
+        step = Step(src=read_one, out=port)
+        for bad in ([], ["src"], ["unknown"]):
+            with pytest.raises(ValueError, match="shared_outputs"):
+                Runs(step, key=["k"], open=port.param_names & {"f"}, shared_outputs=bad)
+        runs = Runs(
+            step, key=["k"], open=port.param_names & {"f"}, shared_outputs=["out"]
+        )
+        assert not runs.owns(port)
+        write(tmp_path / "one/x.csv")
+        with History.open(log, runs) as h:
+            with runs.enter(root=tmp_path, k="x", history=h) as r:
+                write((r.at(port, f="shared") if runs.open else r[port]).path)
+                with pytest.raises(ValueError):
+                    r.unlisted(port)
+        with History.open(log, runs) as h:
+            receipt = h.runs[0].receipt
+            assert receipt.unsearched == {"out"}
+            assert len(receipt.named(port)) == 1
+            with pytest.raises(UnsettledError):
+                receipt.all(port)
+            with pytest.raises(UnsettledError):
+                h.gather(runs, port, of(tmp_path))
+        log.unlink()
+    with pytest.raises(ValueError, match="shared_outputs"):
+        Runs(copy.step, key=["k"], open=["f"], shared_outputs=["dst"])
+    x = Param("x")
+    with pytest.raises(ValueError, match="shared_outputs"):
+        Runs(Step(out=(P(root) / T(t"{x:.1f}.csv")).ensures(File, Exists)), key=["x"])
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        '{"wend.history": 0}',
+        '{"wend.history": 3}',
+        '{"wend.history": 2.0}',
+        '{"wend.history": true}',
+        '{"wend.history": "2"}',
+        '{"wend.history": null}',
+        '{"wend.history": 99, "wend.history": 2}',
+        '{"wend.history": 2, "other": 1}',
+        "[]",
+        "{}",
+    ],
+)
+def test_unknown_format_is_never_repaired(
+    tmp_path: Path, log: Path, header: str
+) -> None:
+    dest = tmp_path / "new"
+    for suffix in ("", '\n{"began":'):
+        data = (header + suffix).encode()
+        log.write_bytes(data)
+        with pytest.raises(UnsettledError):
+            History.open(log, copy)
+        with pytest.raises(UnsettledError):
+            History.migrate_v1(log, dest, copy)
+        assert log.read_bytes() == data and not dest.exists()
+
+
+def test_migrate_original_log(tmp_path: Path, log: Path) -> None:
+    # Written at 9ce33ea, with its absolute root renamed to /lake.
+    original = Path(__file__).with_name("fixtures") / "history-v1.jsonl"
+    data = original.read_bytes() + b'{"began":'
+    log.write_bytes(data)
+    dest = tmp_path / "new"
+    shared = Runs(Step(src=read_one, dst=make_total), key=["k"], shared_outputs=["dst"])
+    with pytest.raises(UnsettledError, match="migrate_v1"):
+        History.open(log, copy, shared)
+    with pytest.raises(UnsettledError, match="not given"):
+        History.migrate_v1(log, dest, copy)
+    assert not dest.exists()
+    History.migrate_v1(log, dest, copy, shared)
+    assert log.read_bytes() == data
+    with pytest.raises(FileExistsError):
+        History.migrate_v1(log, dest, copy, shared)
+    with History.open(dest, copy, shared) as h:
+        first, second, third = h.runs
+        assert isinstance(first.receipt.all(make_b)[0], Produced)
+        assert isinstance(second.receipt.all(make_b)[0], Retained)
+        assert third.receipt.unsearched == {"dst"}
+        do_copy(tmp_path, h)
+    with History.open(dest, copy, shared) as h:
+        assert len(h.runs) == 4
+
+
+def test_migrated_v1_orphan_keep_is_refused(tmp_path: Path, log: Path) -> None:
+    # A real look on this disk, serialised with the old declaration fingerprint.
+    write(tmp_path / "b/x/1")
+    settle()
+    with History.open(log, copy) as h:
+        with copy.enter(root=tmp_path, k="x", history=h) as run:
+            run.keep(make_b, f="1")
+    _, begin, end = map(json.loads, log.read_text().splitlines())
+    begin["of"] = "6f9b8fff8f83d414"
+    log.write_text(
+        "".join(json.dumps(x) + "\n" for x in ({"wend.history": 1}, begin, end))
+    )
+    dest = tmp_path / "converted"
+    History.migrate_v1(log, dest, copy)
+    with History.open(dest, copy) as h:
+        with pytest.raises(UnsettledError, match="producer"):
+            h.gather(copy, make_b, of(tmp_path))
+
+
+def test_a_different_output_can_name_another_keys_file() -> None:
+    first = (P(root) / T(t"{k}.csv")).ensures(File, Exists)
+    other = (P(root) / T(t"a{k}.csv")).ensures(File, Exists)
+    with pytest.raises(ValueError, match="shared_outputs"):
+        Runs(Step(first=first, other=other), key=["k"])

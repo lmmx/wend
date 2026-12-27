@@ -1615,9 +1615,16 @@ of wend on it and compares every verdict, and holds T1 to T7 against random worl
   it creates or writes. It *makes* its files if it says that they are there at the exit.
   It is an **input** if it reads or lists, or needs to be there and is no output. It is
   *only read* if no port of the run changes anything that touches its files.
-- A port is **searched** if the run looks for files of it that it did not name. One that
-  names a single file always is. A family is, unless it is declared `partial`, or it could
-  name a file of a run with another key and is not only read.
+- An output is **owned** when there is no key, or §15.7 proves that its name can
+  never equal any output name of the same declaration at a different key, holding
+  shared parameters equal. This includes pairs of different ports. An uncertain
+  answer counts as ambiguous. Exactly the ambiguous outputs must appear by port
+  name in `shared_outputs`. The declaration, including this set, is part of identity.
+- A port is **searched** if the run looks for files of it that it did not name.
+  Shared outputs are always unsearched, including singletons. Other singletons are
+  searched. A family is searched unless declared `partial`, or it could name a
+  file of a different key and is not only read. A shared output can be named but
+  cannot supply a whole or the evidence that an input was taken.
 - Every path of a run is absolute.
 - A family is looked for by reading names back (§7). So an open parameter whose type or
   format is not read back, as `date` or `%Y-%m`, is refused in a declaration, except in a
@@ -1722,19 +1729,26 @@ latest run of each key, if each such run
    And take each file `f` that `x` named of an input. Take also
    each `f` of `port` that was there before and that `x` keeps, or does not *make*: what is
    added to holds what was there. Then
-   - unless `x` keeps `f`, every other run that was entered before `x.end`, may put `f`, and
+   - every other run that was entered before `x.end`, may put `f`, and
      was not over at `x.sealing` is refused; and so is one that ended after the last sealed
      run that wrote `f`, and may have put `f` without saying so, being aborted or having not
-     searched that port, unless a later run of its key was sealed by then and searched it;
+     searched that port. For a non-kept file only, a later sealed run of its
+     key that searched the port before `x.sealing` settles this latter doubt;
    - the last sealed run `w` before `x.end` that had `f` as an output (of a directory, of
      each file in it) has to meet 2 and 4 for the port of `f` and for its inputs, and in
      turn 5, with that port in the place of `port`.
 
-   Where no run wrote `f`, it was there before the history, and is taken as given.
+   A **kept** output requires an exact normalized path match in that history.
+   Its last sealed output must be produced or retained. Each retained link repeats
+   the test at an earlier end, down to a production. An ancestor directory alone
+   cannot supply that production. Only for ordinary inputs and additions may a file
+   with no recorded writer be taken as given.
 6. finds its files as it left them: a look now at each file of `port`, and at each input
    that is still there, has the id, size and mtime of the look at the exit (the id alone, of
    a directory), and each of those ports that was searched has no other file. And each `f`
-   of 5 that `x` does not keep looked to `x` as `w` left it.
+   of 5 with an exact writer looked to `x` as `w` left it. For a keep, the
+   predecessor's exit and both of the keeper's looks must be visible and agree
+   under this comparison. This checks provenance, without judging freshness.
 
 Otherwise it is refused, as is an empty `keys`.
 
@@ -1770,6 +1784,36 @@ line that does not read is refused, and so is a run of a step that is not among 
 or was declared otherwise. A file whose first line is not a history's is refused and left as
 it is. Whole lines gone from the end do not show: a copy put back is a history of its time.
 
+**Wire contract.** A log is UTF-8 JSON Lines with an LF after each object and no
+duplicate fields. The sole header field is `"wend.history"`, an integer. Version 2
+is read and written by `History.open`. Version 1 (the original #185 candidate) is
+accepted only by `History.migrate_v1`. No other version, including a float, boolean,
+string or missing version, is accepted. Version selection and complete record
+validation precede any tail repair. An empty file or a byte prefix of the canonical
+v2 header with no LF can be initialized. Unknown headers are left untouched.
+
+- A beginning has `began` (zero-based consecutive number), `of` (declaration
+  fingerprint), `with` (bindings), `paths` (bound patterns by port), and `at`
+  (entry and beginning ticks). An end has `ended` (that number) and `at`
+  (sealing tick or null, then end tick). A sealed end also has `unsearched` and
+  `taken` arrays of port names, and `files` in naming order.
+- Each file is an array of ending class name, port, absolute path, bindings, R1
+  change, entry and exit looks, plus a reason only for Unverified. Looks are null,
+  an empty array, or arrays of device and inode with size, mtime and ctime in ns
+  appended for non-directories. Bindings use JSON scalars or single-field objects
+  tagged `path`, `date` or `datetime` with text values.
+- The fingerprint is the first 16 hex digits of SHA-256 over the UTF-8 sorted-key
+  JSON declaration (`Runs._text`), including the sorted `shared_outputs` in v2.
+  This identifies a declaration, without authenticating the log. A compatible
+  reader must preserve this encoding and the record meanings for unchanged
+  declarations. An incompatible change requires a new integer and a migration
+  policy. Never infer compatibility from the package version.
+- Migration reads the locked v1 source using its original fingerprints, drops a
+  torn final event from the **copy**, records explicit sharing as unsearched,
+  and rewrites fingerprints. It publishes a synced v2 file under a fresh name
+  only after replay validation. Missing ends remain missing until recovery.
+  Both versions' records are judged by the current rules. See MIGRATING.md.
+
 An outcome read back has no evidence (§10.2), which is of a check that this process made.
 `gather` makes one, once 7.6 holds. That is a new observation. It gives no new receipt.
 
@@ -1803,8 +1847,8 @@ Under these **assumptions**, which every receipt, standing and whole names:
 - **T6.** A whole is every file of its port that those runs may name. None is unverified,
   and none of their inputs that is still there was written since they read it.
 - **T7.** What those runs read was written before the history, or by a sealed run that
-  searched or took each of its inputs, and so in turn of what that run read; or by an
-  aborted run, of which a sealed one has since said that it keeps the file.
+  searched or took each of its inputs, and so in turn of what that run read.
+  Every retained output relied on has a chain back to a verified production.
 
 R7.6 weakens what *closed world* has to carry for `gather` and `resting_on`. Of the files
 that the runs in question made and read, a change from outside is found if it was over by
@@ -1818,8 +1862,7 @@ the `keys` given are all there are; that a file which should have been among the
 ever written, by a run that the history does not have; or that nothing has come since for
 the first runs to read.
 
-The Lean development on the research branch proves T1 to T7 of an earlier form of these
-rules, over finite sets. Since then R7.5 has come to ask about a kept file, which refuses
-more; about runs that failed and left nothing, likewise; and about an output only where it is
-wanted, which refuses less. R4's *taken*, R7.6, R8 and R9 are new. Those are tested, and not
-proved.
+The finite model in `experiments/semantics_lean/History.lean` checks decisions
+over supplied port sets, receipt data and snapshots. Its lemmas and examples
+cover selected implications of these rules. They do not prove the Python
+implementation, path analysis, crash durability or all of T1–T7.

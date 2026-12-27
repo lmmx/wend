@@ -133,9 +133,10 @@ Traceback (most recent call last):
 wend.errors.PathExistsError: '.../trips/month=01/from-02.csv' is a file of 'out' that the run did not name (required: Absent)
 ```
 
-This depends on the name. Had the parts been called `part-0.csv`, without the published month, a leftover could just as well be another run's file. wend works
-that out from the pattern, so it **doesn't look, and the run succeeds with the leftover still there**. You would find out only later, from an error, when you ask for all of the files. So put
-every key in the output's name, and check once that wend can tell them apart:
+A part called `part-0.csv`, without the published month, could belong to another run.
+`Runs` refuses that declaration. Even a key present in the name can lose information
+through rounding. Choose names that distinguish runs across all outputs. You can
+check the result with `owns`:
 
 ```pycon
 >>> splits.owns(part)
@@ -325,7 +326,13 @@ A run is written to that file *before* its body starts, and again when it ends. 
 that began and never ended, and treats it as failed. The half-written parts don't pass for good ones. That is about the process. If the machine loses power, files that were not yet on the
 disk may be lost, and wend can't tell.
 
-One process can have the file open at a time. If you change what a step declares, its old runs can't be understood any more and the file is refused. Start a new one, and run the
+One process can have the file open at a time. New files use format 2. For the earlier
+candidate's format 1, stop writers and use
+`History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)`.
+It checks the old log and writes a separate file. Switch every job to that file together.
+An unknown version is refused without changing the file.
+
+If you change what a step declares, its old runs can't be understood any more and the file is refused. Start a new one, and run the
 steps again.
 
 ### If a failed run can't be repeated
@@ -346,7 +353,13 @@ Splitting a large file is slow, and a careful job skips it when the part is alre
 ['Retained']
 ```
 
-`Retained` is on your word. wend checks that the file didn't change during the run, and not that it is up to date. Without the `keep`, the run fails, because it promised to write a file and didn't:
+`Retained` records that the file stayed unchanged. Whether its contents are up to date is your decision.
+The fresh history above has no producer, so `gather` would refuse it. Use the same history as the
+original split. Each keep must lead back through matching observations to a successful production.
+An outside rewrite, a failed attempt that could have written the file or a producer that read only a
+sample breaks that chain. Rewrite the part to establish a new production.
+
+Without the `keep`, the run fails, because it promised to write a file and didn't:
 
 ```pycon
 >>> with splits.enter(lake=LAKE, published=2, history=History()) as run:
@@ -379,7 +392,9 @@ changed, keep a [ledger](lineage.md), which compares digests.
 
 ## Where this leads
 
-- A step that adds a line to a file every run shares, such as a manifest, should require that the file exists: `log.requires(File, Exists, Writable).ensures(File,
+- For a manifest declared as `Step(out=part, log=append)`, pass `shared_outputs=["log"]` to `Runs`.
+  Use `receipt.named(append)`. The manifest is unsearched, so `unlisted`, `receipt.all` and `gather`
+  refuse it. The separate parts can still be gathered. Require that the manifest exists: `log.requires(File, Exists, Writable).ensures(File,
   Exists)`. Otherwise each run claims to have made it, and takes the last one's place. Create the file once, before the first run.
 - Leave out `type=date` for a day that a run finds. wend can write a date into a name, and doesn't read one back from it, so it would never find a leftover. It refuses the declaration. Without the
   type, you can still pass a `date`, and get the text back.

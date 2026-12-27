@@ -16,6 +16,22 @@ Nothing is removed. Two answers may differ from 0.6.1's, and both are safer or s
 whether an input's *contents* changed, and a history says whether a set of files is all that its runs
 made. Neither reads the other's file.
 
+### Histories from the first #185 candidate
+
+Stop all writers. A v1 history opens only through an explicit copy. Use the
+original declarations, adding `shared_outputs=["log"]` for a manifest named
+`log` or listing any other ambiguous outputs. Run
+`History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)` once.
+The destination must be new. Open it with `History.open("lake.v2", splits,
+joins, purges)`, verify the expected gathers and switch all writers together.
+Archive the original. Never continue both histories against the same files.
+
+A keep without verified production must be replaced by a real write.
+Shared outputs cannot be gathered. If the original declarations cannot be
+recovered, rebuild the products and their history together. Leave an unknown
+version intact for a compatible reader. Editing its header loses the only
+reliable indication of how to interpret the records.
+
 ## From 0.5 to 0.6
 
 | change | 0.5 | now | why |

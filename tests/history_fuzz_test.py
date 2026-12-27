@@ -13,7 +13,6 @@ import random
 import sys
 import time
 from collections import Counter
-from collections.abc import Set
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -95,13 +94,9 @@ class Live:
     part: bool = False  # by what it read
     before: dict[Path, Truth] = field(default_factory=dict)  # and it added to
 
-    def of_part(self, kept: Set[Path] = frozenset()) -> bool:
-        """Whether it had less than all. Its caller vouches for what a failure left in
-        a file that it keeps, and for nothing else that was there."""
-        return self.part or any(
-            t.part and not (t.failed and path in kept)
-            for path, t in self.before.items()
-        )
+    def of_part(self) -> bool:
+        """A keep cannot repair an incomplete or failed production."""
+        return self.part or any(t.part for t in self.before.values())
 
 
 class World:
@@ -224,7 +219,6 @@ class World:
         doubtful = any(
             isinstance(o, Unverified) and o.port in "ij" for o in receipt.outcomes
         )
-        kept = {o.path for o in receipt.outcomes if isinstance(o, Retained)}
         for o in receipt.outcomes:
             if o.port not in "op" or not o.path.exists():
                 continue
@@ -232,10 +226,10 @@ class World:
             truth = self.truth[o.path]
             if isinstance(o, Produced):
                 assert truth.writer == x.number, ("T1", o)
-                truth.part = x.of_part(kept)
+                truth.part = x.of_part()
             elif isinstance(o, Retained):
                 assert truth.writer != x.number, ("T2", o)
-                truth.part = x.of_part(kept) or (truth.part and not truth.failed)
+                truth.part = x.of_part() or truth.part
             else:
                 truth.part = True
             truth.part |= doubtful

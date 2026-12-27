@@ -214,16 +214,18 @@ class History:
                     if y is x or not (y.began and x.end and y.entered < x.end):
                         continue
                     if not y.end or y.end > (x.sealing or 0):
-                        if may(y, f, PUTS) and not kept:  # not over when x was
+                        if may(y, f, PUTS):  # not over when x was
                             return False
                     for g in y.wrote if y.end and y.end < x.end else ():
                         if touch(f, g) and y.end > last.get(g, (0, None))[0]:
                             last[g] = y.end, y
                     silent = y.ports if y.endings is None else y.unsearched
-                    silent = {q for q in silent if not self.accounted(y, q, x)}
+                    silent = {q for q in silent if kept or not self.accounted(y, q, x)}
                     if y.end and set(may(y, f, PUTS)) & silent:
                         loose.append(y.end)
-                if not kept and any(end > last.get(f, (0, None))[0] for end in loose):
+                if kept and f not in last:
+                    return False
+                if any(end > last.get(f, (0, None))[0] for end in loose):
                     return False
                 for _, y in last.values():
                     ports = {q for q, g in y.endings or {} if g in last}
@@ -447,8 +449,7 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
 
     def honest(x: Run, f: str) -> bool:  # T7
         """Whether what ``x`` found in ``f`` was written before the history, or by a run
-        that succeeded, having read all there was of what is honest in turn; or by one
-        that failed, if a run has since said that it keeps it."""
+        that succeeded, having read all there was of what is honest in turn."""
         *_, read = next(s for s in sealed if s[0] is x)
         for g, _, y in read.get(f, ()):
             had = [
@@ -464,13 +465,6 @@ def world(rnd: random.Random, breaks: str = "") -> dict[str, int]:
                 continue
             z = h.runs[y]
             if z.endings is None:
-                if any(
-                    how == "retained" and a == g
-                    for v, *_ in sealed
-                    if v.end <= x.end
-                    for (_, a), how in v.endings.items()
-                ):
-                    continue
                 return False
             for (q, a), how in z.endings.items():
                 v = z.ports[q]

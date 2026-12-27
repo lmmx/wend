@@ -56,13 +56,17 @@ STEPS = {
     "sample": Runs(Step(src=part, out=some), key=["p"], open=["k"], partial=["src"]),
     "eat": Runs(Step(src=eaten, out=out), key=["p"], open=["k"]),
     "list": Runs(Step(src=folder, out=page), key=["p"]),
-    "note": Runs(Step(src=part, out=note), key=["p"], open=["k"]),
+    "note": Runs(
+        Step(src=part, out=note), key=["p"], open=["k"], shared_outputs=["out"]
+    ),
     "copy": Runs(Step(src=done, out=copy), key=["p"]),
     "two": Runs(Step(src=src, one=one, out=two), key=["k"]),
     "add": Runs(Step(out=more), key=["k"]),
     "both": Runs(Step(one=one_, two=two_, out=both), key=["k"]),
     "drop": Runs(Step(old=MID.ensures(Absent)), key=["k", "p"]),
-    "loose": Runs(Step(src=src, out=loose), key=["k"], open=["p"]),
+    "loose": Runs(
+        Step(src=src, out=loose), key=["k"], open=["p"], shared_outputs=["out"]
+    ),
 }
 N = 3
 OF = dict.fromkeys(("split", "add", "both"), ("k", "out")) | dict.fromkeys(
@@ -111,7 +115,8 @@ class Recorder:
                 "verbs": sorted(runs._verbs[q]),
                 "needs": q in runs._inputs(),
                 "makes": runs._makes(q),
-                "searched": runs._settled(q) or q in run._searched,
+                "searched": (runs._settled(q) or q in run._searched)
+                and q not in runs.shared_outputs,
             }
         found = {
             q: {self.rel(f): self.look(x) for f, x in at.items()}

@@ -36,6 +36,7 @@ import errno
 import hashlib
 import json
 import os
+import tempfile
 import threading
 import time
 import warnings
@@ -48,7 +49,7 @@ from enum import Enum
 from functools import cached_property
 from pathlib import Path, PurePath
 from types import MappingProxyType, NoneType
-from typing import Any, Literal, NoReturn, Self, cast
+from typing import Any, BinaryIO, Literal, NoReturn, Self, cast
 from uuid import UUID
 
 from ._expr import Field, HeadParam, P, PathExpr, Root, _make_env, _Rel
@@ -133,6 +134,10 @@ class Runs:
     as a whole, with one exception: a run that rests on a `Whole` and takes every file of
     it has read all there was to read (`Runs.enter`).
 
+    Every output must distinguish keys. List deliberately shared outputs by port
+    name in ``shared_outputs``. Their named files are recorded, but they cannot
+    establish completeness.
+
     Two declarations that say the same are equal, and their runs are the same runs."""
 
     def __init__(
@@ -143,11 +148,14 @@ class Runs:
         open: Iterable[str] = (),
         optional: Iterable[str] = (),
         partial: Iterable[str] = (),
+        shared_outputs: Iterable[str] = (),
     ) -> None:
         self.step = step
         self.key, self.open = frozenset(key), frozenset(open)
         self.optional, self.partial = frozenset(optional), frozenset(partial)
+        self.shared_outputs = frozenset(shared_outputs)
         for what, names, known in (
+            ("shared_outputs", self.shared_outputs, step.paths.keys()),
             ("key", self.key, step.param_names),
             ("open", self.open, step.param_names),
             ("optional", self.optional, step.paths.keys()),
@@ -206,6 +214,17 @@ class Runs:
                     stacklevel=2,
                 )
 
+            if name in self.shared_outputs:
+                if not self._outputs(name) or self._owns(name):
+                    raise ValueError(
+                        f"shared_outputs: {name} is not an ambiguous output"
+                    )
+            elif self._outputs(name) and not self._owns(name):
+                raise ValueError(
+                    f"{name}: {e.pattern!r} may name a file of another key. Include"
+                    f" the key in its name or declare shared_outputs=[{name!r}]"
+                )
+
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Runs) and self._text() == other._text()
 
@@ -224,8 +243,17 @@ class Runs:
     def _owns(self, name: str) -> bool:
         if name not in self._owned:
             e = _one_root(self.step.paths[name])
-            self._owned[name] = not self.key or (
-                relate_runs(e, e, Same(*self.shared), Differ(*self.key)).same == "never"
+            # A different port of the other run can own this name too.
+            others = self._changers(_PUTS) if self._outputs(name) else [name]
+            self._owned[name] = not self.key or all(
+                relate_runs(
+                    e,
+                    _one_root(self.step.paths[q]),
+                    Same(*self.shared),
+                    Differ(*self.key),
+                ).same
+                == "never"
+                for q in others
             )
         return self._owned[name]
 
@@ -296,7 +324,7 @@ class Runs:
                 },
                 **{
                     what: sorted(getattr(self, what))
-                    for what in ("key", "open", "optional", "partial")
+                    for what in ("key", "open", "optional", "partial", "shared_outputs")
                 },
             },
             sort_keys=True,
@@ -645,7 +673,9 @@ class Run:
         Raises ValueError where the exit does not look for them: another run's
         file could be among them, or the family is ``partial``."""
         name = self.runs._names(port)
-        if name not in self._searched and not self.runs._settled(name):
+        if name in self.runs.shared_outputs or (
+            name not in self._searched and not self.runs._settled(name)
+        ):
             raise ValueError(
                 f"{name}: {port.pattern!r} may name a file of a run with another"
                 " key, or one that this run may leave"
@@ -787,7 +817,7 @@ class Run:
                     str(path), Exists, f"was read, and {how} changed meanwhile"
                 )
             ends.append((n, path, evidence, after, change))
-        unsearched = set()
+        unsearched = set(runs.shared_outputs)
         for name in runs.step.paths:
             if runs._settled(name):
                 continue
@@ -895,9 +925,8 @@ class Receipt:
     moment and never changes: what may have changed since is `History.since`'s
     to say, and looking at the files again says nothing of who made them.
 
-    ``unsearched`` names the open and optional paths of which there may be files
-    that the run did not name: those that could name another run's files, and
-    those declared ``partial``. ``taken`` names the partial ones of which the run read
+    ``unsearched`` names shared outputs (even singletons), partial ports and
+    other families whose files the run could not distinguish from another's. ``taken`` names the partial ones of which the run read
     every file of a `Whole` that it rests on."""
 
     run: Run
@@ -1061,6 +1090,9 @@ class History:
         """The history kept in the file ``log``, made if there is none, for the runs of
         ``runs``. Use it in a ``with`` statement, or call `close`.
 
+        This reads and writes format 2. Copy an earlier format 1 history
+        with `History.migrate_v1` first. Unknown versions are refused.
+
         A run is written there before its body starts, and again when it ends. So a run
         that the file has begun and not ended was cut off with its process, and counts as
         one that failed: what it left behind is unknown. Receipts of runs that ended are as good
@@ -1084,6 +1116,30 @@ class History:
             self._log.close()
             raise
         return self
+
+    @classmethod
+    def migrate_v1(
+        cls,
+        source: str | os.PathLike[str],
+        destination: str | os.PathLike[str],
+        /,
+        *runs: Runs,
+    ) -> None:
+        """Validate a v1 history and publish a new v2 copy, leaving the source
+        untouched. Declare every formerly implicit shared output explicitly.
+        Stop writers first, then switch them all to the new file."""
+        log = _Log(Path(source), runs, legacy=True)
+        try:
+            path = Path(destination)
+            with tempfile.NamedTemporaryFile(dir=path.parent) as new:
+                log.read(cls(), migrate=new)
+                new.flush()
+                os.fsync(new.fileno())
+                log.usable()
+                os.link(new.name, path)  # publish only a complete copy, never replace
+                _sync_directory(path)
+        finally:
+            log.close()
 
     def close(self) -> None:
         """Let go of the file. No run can be entered after this."""
@@ -1315,8 +1371,8 @@ class History:
           did not name, so that something outside the history changed them;
         - what it read was written by a run of which the second or third is so,
           or may have been left there by one that did not succeed; and so on
-          back. A file that a run said it keeps is taken at its word, unless the
-          history has it from such a run that succeeded: a sample stays one.
+          back. A kept file needs a matching, verified production in this
+          history, through every intervening keep.
 
         A `Whole` says nothing of what has come since for a run further back to read. A
         run that is to delete the files that all began with rests on it (`Runs.enter`),
@@ -1480,10 +1536,12 @@ class History:
                         last[written] = end, by
                 newest = last.get(path, (0, None))[0]
                 for y, q in self._changing(P(str(path)), _PUTS, newest - 1, at):
-                    if y is mine or y.entered > until or kept:
+                    if y is mine or y.entered > until:
                         continue
                     end = y.over(at)
-                    quiet = _quiet(y, q) and not self._accounted(y, q, sealing)
+                    quiet = _quiet(y, q) and (
+                        kept or not self._accounted(y, q, sealing)
+                    )
                     if (end is None or end >= sealing or quiet) and (
                         _may_touch(r.run, o.port, y.run, q) and _reaches(y.run, q, path)
                     ):
@@ -1491,9 +1549,30 @@ class History:
                             f"{first.run!r}, for which {y.run!r} may have left {o.path}"
                         )
                         break
+                if kept and not newest:
+                    wrong.append(f"{first.run!r}, no recorded producer for kept {path}")
                 for written, (_, by) in last.items():
-                    if written == path and not kept:
-                        left = by._by_path[path][0]
+                    if written == path:
+                        # Only an output of this exact path can vouch for a keep.
+                        # A Retained predecessor is checked recursively below.
+                        left = next(
+                            x
+                            for x in by._by_path[path]
+                            if by.run.runs._outputs(x.port)
+                            and x.change not in ("absent", "removed")
+                        )
+                        if kept and (
+                            not isinstance(left, (Produced, Retained))
+                            or not left._look
+                            or not o._found
+                            or not o._look
+                            or len(left._look) != len(o._found)
+                            or len(o._found) != len(o._look)
+                            or not _alike_looks(o._found, o._look)
+                        ):
+                            wrong.append(
+                                f"{first.run!r}, unverified origin for kept {path}"
+                            )
                         if not _alike_looks(left._look, o._found):
                             wrong.append(
                                 f"{first.run!r}, for which {o.path} was changed after"
@@ -1734,7 +1813,23 @@ def _never(r: Any) -> bool:
 
 # -- the file that a history is kept in ------------------------------------------
 
-_HEADER = {"wend.history": 1}
+_HEADER = {"wend.history": 2}
+
+
+def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return obj
+
+
+def _version(line: dict[str, Any]) -> int:
+    version = line.get("wend.history")
+    if len(line) != 1 or type(version) is not int or version not in (1, 2):
+        raise ValueError(f"unknown wend.history version {version!r}")
+    return version
+
+
 _ENDINGS = {c.__name__: c for c in (Produced, Retained, Observed, Unverified)}
 
 
@@ -1748,16 +1843,19 @@ class _Log:
     does not read is damage, and refused. Whole lines gone from the end, as of a copy that
     was put back, do not show."""
 
-    def __init__(self, path: Path, runs: Iterable[Runs]) -> None:
+    def __init__(
+        self, path: Path, runs: Iterable[Runs], *, legacy: bool = False
+    ) -> None:
         try:
             import fcntl
         except ImportError as e:  # pragma: no cover - not on POSIX
             raise NotImplementedError("History.open needs a POSIX system") from e
         self.path, self._pid = path, os.getpid()
-        self._runs = {_digest(r): r for r in runs}
+        self._runs = {_digest(r, legacy=legacy): r for r in runs}
         self._numbers: dict[int, int] = {}  # of each run in the file, by its id
         self._count = 0
-        self._fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o644)
+        flags = os.O_RDONLY if legacy else os.O_RDWR | os.O_CREAT | os.O_APPEND
+        self._fd = os.open(path, flags, 0o644)
         try:
             fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
@@ -1859,13 +1957,15 @@ class _Log:
 
     # -- reading --
 
-    def read(self, history: History) -> None:
+    def read(self, history: History, *, migrate: BinaryIO | None = None) -> None:
         with os.fdopen(os.dup(self._fd), "rb") as f:
             f.seek(0)
             data = f.read()
         end = data.rfind(b"\n") + 1
         lines = data[:end].splitlines()
         if not lines:
+            if migrate is not None:
+                raise UnsettledError(f"{self.path} has no complete v1 header")
             # Empty, or cut short while its first line was written. Anything else is
             # another's file, and is left alone.
             if not json.dumps(_HEADER).encode().startswith(data):
@@ -1877,13 +1977,36 @@ class _Log:
         runs: list[Run] = []
         for n, line in enumerate(lines, 1):
             try:
-                self._line(history, runs, json.loads(line), n)
+                obj = json.loads(line, object_pairs_hook=_object)
+                if not isinstance(obj, dict):
+                    raise ValueError("expected a JSON object")
+                if n == 1:
+                    version = _version(obj)
+                    if migrate is None and version == 1:
+                        raise ValueError(
+                            "use History.migrate_v1 to copy a version 1 log"
+                        )
+                    if migrate is not None and version != 1:
+                        raise ValueError("migration requires version 1")
+                    obj = _HEADER
+                else:
+                    self._line(history, runs, obj)
+                if migrate is not None:
+                    if "began" in obj:
+                        obj["of"] = _digest(runs[-1].runs)
+                    elif "files" in obj:
+                        obj["unsearched"] = sorted(
+                            runs[obj["ended"]].receipt.unsearched
+                        )
+                    migrate.write((json.dumps(obj) + "\n").encode())
             except UnsettledError:
                 raise
-            except (ValueError, LookupError, TypeError, WendError) as e:
+            except (ValueError, LookupError, TypeError, AttributeError, WendError) as e:
                 raise UnsettledError(
                     f"{self.path}, line {n}, is not one that wend wrote: {e}"
                 ) from e
+        if migrate is not None:
+            return  # preserve missing ends for recovery on first open
         if end < len(data):  # and only now, as all before it is a history
             os.ftruncate(self._fd, end)
         for run in runs:
@@ -1892,14 +2015,13 @@ class _Log:
                 run._state = "aborted"
                 history._stop(run)
 
-    def _line(
-        self, history: History, runs: list[Run], line: dict[str, Any], n: int
-    ) -> None:
-        if n == 1:
-            if line != _HEADER:
-                raise ValueError("no header that this version knows")
-            return
+    def _line(self, history: History, runs: list[Run], line: dict[str, Any]) -> None:
         if "began" in line:
+            if (
+                set(line) != {"began", "of", "with", "paths", "at"}
+                or type(line["began"]) is not int
+            ):
+                raise ValueError("invalid beginning")
             declared = self._runs.get(line["of"])
             if declared is None:
                 paths = ", ".join(line["paths"].values())
@@ -1916,6 +2038,13 @@ class _Log:
                 raise ValueError("a run is missing")
             at = _identity(run)
             entered, began = line["at"]
+            if (
+                type(entered) is not int
+                or type(began) is not int
+                or not 0 < entered < began
+                or began <= history._clock
+            ):
+                raise ValueError("invalid beginning times")
             last = history._latest.get(at)
             if last is not None and history._events[id(last)].end is None:
                 last._state = "aborted"  # its end is not here, and it was over by now
@@ -1929,6 +2058,11 @@ class _Log:
             self._count += 1
             runs.append(run)
             return
+        fields = {"ended", "at"}
+        if "files" in line:
+            fields.update(("files", "unsearched", "taken"))
+        if set(line) != fields or type(line["ended"]) is not int:
+            raise ValueError("invalid ending")
         if line["ended"] not in range(len(runs)):
             raise ValueError("a run ends that did not begin")
         run = runs[line["ended"]]
@@ -1936,12 +2070,47 @@ class _Log:
         if event.end is not None:
             raise ValueError("a run ends twice")
         event.sealing, end = line["at"]
+        if (
+            type(end) is not int
+            or end <= history._clock
+            or (
+                (event.sealing is not None or "files" in line)
+                and (
+                    type(event.sealing) is not int
+                    or not (event.began or 0) < event.sealing < end
+                )
+            )
+        ):
+            raise ValueError("invalid ending times")
         run._state = "aborted"
         if "files" in line:
             outcomes: list[Any] = []
             for kind, port, path, bindings, change, was, now, *why in line["files"]:
                 found = {k: _value(v) for k, v in bindings.items()}
-                run.runs.step.paths[port]  # a port it has, or this raises
+                bound = run._bound.paths[port]
+                values = {k: found[k] for k in bound.param_names}
+                if (
+                    str(Path(bound.render(values))) != path
+                    or not Path(path).is_absolute()
+                ):
+                    raise ValueError("file outside the recorded port")
+                for look in (was, now):
+                    if look is not None and (
+                        not isinstance(look, list)
+                        or len(look) not in (0, 2, 5)
+                        or any(type(x) is not int for x in look)
+                    ):
+                        raise ValueError("invalid look")
+                if kind in ("Produced", "Retained") and (
+                    not run.runs._outputs(port)
+                    or not now
+                    or (kind == "Produced" and change not in ("created", "changed"))
+                    or (
+                        kind == "Retained"
+                        and (not was or (len(now) != 2 and change != "unchanged"))
+                    )
+                ):
+                    raise ValueError("invalid output evidence")
                 outcomes.append(
                     _ENDINGS[kind](
                         port,
@@ -1954,11 +2123,18 @@ class _Log:
                         *why,
                     )
                 )
+            missed = frozenset(line["unsearched"]) | run.runs.shared_outputs
+            taken = frozenset(line["taken"])
+            if (
+                not missed <= run.runs.step.paths.keys()
+                or not taken <= run.runs.partial <= missed
+            ):
+                raise ValueError("invalid unsearched or taken ports")
             run._receipt = Receipt(
                 run,
                 tuple(outcomes),
-                frozenset(line["unsearched"]),
-                frozenset(line["taken"]),
+                missed,
+                taken,
                 history._assumes,
             )
             run._state = "sealed"
@@ -1973,8 +2149,13 @@ _VALUES: dict[str, Callable[[str], Any]] = {
 }
 
 
-def _digest(runs: Runs) -> str:
-    return hashlib.sha256(runs._text().encode()).hexdigest()[:16]
+def _digest(runs: Runs, *, legacy: bool = False) -> str:
+    text = runs._text()
+    if legacy:
+        declaration = json.loads(text)
+        del declaration["shared_outputs"]
+        text = json.dumps(declaration, sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _plain(bindings: Mapping[str, Any]) -> dict[str, Any]:

@@ -1,8 +1,8 @@
-"""Wikidata-PQ workflow on ``data-steps-model`` (``origin/claude/data-steps-model@7cbd42d8``).
+"""Wikidata-PQ workflow on the converged ``wend._experimental.successor`` API.
 
-Imports ``_vendor_data_steps`` (a verbatim snapshot of
-``src/wend/_experimental/data_steps.py@7cbd42d8`` with only relative imports
-rewritten to ``wend.*``), leaving ``src/wend/`` untouched on this branch.
+Uses ``History.since(ports=...)``, ``Runs.enter(..., resting_on=...)``,
+``Doubt.by_port``, the scoped R7 non-``makes`` rule for shared append-only
+``manifest.jsonl``, and the ``HeadParam`` warning check.
 """
 
 from __future__ import annotations
@@ -23,13 +23,13 @@ from wend import (
     T,
     Writable,
 )
-
-from ._vendor_data_steps import (
+from wend._experimental.successor import (
     History,
     Receipt,
     Runs,
     UnsettledError,
 )
+
 from .fixtures import (
     ALL_TABLES,
     LANGUAGES,
@@ -268,17 +268,13 @@ def _run_move(
     entry_meta: dict[str, Any],
     numbers: dict[str, int],
 ) -> Receipt:
-    # Check standing of the write receipt for the ports `move` consumes
-    # (tolerate retries of this move). Gap: History.since() has no port-filter
-    # argument, so unrelated unowned ports (claims_refs) trigger false-alarm
-    # doubts even when a sealed sibling run wrote disjoint concrete files.
+    # Check standing of the write receipt scoped to the ports `move` consumes
+    # (tolerate retries of this move).
     consumed_ports = {f"{s}_{p}" for s in SETS for p in ("part", "tables")}
     again = False
-    for d in history.since(written).doubts:
-        if d.port not in consumed_ports:
-            continue
+    for d in history.since(written, ports=consumed_ports).doubts:
         if d.by.runs is not move_runs or d.by.bindings != written.bindings:
-            raise UnsettledError(f"{d.by!r} may have changed what {written.run!r} wrote")
+            raise UnsettledError(f"{d.by!r} ({d.by_port}) may have changed what {written.run!r} wrote")
         again = True
 
     with move_runs.enter(work=work_root, release=release_id, chunk=chunk_idx, history=history) as run:
@@ -397,6 +393,7 @@ def _run_claims_labels(
 ) -> Receipt:
     main_root = work_root / "releases" / set_dir_name(release_id, "main")
     scholar_root = work_root / "releases" / set_dir_name(release_id, "scholar")
+    resting: tuple[Any, ...] = ()
     if require_gather:
         # Cross-set gate via History.gather: refuses if either set's sort_labels
         # was never entered, aborted, left unverified files, or has doubts.
@@ -407,11 +404,17 @@ def _run_claims_labels(
         )
         main_langs = [o.bindings["key"] for o in main_whole]
         scholar_langs = [o.bindings["key"] for o in scholar_whole]
+        resting = (main_whole, scholar_whole)
     else:
         main_langs = [p.parent.name for p in sorted((main_root / "hub" / "labels").glob("*/*.parquet"))]
         scholar_langs = [p.parent.name for p in sorted((scholar_root / "hub" / "labels").glob("*/*.parquet"))]
 
-    with CLAIMS_LABELS_RUNS.enter(work=work_root, release=release_id, history=history) as run:
+    with CLAIMS_LABELS_RUNS.enter(
+        work=work_root,
+        release=release_id,
+        history=history,
+        resting_on=resting,
+    ) as run:
         for lang in main_langs:
             run.at(LAYOUT["main"].hub_labels_in, key=lang)
         for lang in scholar_langs:

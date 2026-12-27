@@ -299,11 +299,23 @@ def discover_partitions(set_root: Path) -> Iterator[tuple[str, str, int, Path]]:
             yield (tbl, k, c, m.path)
 
 
-def validate_set(set_root: Path) -> dict[str, list[str]]:
-    """Validate via ``Tree.validate()`` plus semantic checks wend cannot express."""
+def rebase_lenses(old_root: Path, new_root: Path) -> dict[str, Any]:
+    """Return per-entry ``Lens`` objects using ``Tree.lenses()`` (no ``getattr`` loop)."""
+    return WikidataSet(old_root).lenses(new_root)
+
+
+def validate_set(set_root: Path, *, inspect_stray: bool = False) -> dict[str, list[str]]:
+    """Validate via ``Tree.validate()`` plus semantic checks wend cannot express.
+
+    With ``inspect_stray=True``, nested invalid files inside stray directories
+    (such as ``partitions/labels/ZZ/chunk_0.parquet`` and
+    ``quarantine/chunk_00.parquet``) are reported via ``misfiled`` problems
+    carrying structured ``expr`` and ``bindings``.
+    """
     tree = WikidataSet(set_root)
-    report = tree.validate()
+    report = tree.validate(inspect_stray=inspect_stray)
     stray = [Path(p.path).relative_to(set_root).as_posix() for p in report.problems if p.kind == "extra"]
+    misfiled = [Path(p.path).relative_to(set_root).as_posix() for p in report.problems if p.kind == "misfiled"]
 
     # Check domain-coupled table/key validity (gap: Tree entry unions domains)
     bad_domain: list[str] = []
@@ -343,7 +355,7 @@ def validate_set(set_root: Path) -> dict[str, list[str]]:
     audit_chunks = {(m["table"], m["chunk"]) for m in tree.audit.glob()}
     missing_audits = sorted(f"{t}/chunk_{c}" for t, c in (part_chunks - audit_chunks))
 
-    return {
+    out = {
         "stray": sorted(stray),
         "bad_domain": sorted(bad_domain),
         "inverted": sorted(inverted),
@@ -351,6 +363,9 @@ def validate_set(set_root: Path) -> dict[str, list[str]]:
         "width_mismatch": width_mismatch,
         "missing_audits": missing_audits,
     }
+    if inspect_stray:
+        out["misfiled"] = sorted(misfiled)
+    return out
 
 
 # ---------------------------------------------------------------------------

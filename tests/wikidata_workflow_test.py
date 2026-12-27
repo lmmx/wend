@@ -16,12 +16,19 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-from wend import Exists, File, P, Param, Segment, Step, T, U
+from wend import Exists, File, P, Param, Segment, Step, T, U, WendWarning, Writable
+from wend._experimental.successor import (
+    History,
+    Retained,
+    Runs,
+    UnsettledError,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,12 +41,6 @@ from experiments.wikidata_workflow import (  # noqa: E402
     fixtures,
     published_wend,
     successor_wend,
-)
-from experiments.wikidata_workflow._vendor_data_steps import (  # noqa: E402
-    History,
-    Retained,
-    Runs,
-    UnsettledError,
 )
 
 
@@ -304,6 +305,8 @@ def test_hazard_partial_rerun_missing_audit_and_interrupted_move(tmp_path: Path)
             fixtures.execute_move_part(set_root, 0, 0, meta["main"])
             raise RuntimeError("crash after move")
 
+    # Wait past sub-second 20 ms tick so retention sees an older ctime deterministically.
+    time.sleep(0.05)
     # Retry detects prior aborted move, calls run.keep() on already-moved files, seals!
     mr = successor_wend._run_move(history, work, REL, 0, written, meta, {"main": 0, "scholar": 0})
     placed = mr.named(successor_wend.LAYOUT["main"].placed)
@@ -349,12 +352,13 @@ def test_verified_api_gaps(tmp_path: Path) -> None:
     assert both.match("compact/chunks-00000-00002.parquet") is not None
     assert both.match("compact/chunks-0000-0002.parquet") is not None
 
-    # Gap 3 (data-steps-model): HeadParam inside Runs(key=[...]) silently disables owns().
+    # Gap 3 (successor): HeadParam inside Runs(key=[...]) warns AND disables owns().
     work = Param("work")
     chunk = Param("chunk", type=int)
     tbl = Segment("table", choices=("claims", "labels"))
     expr = (P(work) / tbl / T(t"chunk_{chunk:d}.parquet")).ensures(File, Exists)
-    r_bad = Runs(Step(t=expr), key=["work", "chunk"], open=["table"])
+    with pytest.warns(WendWarning, match="HeadParam|owns"):
+        r_bad = Runs(Step(t=expr), key=["work", "chunk"], open=["table"])
     r_ok = Runs(Step(t=expr), key=["chunk"], open=["table"])
     assert r_bad.owns("t") is False
     assert r_ok.owns("t") is True
@@ -366,3 +370,83 @@ def test_verified_api_gaps(tmp_path: Path) -> None:
     entries = snap.manifests[data_manifest_key]
     assert [e["chunk"] for e in entries] == [0, 1]
     assert json.loads(json.dumps(entries)) == entries
+
+
+def test_m2_tree_lenses_and_inspect_stray(tmp_path: Path) -> None:
+    res = published_wend.run_workflow(tmp_path / "pub", release=REL, chunk_kinds="b")
+    main_root = res["main_root"]
+    new_root = tmp_path / "archived" / REL
+    lenses = published_wend.rebase_lenses(main_root, new_root)
+    assert "partition" in lenses and "compact_file" in lenses
+    sample = next(published_wend.WikidataSet(main_root).partition.glob())
+    moved = lenses["partition"].forward(sample.path)
+    assert str(moved).startswith(str(new_root))
+    assert str(lenses["partition"].backward(moved)) == str(sample.path)
+
+    # Inject nested invalid files inside stray directories.
+    bad_lang = main_root / "partitions" / "labels" / "ZZ" / "chunk_0.parquet"
+    bad_q = main_root / "quarantine" / "chunk_00.parquet"
+    bad_lang.parent.mkdir(parents=True, exist_ok=True)
+    bad_lang.touch()
+    bad_q.parent.mkdir(parents=True, exist_ok=True)
+    bad_q.touch()
+
+    v_default = published_wend.validate_set(main_root)
+    assert "partitions/labels/ZZ" in v_default["stray"]
+    assert "quarantine" in v_default["stray"]
+
+    v_deep = published_wend.validate_set(main_root, inspect_stray=True)
+    # Valid basename inside stray dir is surfaced as `misfiled` with expr/bindings;
+    # malformed basename (`chunk_00.parquet`, wrong padding) stays under stray dir `quarantine`.
+    assert "partitions/labels/ZZ/chunk_0.parquet" in v_deep["misfiled"]
+    assert "quarantine" in v_deep["stray"]
+
+
+def test_m2_since_ports_by_port_and_scoped_manifest_r7(tmp_path: Path) -> None:
+    # 1. History.since(ports=...) scopes out unrelated claims_refs doubts; Doubt.by_port exists.
+    h = History()
+    w0, _ = successor_wend._run_write(h, tmp_path / "r", REL, 0, fixtures.make_chunk_entities(0, "b"))
+    successor_wend._run_write(h, tmp_path / "r", REL, 1, fixtures.make_chunk_entities(1, "b"))
+    unscoped = h.since(w0)
+    assert not unscoped.stands
+    assert {d.by_port for d in unscoped.doubts} == {"main_refs", "scholar_refs"}
+    scoped = h.since(w0, ports={"main_part", "main_tables", "scholar_part", "scholar_tables"})
+    assert scoped.stands
+    assert scoped.doubts == ()
+
+    # 2. Scoped R7: disjoint per-key `placed` passes while shared `manifest` is refused.
+    mroot = tmp_path / "manifest"
+    chunk = Param("chunk", type=int)
+    placed = (P(mroot) / "data" / T(t"chunk_{chunk:d}.parquet")).ensures(File, Exists)
+    manifest = (P(mroot) / "data" / "manifest.jsonl").requires(Writable)
+    move = Runs(Step(placed=placed, manifest=manifest), key=["chunk"])
+    hm = History()
+    for c in (0, 1):
+        with move.enter(chunk=c, history=hm) as run:
+            p = run[placed].path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(f"c{c}".encode())
+            with run[manifest].path.open("a", encoding="utf-8") as f:
+                f.write(f"{c}\n")
+    of = [{"chunk": 0}, {"chunk": 1}]
+    whole_placed = hm.gather(move, placed, of=of)
+    assert [o.path.name for o in whole_placed] == ["chunk_0.parquet", "chunk_1.parquet"]
+    with pytest.raises(UnsettledError, match="manifest"):
+        hm.gather(move, manifest, of=of)
+
+
+def test_m2_wikidata_traces_jsonl_present_and_valid() -> None:
+    path = Path(__file__).resolve().parents[1] / "experiments" / "wikidata_workflow" / "wikidata_traces.jsonl"
+    assert path.exists()
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(lines) == 6
+    ids = set()
+    for ln in lines:
+        obj = json.loads(ln)
+        ids.add(obj["id"])
+        assert obj["events"]
+        for ev in obj["events"]:
+            assert ev["do"] in {"enter", "exit", "since", "gather"}
+    assert "wd_shared_manifest_scoped_gather" in ids
+    assert "wd_cross_set_claims_labels_gate" in ids
+    assert "wd_move_retry_retained" in ids

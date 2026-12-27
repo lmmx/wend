@@ -50,7 +50,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Literal, TypeGuard
@@ -298,6 +298,17 @@ def _fresh_key(x: Any, memo: Memo) -> Any:
         )
     )
     return _key(x, memo), defaults
+
+
+def _family(x: Any, memo: Memo) -> Any:
+    """Equal for two expressions (or unions) only where they are one, built
+    alike and declared alike: the structure of each alternative, and each of
+    its parameters' declarations (type, choices, kind and default, which
+    `Param` compares by type and repr). ``memo`` keys a field by its role."""
+    assert not memo.builtin
+    return tuple(
+        (_key(e, memo), frozenset(e.params.values())) for e in _overlap._alternatives(x)
+    )
 
 
 def _names(x: Any) -> frozenset[str]:
@@ -669,7 +680,10 @@ def _common(a: PathExpr, b: PathExpr, shared: bool, memo: Memo) -> int | None:
 # -- examples ----------------------------------------------------------------------
 
 
-def _segments(path: str) -> tuple[str, tuple[str, ...]]:
+_Split = tuple[str, tuple[str, ...]]  # a path's anchor and segments
+
+
+def _segments(path: str) -> _Split:
     p = PurePosixPath(path)
     parts = p.parts
     if p.anchor:
@@ -680,7 +694,12 @@ def _segments(path: str) -> tuple[str, tuple[str, ...]]:
 def lexically(a_path: str, b_path: str) -> How | None:
     """How two rendered paths relate as strings: the same, ``a`` strictly
     below ``b``, strictly above, or None."""
-    (aa, sa), (ab, sb) = _segments(a_path), _segments(b_path)
+    return _nested(_segments(a_path), _segments(b_path))
+
+
+def _nested(a: _Split, b: _Split) -> How | None:
+    """`lexically`, of two paths already split."""
+    (aa, sa), (ab, sb) = a, b
     if aa != ab:
         return None
     if sa == sb:
@@ -717,21 +736,26 @@ def _search(
     params: dict[str, Param] | None = {**a.params, **b.params} if shared else None
     each = limit if shared else 16
 
-    def tries(missing: list[Param]) -> Iterable[dict[str, Any]]:
+    def tries(missing: list[Param], n: int | None) -> Iterable[dict[str, Any]]:
         if not missing:
             return [{}]
-        return _readable(missing, words, each)
+        return itertools.islice(_readable(missing, words, each), n)
 
-    # Sample values first, which read better than a witness's; then each
-    # witness, completed.
-    candidates: list[tuple[dict[str, Any], dict[str, Any]]] = [({}, {}), *seeds]
-    for sa, sb in candidates:
+    # A few sample values first, which read better than a witness's; then each
+    # witness, completed; then the other samples, of which most pairs that a
+    # witness settles need none.
+    rounds: list[tuple[tuple[dict[str, Any], dict[str, Any]], int | None]] = [
+        (({}, {}), _FEW),
+        *((seed, None) for seed in seeds),
+        (({}, {}), None),
+    ]
+    for (sa, sb), n in rounds:
         if shared:
             assert params is not None
             base = {**sa, **sb}
-            missing = [p for n, p in params.items() if n not in base]
+            missing = [p for name, p in params.items() if name not in base]
             missing.sort(key=_name)
-            for extra in tries(missing):
+            for extra in tries(missing, n):
                 env = {**base, **extra}
                 ea = {n: v for n, v in env.items() if n in a.params}
                 eb = {n: v for n, v in env.items() if n in b.params}
@@ -741,14 +765,30 @@ def _search(
         else:
             ma = sorted((p for n, p in a.params.items() if n not in sa), key=_name)
             mb = sorted((p for n, p in b.params.items() if n not in sb), key=_name)
-            for xa in tries(ma):
-                ea = {**{n: v for n, v in sa.items() if n in a.params}, **xa}
-                for xb in tries(mb):
-                    eb = {**{n: v for n, v in sb.items() if n in b.params}, **xb}
-                    ex = _example(a, b, ea, eb, how)
-                    if ex is not None:
-                        return ex
+            oa = {n: v for n, v in sa.items() if n in a.params}
+            ob = {n: v for n, v in sb.items() if n in b.params}
+            # Each side is rendered once for each of its bindings, as far as
+            # they are needed: b's paths are compared with every one of a's.
+            rights = _paths(b, ({**ob, **xb} for xb in tries(mb, n)))
+            for ea, pa, qa in _paths(a, ({**oa, **xa} for xa in tries(ma, n))):
+                rights, again = itertools.tee(rights)
+                for eb, pb, qb in again:
+                    if _nested(qa, qb) == how:
+                        return Example(how, pa, pb, ea, eb)
     return None
+
+
+_FEW = 3  # how many bindings of each side are tried before a witness
+
+
+def _paths(
+    e: PathExpr, envs: Iterable[dict[str, Any]]
+) -> Iterator[tuple[dict[str, Any], str, _Split]]:
+    """Each of ``envs`` that ``e`` renders, with the path, whole and split."""
+    for env in envs:
+        path = _render(e, env)
+        if path is not None:
+            yield env, path, _segments(path)
 
 
 _FRIENDLY: dict[str, list[Any]] = {
@@ -1064,6 +1104,12 @@ class Analysis:
     def _overlap(
         self, a: PathExpr, b: PathExpr, ra: PathExpr, rb: PathExpr, how: How
     ) -> Certainty:
+        if how != "same":
+            direct = _direct_nested_example(a, b, ra, rb, how, self.shared)
+            if direct is not None:
+                if self.single:
+                    self._examples[how] = direct
+                return "sometimes"
         if how == "same":
             x, y, fresh = ra, rb, set()
         elif how == "inside":
@@ -1094,6 +1140,94 @@ class Analysis:
         if self.single:
             self._examples[how] = ex
         return "sometimes"
+
+
+def _match_simple_seg(seg: Seg, lit: str, env: dict[str, Any]) -> bool:
+    """Match a literal or single-field segment against a literal segment string,
+    recording the inferred binding in ``env`` if compatible."""
+    if seg.literal is not None:
+        return seg.literal == lit
+    pieces = seg.pieces
+    prefix = ""
+    suffix = ""
+    field = None
+    if len(pieces) == 1 and isinstance(pieces[0], Field):
+        field = pieces[0]
+    elif (
+        len(pieces) == 2 and isinstance(pieces[0], str) and isinstance(pieces[1], Field)
+    ):
+        prefix, field = pieces
+    elif (
+        len(pieces) == 2 and isinstance(pieces[0], Field) and isinstance(pieces[1], str)
+    ):
+        field, suffix = pieces
+    elif (
+        len(pieces) == 3
+        and isinstance(pieces[0], str)
+        and isinstance(pieces[1], Field)
+        and isinstance(pieces[2], str)
+    ):
+        prefix, field, suffix = pieces
+    if field is None or not isinstance(field.source, Param):
+        return False
+    if field.conversion not in (None, "s") or field.static_spec is None:
+        return False
+    if not lit.startswith(prefix) or (suffix and not lit.endswith(suffix)):
+        return False
+    end = len(lit) - len(suffix) if suffix else len(lit)
+    if end < len(prefix):
+        return False
+    mid = lit[len(prefix) : end]
+    param = field.source
+    if param.type is int:
+        try:
+            val: Any = int(mid)
+        except ValueError:
+            return False
+    elif param.type in (None, str):
+        val = mid
+    else:
+        return False
+    if param.name in env:
+        prev = env[param.name]
+        return type(prev) is type(val) and prev == val
+    try:
+        param.check(val)
+    except WendError, ValueError, TypeError:
+        return False
+    env[param.name] = val
+    return True
+
+
+def _direct_nested_example(
+    a: PathExpr, b: PathExpr, ra: PathExpr, rb: PathExpr, how: How, shared: bool
+) -> Example | None:
+    """Fast witness check for ``inside``/``contains`` against a concrete literal
+    directory prefix (avoids shape construction and bytecode compilation)."""
+    if shared:
+        return None
+    inner, outer = (ra, rb) if how == "inside" else (rb, ra)
+    if not isinstance(outer.head, _Rel) or not isinstance(inner.head, _Rel):
+        return None
+    m = len(outer.parts)
+    if not m or len(inner.parts) <= m:
+        return None
+    if not all(isinstance(p, Seg) and p.literal is not None for p in outer.parts):
+        return None
+    if not all(isinstance(p, Seg) for p in inner.parts[:m]):
+        return None
+    env: dict[str, Any] = {}
+    for seg, lit_seg in zip(inner.parts[:m], outer.parts, strict=True):
+        assert isinstance(seg, Seg) and isinstance(lit_seg, Seg)
+        assert lit_seg.literal is not None
+        if not _match_simple_seg(seg, lit_seg.literal, env):
+            return None
+    full_inner = a if how == "inside" else b
+    full_outer = b if how == "inside" else a
+    if not (full_inner.param_names <= env.keys()) or full_outer.param_names:
+        return None
+    ea, eb = (env, {}) if how == "inside" else ({}, env)
+    return _example(a, b, ea, eb, how)
 
 
 def _tokens(seg: Seg) -> list[Any]:

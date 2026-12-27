@@ -1,25 +1,24 @@
 ---
-description: "Render an expression for every row of a Polars DataFrame with resolve_frame: what it validates, what it lowers to Polars, what it refuses, and the fallback with compile().many."
+description: "Make a path for every row of a Polars DataFrame, with each row checked as render would check it: what is supported, what is refused, and what to use when it is."
 ---
 
-# Polars
+# Make a path for every row of a DataFrame
 
-[`wend.frame.resolve_frame`][wend.frame.resolve_frame] renders one expression for every
-row of a Polars DataFrame whose columns are named after the expression's parameters. It
-checks every row with the same rules as [`render`][wend.PathExpr.render], then builds
-the paths with Polars' own string operations. This page needs Python 3.14 and the
-`polars` extra:
+You have a DataFrame with a row for each shard, and want a column with its path. In Polars you could join strings: a slash here, some
+zero-padding there. Then a null turns up, or a split called `val`, and the column has a plausible path to nowhere.
+
+[`resolve_frame`][wend.frame.resolve_frame] makes the column from an expression whose gaps have the columns' names. Every row is checked by the rules that
+[`render`][wend.PathExpr.render] uses, and the strings are then built by Polars.
+
+You need Python 3.14 and the `polars` extra:
 
 ```sh
 pip install "wend[polars]"
 ```
 
-`resolve_frame` is one way to render many paths. A compiled renderer's `many` method
-renders any expression from rows of bindings, without Polars
-([Datasets and shards](../guides/datasets.md#render-every-expected-path)). The examples
-build on each other: run them in order.
+Run the examples in order.
 
-## Render a column of paths
+## Make the column {#render-a-column-of-paths}
 
 ```python
 import polars as pl
@@ -42,8 +41,6 @@ frame = pl.DataFrame(
 )
 ```
 
-`resolve_frame` returns a String Series named `path`, with one path per row:
-
 ```pycon
 >>> paths = resolve_frame(shard, frame)
 >>> paths.name, paths.dtype
@@ -56,7 +53,7 @@ data/train/shard-00001-of-00002.parquet
 /mnt/data/test/shard-00001-of-00002.parquet
 ```
 
-Each path is the one `render` returns for that row:
+Each is the path that `render` would give for the row:
 
 ```pycon
 >>> paths.to_list() == [shard.render(row) for row in frame.iter_rows(named=True)]
@@ -65,41 +62,11 @@ True
 ['root', 'split', 'idx', 'total', 'path']
 ```
 
-A `LazyFrame` is accepted too. The result is collected.
+You can pass a `LazyFrame` too. It is collected, because the rows have to be checked.
 
-## Path columns are normalised
+## One bad row stops it {#every-row-is-checked}
 
-A column at a path position, such as `root` here, is normalised as `render` normalises
-a path: `data/`, `./data` and `/mnt//data` become `data`, `data` and `/mnt/data`. A
-column whose values are all normalised already skips that work.
-
-```pycon
->>> messy = frame.with_columns(
-...     pl.Series("root", ["data/", "./data", "/mnt//data", "/mnt/./data"])
-... )
->>> resolve_frame(shard, messy).to_list() == paths.to_list()
-True
-```
-
-## Missing columns take defaults
-
-A parameter with no column takes its default on every row, as `render` does for a
-missing binding:
-
-```pycon
->>> total = Param("total", type=int, default=2)
->>> sized_filename = counter(
-...     "shard", width=5, of_total=True, sep="-", suffix=".parquet", total=total
-... )
->>> sized = root / split / sized_filename
->>> resolve_frame(sized, frame.drop("total")).to_list() == paths.to_list()
-True
-```
-
-## Every row is checked
-
-A value that `render` rejects raises the same exception class, with the number of the
-first row that fails. No paths are returned:
+If a row wouldn't render, you get the error and the number of the first bad row, and no paths:
 
 ```pycon
 >>> bad = frame.with_columns(pl.Series("split", ["train", "val", "test", "test"]))
@@ -113,7 +80,7 @@ Traceback (most recent call last):
 wend.errors.InvalidBindingError: split='val': not one of {'test', 'train'}
 ```
 
-A null is always rejected, also where `render` would format `None` as text:
+A null is always refused. `render` would write the word `None` into the name, which is rarely what anyone wants from a column:
 
 ```pycon
 >>> from wend import P, T
@@ -127,11 +94,36 @@ Traceback (most recent call last):
 wend.errors.InvalidBindingError: Row 1: name is null
 ```
 
-## What it refuses
+## Untidy roots, and missing columns {#path-columns-are-normalised}
 
-A lowering to Polars exists only where Polars reproduces `render` exactly. For anything
-else, `resolve_frame` raises `NotImplementedError`, which names the construct. Float
-columns are refused:
+A column of directories is tidied as `pathlib` would tidy it, so `data/` and `./data` become `data`:
+
+```pycon
+>>> messy = frame.with_columns(
+...     pl.Series("root", ["data/", "./data", "/mnt//data", "/mnt/./data"])
+... )
+>>> resolve_frame(shard, messy).to_list() == paths.to_list()
+True
+```
+
+### A gap with no column {#missing-columns-take-defaults}
+
+It takes its default, on every row:
+
+```pycon
+>>> total = Param("total", type=int, default=2)
+>>> sized_filename = counter(
+...     "shard", width=5, of_total=True, sep="-", suffix=".parquet", total=total
+... )
+>>> sized = root / split / sized_filename
+>>> resolve_frame(sized, frame.drop("total")).to_list() == paths.to_list()
+True
+```
+
+## When it says no {#what-it-refuses}
+
+Polars and Python don't always write a value the same way. Floats are one case. Where wend can't be sure that Polars will give exactly what `render`
+gives, it raises `NotImplementedError` and says why:
 
 ```pycon
 >>> score = Param("score")
@@ -143,8 +135,6 @@ Traceback (most recent call last):
 NotImplementedError: Column 'score' of type Float64 cannot be lowered to Polars exactly; use expr.compile().many(rows)
 ```
 
-So is `!r` on a string, which renders the value's repr:
-
 ```pycon
 >>> quoted = root / T(t"{name!r}.txt")
 >>> resolve_frame(quoted, pl.DataFrame({"root": ["out"], "name": ["a"]}))
@@ -153,38 +143,32 @@ Traceback (most recent call last):
 NotImplementedError: {name!r} (!r on a string) cannot be lowered to Polars exactly; use expr.compile().many(rows)
 ```
 
-The fallback renders the same rows with the compiled renderer. `iter_rows(named=True)`
-gives one mapping per row:
+The compiled renderer covers these. It is plain Python, takes one mapping for each row, and gives the same paths as `render`:
 
 ```pycon
 >>> checkpoint.compile().many(scores.iter_rows(named=True))
 ['runs/model-0.912.pt', 'runs/model-0.800.pt']
 ```
 
-The [`wend.frame`][wend.frame] docstring lists exactly what is lowered and what is
-refused. In outline:
+In short:
 
-- **Lowered:** String, integer and Boolean columns; integer format specs in bases `d`,
-  `b`, `o`, `x` and `X`, with fill, alignment, sign, `#`, `0`, width and grouping;
-  string specs with fill, alignment, width and precision; and `parent`, `with_name`,
-  `with_stem`, `with_suffix` and joins applied to unbound paths.
-- **Refused:** floats and other column types; `!r` and `!a` on strings; format specs
-  that contain a parameter; `relative_to` on unbound paths; and a declared `type=` that
-  a column's values are not instances of.
+- **Supported:** columns of strings, integers and Booleans; the usual integer and string formats; and `parent`, `with_name`, `with_stem`,
+  `with_suffix` and joins that had to wait for a value.
+- **Refused:** floats and other types; `!r` and `!a` on strings; a format that is itself a gap; `relative_to` when it has to wait for a
+  value; and a column whose values aren't of the declared `type=`.
 
-[`to_polars`][wend.frame.to_polars] returns the Polars expression itself, for use inside
-a larger query. It does not validate: rows that `render` would reject get unspecified
-values.
+The [`wend.frame`][wend.frame] reference has the complete list.
 
-Both warn as `render` does of a value that
-[renders unlike its declaration](../concepts/parameters.md#values-that-equal-a-choice):
-here, a Boolean column for a parameter declared `type=int`. `resolve_frame` warns if a row
-holds such a value, and `to_polars`, which sees no rows, if the column's type can.
+## Inside a larger query
 
-## See also
+[`to_polars`][wend.frame.to_polars] gives you the Polars expression itself, to use in a query of your own. It can't check rows it hasn't seen. A
+row that `render` would refuse gets a value that means nothing, so use it on data you have already checked.
 
-- [Datasets and shards](../guides/datasets.md): `compile`, `many` and `compile_many`.
-- [Parameters](../concepts/parameters.md): the checks every row goes through.
-- API reference: [`wend.frame`][wend.frame],
-  [`resolve_frame`][wend.frame.resolve_frame], [`to_polars`][wend.frame.to_polars],
-  [`PathExpr.compile`][wend.PathExpr.compile].
+Both functions give wend's warning about [an equal value that writes a different name](../concepts/parameters.md#values-that-equal-a-choice). Here the
+usual cause is a Boolean column where an integer was declared.
+
+## Where this leads
+
+- [Find the missing shards](../guides/datasets.md#render-every-expected-path): the same job without Polars, using `compile` and `many`.
+- API reference: [`wend.frame`][wend.frame], [`resolve_frame`][wend.frame.resolve_frame],
+  [`to_polars`][wend.frame.to_polars], [`PathExpr.compile`][wend.PathExpr.compile].

@@ -1,21 +1,22 @@
 ---
-description: "Explain how a path expression was derived, record which files each pipeline step made from which with a Ledger, find what is stale, and name cache entries after their inputs with content_key."
+description: "An upload is corrected and you need to know which reports are now wrong. Record what each step makes from what, find what depends on a changed file, and name cached results after their inputs."
 ---
 
-# Lineage and caching
+# Know what a file was made from
 
-A path has two histories. The expression records how the path was built from other
-paths, and the files record which ones were made from which. This guide reads the first
-with [`explain`][wend.lineage.explain] and [`tags`][wend.lineage.tags], records the
-second with a [`Ledger`][wend.lineage.Ledger], uses it to find what is out of date, and
-names cache entries after the contents of their inputs. It needs Python 3.14 and wend,
-with no extras. The examples build on each other: run them in order, in an empty
-directory.
+On Monday an upload arrives, a step cleans it, and another writes a report. On Wednesday the upload is corrected. Which files are
+wrong now?
 
-## How an expression was built
+If the names are regular you might guess. But a name says what a file is *for*, and not which contents it was made from. That has to
+be written down when the file is made. A [`Ledger`][wend.lineage.Ledger] does this: each time a step runs, it adds a line saying
+what was made from what, with a digest of each file's contents.
 
-A pipeline cleans a day's raw upload and writes a report from the clean copy. Each path
-is defined from the one before it:
+This guide records two steps, finds what a correction affects, and then uses the same digests to name cached results. It needs Python
+3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+
+## Two steps, and a ledger
+
+Each path is defined from the one before. The `tag`s are notes to yourself, which will turn up again later:
 
 ```python
 from wend import P, Param, T
@@ -28,43 +29,7 @@ clean = raw.cousin("../clean", T(t"{day}.csv")).tag(stage="clean")
 report = clean.cousin("../reports", T(t"{day}.md"))
 ```
 
-Each expression records the operation that built it and its arguments: its derivation
-([Relations](../concepts/relations.md#derivations)). `explain` writes the derivation
-out, one operation per line, sources first:
-
-```pycon
->>> print(explain(report))
-{root}/raw = join({root}, 'raw')
-{root}/raw/{day}.csv = join({root}/raw, {day}.csv)
-{root}/clean/{day}.csv = cousin({root}/raw/{day}.csv, '../clean', {day}.csv)
-{root}/reports/{day}.md = cousin({root}/clean/{day}.csv, '../reports', {day}.md)
-```
-
-[`tag`][wend.PathExpr.tag] attaches metadata to one expression, which keeps it in
-[`PathExpr.tags`][wend.PathExpr.tags]. `tags` collects the tags of an expression and of
-every expression it was built from. Where two set the same name, the nearer one wins.
-
-```pycon
->>> dict(clean.tags), dict(report.tags)
-({'stage': 'clean'}, {})
->>> tags(report)
-{'source': 'upload', 'stage': 'clean'}
-```
-
-Like conditions, the derivation and the tags are not part of the path. `report` equals
-the same path built directly, and `bind` keeps the tags:
-
-```pycon
->>> report == P(root) / "reports" / T(t"{day}.md")
-True
->>> tags(report.bind(root="data"))
-{'source': 'upload', 'stage': 'clean'}
-```
-
-## Record what each step made
-
-Each step is a [`Step`][wend.Step] whose conditions say which paths it reads and which
-it creates ([Pipeline steps](pipelines.md)):
+The steps say what they read and what they create, as in [Run a step safely](pipelines.md):
 
 ```python
 from pathlib import Path
@@ -86,10 +51,10 @@ Path("data/raw/mon.csv").write_text("id,value\n1,3\n2,4\n")
 ledger = Ledger("data/lineage.jsonl")
 ```
 
-A `Ledger` is an append-only file of JSON lines. [`run`][wend.lineage.Ledger.run] runs a
-step as `with step(...)` does. When the step succeeds, it records each path the step
-declares it creates, writes or deletes as made from the paths it declares it reads, with
-a digest of each file's contents:
+## Record each step as it runs
+
+[`Ledger.run`][wend.lineage.Ledger.run] runs a step just as `with step(...)` does. If it succeeds, a line is added to the file. What
+goes in the line is what the step *declared*, so a file it read without saying so isn't recorded:
 
 ```python
 with ledger.run(clean_step, root="data", day="mon") as p:
@@ -107,9 +72,7 @@ with ledger.run(report_step, root="data", day="mon") as p:
 2
 ```
 
-## Ask where a file came from
-
-The ledger stores absolute paths. `rel` shortens them for display:
+The ledger stores absolute paths. This shortens them for the page:
 
 ```python
 import os
@@ -119,9 +82,47 @@ def rel(paths):
     return [os.path.relpath(p) for p in paths]
 ```
 
-[`provenance`][wend.lineage.Ledger.provenance] gives a file's latest
-[`Record`][wend.lineage.Record]: its inputs, the step, the bindings it used, and the
-tags of the expression it was rendered from.
+## Ask what the correction affects
+
+First, where did the report come from? [`upstream`][wend.lineage.Ledger.upstream] goes back through everything that led to it, and
+[`downstream`][wend.lineage.Ledger.downstream] forward to everything that follows from a file:
+
+```pycon
+>>> rel(ledger.upstream("data/reports/mon.md"))
+['data/clean/mon.csv', 'data/raw/mon.csv']
+>>> rel(ledger.downstream("data/raw/mon.csv"))
+['data/clean/mon.csv', 'data/reports/mon.md']
+```
+
+Now the correction arrives:
+
+```python
+Path("data/raw/mon.csv").write_text("id,value\n1,3\n2,5\n")
+```
+
+[`stale`][wend.lineage.Ledger.stale] reads a file's inputs again and lists those that are no longer what they were:
+
+```pycon
+>>> rel(ledger.stale("data/clean/mon.csv"))
+['data/raw/mon.csv']
+>>> ledger.stale("data/reports/mon.md")
+[]
+```
+
+The clean file is out of date, because the upload it was made from has changed. But the report's list is empty. That is right, and could
+mislead you. The report was made from the *clean* file, and nobody has remade that yet. `stale` looks one step back. For everything that
+has to be made again, look forward from what changed:
+
+```pycon
+>>> rel(ledger.downstream("data/raw/mon.csv"))
+['data/clean/mon.csv', 'data/reports/mon.md']
+```
+
+wend tells you what is affected. Making the files again, and in what order, is for your code or a workflow tool.
+
+## Read one record
+
+Each record also says which step made a file, with which values, and what tags its description carried:
 
 ```pycon
 >>> record = ledger.provenance("data/reports/mon.md")
@@ -135,52 +136,45 @@ tags of the expression it was rendered from.
 {'source': 'upload', 'stage': 'clean'}
 ```
 
-[`upstream`][wend.lineage.Ledger.upstream] follows the records back to every file a
-file was made from, nearest first. [`downstream`][wend.lineage.Ledger.downstream]
-follows them forward to every file made from a file:
+## See how a path was built
+
+There are two histories here. The ledger has the history of the *files*. The *description* of the report has one too, since it was
+defined from the clean file's, and that from the raw one's ([Paths that move
+together](../concepts/relations.md#derivations)). [`explain`][wend.lineage.explain] prints it, and needs no files at all:
 
 ```pycon
->>> rel(ledger.upstream("data/reports/mon.md"))
-['data/clean/mon.csv', 'data/raw/mon.csv']
->>> rel(ledger.downstream("data/raw/mon.csv"))
-['data/clean/mon.csv', 'data/reports/mon.md']
+>>> print(explain(report))
+{root}/raw = join({root}, 'raw')
+{root}/raw/{day}.csv = join({root}/raw, {day}.csv)
+{root}/clean/{day}.csv = cousin({root}/raw/{day}.csv, '../clean', {day}.csv)
+{root}/reports/{day}.md = cousin({root}/clean/{day}.csv, '../reports', {day}.md)
 ```
 
-## Find what is stale
-
-The upload is corrected:
-
-```python
-Path("data/raw/mon.csv").write_text("id,value\n1,3\n2,5\n")
-```
-
-[`stale`][wend.lineage.Ledger.stale] reads the inputs of a file's latest record now,
-and lists those whose contents no longer match the recorded digests, or that are gone:
+Tags follow the same chain. The report has none of its own, and [`tags`][wend.lineage.tags] collects those of everything it was built
+from. If two share a name, the nearer one wins:
 
 ```pycon
->>> rel(ledger.stale("data/clean/mon.csv"))
-['data/raw/mon.csv']
->>> ledger.stale("data/reports/mon.md")
-[]
+>>> dict(clean.tags), dict(report.tags)
+({'stage': 'clean'}, {})
+>>> tags(report)
+{'source': 'upload', 'stage': 'clean'}
 ```
 
-The report is not stale by itself: its one input, the clean file, has not changed yet.
-`stale` looks at direct inputs only. `downstream` gives everything that depends on the
-changed file, which is what to build again:
+Neither the history nor the tags are part of the path. They survive `bind`, and don't affect whether two expressions are equal:
 
 ```pycon
->>> rel(ledger.downstream("data/raw/mon.csv"))
-['data/clean/mon.csv', 'data/reports/mon.md']
+>>> report == P(root) / "reports" / T(t"{day}.md")
+True
+>>> tags(report.bind(root="data"))
+{'source': 'upload', 'stage': 'clean'}
 ```
 
-wend records the relations. The order to build in, and the building, are left to the
-caller or to a workflow tool.
+## Name a cached result after its input
 
-## Name a cache entry after its input
+A summary takes a while to compute, so you keep it. How do you know, later, that it still belongs to the upload? One way is to put a digest
+of the input in its name. If the input changes, so does the name, and the old result is no longer found.
 
-A content-addressed path is named after what it was computed from.
-[`content_key`][wend.lineage.content_key] reads files and returns a short digest of
-their contents. The key is bound to an ordinary parameter, so `render` stays pure:
+[`content_key`][wend.lineage.content_key] reads a file and gives a short digest. It goes into the path like any other value:
 
 ```python
 import json
@@ -201,7 +195,7 @@ def cached_summary(src):
     return out
 ```
 
-The first call computes the summary. The second call, with the same input, finds it:
+The first call does the work. The second finds it done:
 
 ```pycon
 >>> first = cached_summary("data/raw/mon.csv")
@@ -210,16 +204,14 @@ computing data/cache/28c614b91d6d0aec/summary.json
 True
 ```
 
-`match` reads the key back out of a cached path. Whether the entry still names its input
-is a check made now, by computing the key again:
+The key can be read back out of the path, and compared with the file as it is now:
 
 ```pycon
 >>> summary.match(first)["key"] == content_key("data/raw/mon.csv")
 True
 ```
 
-After another change to the upload, the key differs, and the next call computes a new
-entry:
+Change the upload, and the two no longer agree. The summary is computed again, under another name:
 
 ```python
 Path("data/raw/mon.csv").write_text("id,value\n1,3\n2,5\n3,8\n")
@@ -233,8 +225,8 @@ computing data/cache/df0124d58739da13/summary.json
 PosixPath('data/cache/df0124d58739da13/summary.json')
 ```
 
-[`values_key`][wend.lineage.values_key] gives a key for values, such as the settings a
-result depends on. It reads no files, and the order of the keywords does not change it:
+A result often depends on settings as well as files. [`values_key`][wend.lineage.values_key] makes a key from values, whatever order you
+give them in:
 
 ```pycon
 >>> from wend.lineage import values_key
@@ -244,12 +236,10 @@ result depends on. It reads no files, and the order of the keywords does not cha
 '74341c5f7f50e110'
 ```
 
-## See also
+## Where this leads
 
-- [Relations](../concepts/relations.md): derivations, and how `rebase` uses them.
-- [Pipeline steps](pipelines.md): conditions and `Step`.
-- [SEMANTICS.md §13](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#13-lineage)
-  (lineage).
+- [Know which outputs need rebuilding](lenses.md): when each output has one input, and its name says which.
 - API reference: [`wend.lineage`][wend.lineage], [`Ledger`][wend.lineage.Ledger],
-  [`explain`][wend.lineage.explain], [`tags`][wend.lineage.tags],
-  [`content_key`][wend.lineage.content_key], [`values_key`][wend.lineage.values_key].
+  [`content_key`][wend.lineage.content_key], [`values_key`][wend.lineage.values_key],
+  [`explain`][wend.lineage.explain], [`tags`][wend.lineage.tags]. The rules are in [SEMANTICS.md
+  §13](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#13-lineage).

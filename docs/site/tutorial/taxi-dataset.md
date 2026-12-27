@@ -1,8 +1,8 @@
 ---
-description: "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files."
+description: "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and check the files."
 ---
 
-# Tutorial: a partitioned dataset
+# Taxi trips, lost and found
 
 You have one file of taxi trips for each month, and you want to group the trips by the month
 they were *picked up* in. It sounds like the same thing. It isn't, and two reasonable
@@ -122,7 +122,7 @@ RAW = {
 }
 ```
 
-## Describe the paths once
+## Describe the paths once {#describe-the-paths-once}
 
 A [`Param`][wend.Param] is a named blank. The two kinds of month get different names, since they
 are different facts:
@@ -360,7 +360,7 @@ First the planned order, then the month-by-month loop, then the fixed name:
 These are the three rows of the nine-trip table. The planned order keeps all nine trips. The loop
 loses two and the fixed name loses five, and neither raises an error.
 
-## Find the files again
+## Find the files with the same description
 
 The descriptions that wrote the files can also find them. [`glob`][wend.PathExpr.glob] looks through
 the directory and gives each file's values, and [`where`][wend.PathExpr.where] keeps the ones you
@@ -452,7 +452,7 @@ Other tools cover parts of this:
   refuses to choose between two rules that can make one file, and has *checkpoints* for outputs
   that are not known before a job runs. It also runs the jobs, which wend does not.
 
-## What wend promises here
+## What these answers rest on
 
 - **It believes what you tell it.** wend compares the paths you declare and never looks at your
   code. Had `partition` said that a file holds only its own month's trips, wend would have called
@@ -462,7 +462,7 @@ Other tools cover parts of this:
 - **It compares paths as text.** A symlink can give one file two names.
 - **`validate` looks at names, not contents,** at the moment it runs.
 
-[Effects](../concepts/effects.md) has the detail.
+[What wend promises](../concepts/guarantees.md) sorts these from the answers that hold however you use it.
 
 ## The next gap: outputs you only know from the data
 
@@ -494,9 +494,10 @@ file was produced, kept or could not be verified. That list lives in memory and 
 The design is **not part of any release**, its names and rules may change, and nothing on this page
 uses it.
 
-## Next
+## Where this leads
 
-- [Relations](../concepts/relations.md) and [Effects](../concepts/effects.md): how wend compares
-  paths and steps.
-- [Pipeline steps](../guides/pipelines.md): conditions checked before and after a step.
-- [Mapping between trees](../guides/lenses.md): more about `Lens`.
+- [Reading a pipeline that doesn't use wend](wikidata-pq.md) asks the same question of a real program with many threads.
+- [What steps do to each other](../concepts/interference.md) explains the answers you saw here: `'never'`, `'sometimes'`,
+  hazards and conflicts.
+- [Run a step safely](../guides/pipelines.md) has more on the checks before and after a step.
+- [Know which outputs need rebuilding](../guides/lenses.md) has more on `Lens`.

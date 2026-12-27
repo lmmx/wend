@@ -2,12 +2,13 @@
 description: "wend's development journal: how the dated entries are written and labelled, what each one records, and where to start reading."
 ---
 
-# Project history
+# How the design was worked out
 
-wend's design decisions are recorded in a development journal: dated Markdown files in
-[`docs/journal/`](https://github.com/lmmx/wend/tree/master/docs/journal) of the
-repository. Each entry covers one piece of work and records what was built, the decisions
-behind it and what was measured, so that the next change starts from the reasons. The
+When you wonder why wend refuses something, or doesn't do something you expected, the answer is often in its
+development journal: dated files in
+[`docs/journal/`](https://github.com/lmmx/wend/tree/master/docs/journal), written as each piece of work was done. An entry
+says what was built, what was decided and why, what was measured, and what turned out to be wrong. This page lists
+them. The
 format is described in
 [`docs/JOURNAL.md`](https://github.com/lmmx/wend/blob/master/docs/JOURNAL.md).
 
@@ -23,8 +24,8 @@ Claims in an entry carry a label:
 
 The [trajectory entry](https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-trajectory-40.md)
 tells the story from the [Future Paths](https://cog.spin.systems/future-paths) essays to
-the rebuilt library, and is written to be read first. [Future Paths and
-wend](future-paths.md) gives the same mapping, brought up to date.
+the rebuilt library, and is written to be read first. [From the
+Future Paths essays to wend](future-paths.md) is a shorter account, brought up to date.
 
 ## The rebuild
 

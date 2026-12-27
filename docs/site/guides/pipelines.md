@@ -1,16 +1,20 @@
 ---
-description: "Declare what a pipeline step reads and writes with requires and ensures, run it as a Step, and see what a second run and a failed run do."
+description: "Make a job that refuses to start without its input, refuses to overwrite its output, and notices if it finished without writing anything, by declaring what it needs and what it promises."
 ---
 
-# Pipeline steps
+# Run a step safely
 
-A pipeline step reads a day's raw readings, drops the rows with no value, and writes a
-clean copy. This guide declares what the step needs before it runs and what it promises
-afterwards, runs it as a [`Step`][wend.Step], and shows what happens when it runs again
-or fails. It needs Python 3.14 and wend, with no extras. The examples build on each
-other: run them in order, in an empty directory.
+A job runs every night. It reads the day's sensor readings, drops the rows with no value, and writes a clean copy. Most nights
+it is fine. This guide is about the other nights: it is run twice, the readings haven't arrived, or it finishes without an
+error and without a file.
 
-## Declare the paths and their conditions
+For each you could write an `if`. Here you declare what the step needs and what it promises, and wend makes the checks at the
+right moments. The conditions are explained in [What must be true on the disk](../concepts/effects.md). This guide uses them on one
+job from start to finish.
+
+It needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+
+## Declare what the step needs and promises
 
 ```python
 from wend import Absent, Creatable, Exists, File, P, Param, Readable, Step, T
@@ -24,16 +28,10 @@ clean = clean.ensures(File, Exists)
 convert = Step(raw=raw, clean=clean)
 ```
 
-- [`requires`][wend.PathExpr.requires] declares preconditions. The raw file must be an
-  existing, readable file. Nothing may be at the clean path yet, and it must be possible
-  to create it.
-- [`ensures`][wend.PathExpr.ensures] declares postconditions: after the step, the clean
-  path is an existing file.
-- `Step` groups the paths that one step uses, by name. Its bindings are shared, and each
-  path takes the parameters it uses.
+Read it as three sentences. The raw file must be there, and be a file that can be read. The clean file must *not* be there, and it
+must be possible to make it. When the step is over, the clean file is there.
 
-[`effects`][wend.conditions.Step.effects] lists what each path is declared to be used
-for:
+[`Step`][wend.Step] ties the two paths to one `root` and one `day`. It can tell you what each is for, going by the conditions:
 
 ```pycon
 >>> convert
@@ -42,13 +40,9 @@ Step(raw='{root}/raw/{day}.csv', clean='{root}/clean/{day}.csv')
 [<raw: read {root}/raw/{day}.csv>, <clean: create {root}/clean/{day}.csv>]
 ```
 
-`read` comes from `Readable`, and `create` from `Creatable`. A path that must exist
-afterwards and need not exist before is also listed as `create`. The list reports the
-declarations. It does not observe what the step's code does.
+## Write the job as you would anyway
 
-## Write the transform
-
-The transform is ordinary code that takes two `pathlib.Path` values:
+The code that does the work is ordinary Python with two ordinary paths. It doesn't need to know about wend:
 
 ```python
 import csv
@@ -69,11 +63,10 @@ Path("data/raw").mkdir(parents=True)
 Path("data/raw/2026-10-17.csv").write_text("station,temp_c\nA,11.5\nB,\nC,9.0\n")
 ```
 
-## Run the step
+## An ordinary night
 
-Calling the step with bindings gives a context manager. Entering it checks every
-precondition and gives the rendered paths, as a dict keyed by the names given to `Step`.
-Leaving it without an exception checks every postcondition.
+Give the step its values, and use it in a `with` statement. Going in, it checks what is required and hands you the
+paths. Coming out, it checks what was promised:
 
 ```pycon
 >>> with convert(root="data", day="2026-10-17") as p:
@@ -87,10 +80,10 @@ C,9.0
 <BLANKLINE>
 ```
 
-## Run it a second time
+## It runs twice
 
-The clean file now exists, and the step requires it to be absent. The second run raises
-before the body runs, so the output is not overwritten:
+The clean file is there now, and it was required to be absent. The second run stops before your code starts, and last night's file is
+untouched:
 
 ```pycon
 >>> with convert(root="data", day="2026-10-17") as p:
@@ -100,10 +93,8 @@ Traceback (most recent call last):
 wend.errors.PathExistsError: 'data/clean/2026-10-17.csv' already exists (required: Absent)
 ```
 
-[`PathExistsError`][wend.PathExistsError] is also a `FileExistsError`. A loop over every
-day with input can run the step for each one and skip the days already done.
-[`glob`][wend.PathExpr.glob] yields a [`Match`][wend.Match] for each raw file, and a
-`Match` is a mapping of bindings, so it can be passed to the step:
+[`PathExistsError`][wend.PathExistsError] is also a `FileExistsError`. That makes it easy to catch up after a few missed nights: run
+the step for every raw file, and let it turn down the days that are done.
 
 ```python
 Path("data/raw/2026-10-18.csv").write_text("station,temp_c\nA,12.0\nB,10.5\n")
@@ -122,10 +113,11 @@ skipped 2026-10-17
 converted 2026-10-18
 ```
 
-## A missing input
+`raw.glob` finds the raw files, and each result holds the `root` and `day` that the step needs, so you can pass it straight in.
 
-A day with no raw file fails on entry, with
-[`MissingPathError`][wend.MissingPathError], a `FileNotFoundError`:
+## The input never came
+
+There is no file for the 19th, and again nothing runs:
 
 ```pycon
 >>> with convert(root="data", day="2026-10-19") as p:
@@ -135,8 +127,8 @@ Traceback (most recent call last):
 wend.errors.MissingPathError: 'data/raw/2026-10-19.csv' does not exist (required: Exists)
 ```
 
-[`check`][wend.conditions.Step.check] runs the same checks without a body, and returns
-the rendered paths. Once the input exists, they pass:
+To ask in advance without running anything, use [`check`][wend.conditions.Step.check]. Once the file arrives, it passes and gives you
+the paths:
 
 ```python
 Path("data/raw/2026-10-19.csv").write_text("station,temp_c\n")
@@ -147,10 +139,9 @@ Path("data/raw/2026-10-19.csv").write_text("station,temp_c\n")
 {'raw': PosixPath('data/raw/2026-10-19.csv'), 'clean': PosixPath('data/clean/2026-10-19.csv')}
 ```
 
-## A body that does not write its output
+## It finishes, and there is no output
 
-If the body finishes without creating the clean file, the postcondition fails when the
-block is left:
+This is the failure that usually goes unnoticed. The code returned, so the scheduler reports success. Here the body does nothing:
 
 ```pycon
 >>> with convert(root="data", day="2026-10-19") as p:
@@ -160,14 +151,16 @@ Traceback (most recent call last):
 wend.errors.MissingPathError: 'data/clean/2026-10-19.csv' does not exist (required: Exists)
 ```
 
-If the body raises, its exception propagates and the postconditions are not checked.
-[`confirm`][wend.conditions.Step.confirm] checks the postconditions on their own.
+The error comes from the promise and not from your code. If your code raises an exception of its own, you get that one, and the promise
+isn't checked. [`confirm`][wend.conditions.Step.confirm] checks the promise by itself.
 
-## A step that replaces its output
+wend checks that the file *exists*. A step that dies halfway through writing can leave half a file, and an existing half-file meets the
+promise. If that matters, write to a temporary name and rename it at the end.
 
-To let a step overwrite its output, declare [`Writable`][wend.Writable] in place of
-`Absent` and `Creatable`. `Writable` holds for an existing path that can be written, or
-for one that can be created.
+## You do want to overwrite
+
+Refusing to overwrite is a choice you made with `Absent`. For a step that should replace its output, ask for
+[`Writable`][wend.Writable], which is satisfied by a file you can write to, or by the possibility of making one:
 
 ```pycon
 >>> from wend import Writable
@@ -179,22 +172,16 @@ for one that can be created.
 ...     drop_missing(p["raw"], p["clean"])
 ```
 
-## What the checks guarantee
+## What you are protected from {#what-the-checks-guarantee}
 
-Each check describes the filesystem at the moment it runs. A file that exists when the
-step is entered can be removed before the body opens it, and the checks are not atomic
-with the body's reads and writes. The conditions state what the step expects and catch
-mistakes such as a missing input or an output that would be overwritten
-([Effects](../concepts/effects.md#checks-are-point-in-time)).
+Each check is made at one moment. If something else deletes the raw file after the step begins, your code will still fail when it opens
+it. And two copies of the job started together could both find the clean file absent. So this catches missing inputs, reruns and
+silent failures. It isn't a lock. [What wend promises](../concepts/guarantees.md) has the whole picture.
 
-## See also
+## Where this leads
 
-- [Tutorial](../tutorial/taxi-dataset.md): group taxi trips by month, and find the steps that would
-  overwrite each other or start too early.
-- [Effects](../concepts/effects.md): every condition, what it checks, and the error it
-  raises.
-- [Lineage and caching](lineage.md): record what each run of a step made from what, with
-  `Ledger.run`.
+- When there are several steps, one can get in another's way. [What steps do to each other](../concepts/interference.md) finds that
+  before you run them.
+- To keep a record of what each run made, use the step with a [ledger](lineage.md).
 - API reference: [`Step`][wend.Step], [`PathExpr.requires`][wend.PathExpr.requires],
-  [`PathExpr.ensures`][wend.PathExpr.ensures], [`wend.conditions`][wend.conditions],
-  [`wend.errors`][wend.errors].
+  [`PathExpr.ensures`][wend.PathExpr.ensures], [`wend.conditions`][wend.conditions], [`wend.errors`][wend.errors].

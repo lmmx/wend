@@ -1,16 +1,19 @@
 ---
-description: "Map source paths to output paths and back with a Lens, find the outputs that are stale or orphaned, and see why a lossless lens refuses two sources for one target."
+description: "A site generator turns each Markdown file into a page. Describe that relation once, then use it both ways: which pages need rebuilding, and which pages have lost their source?"
 ---
 
-# Mapping between trees
+# Know which outputs need rebuilding
 
-A site generator turns each Markdown file under `src/` into an HTML file at the same
-place under `site/`. This guide declares that relation once as a [`Lens`][wend.Lens],
-maps paths in both directions, and finds the pages that need building again. It needs
-Python 3.14 and wend, with no extras. The examples build on each other: run them in
-order, in an empty directory.
+A site generator turns every Markdown file under `src/` into a page at the same place under `site/`. Two questions come up every
+time it runs. Which pages are out of date? And which are left over from a source file that has since been deleted?
 
-## Declare the lens
+The first needs the way from a source to its page. The second needs the way *back*. People usually write two functions, and
+the day one is changed without the other, the second answer is wrong. A [`Lens`][wend.Lens] is made from a description of each side,
+and goes in both directions.
+
+This guide needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory.
+
+## Describe both sides
 
 ```python
 from wend import Lens, P, Param, SubPath, T
@@ -22,9 +25,8 @@ output = P("site") / rel / T(t"{stem}.html")
 build = Lens(source, output)
 ```
 
-The two expressions share the parameters `rel` and `stem`. `rel` is a
-[`SubPath`][wend.SubPath]: zero or more directory names. Calling the lens matches a
-path against the source and renders the bindings through the output:
+The two share their gaps. `rel` is some number of directories, perhaps none, and `stem` is the name without its ending. To
+go from a source to its page, the lens reads the values from one path and puts them in the other:
 
 ```pycon
 >>> build
@@ -37,9 +39,8 @@ PosixPath('site/index.html')
 PosixPath('src/guide/install.md')
 ```
 
-[`backward`][wend.Lens.backward] maps the other way, from an output to its source.
-[`render`][wend.Lens.render] returns the output as a `str`. A path that the source does
-not describe raises [`NoMatchError`][wend.NoMatchError], a `ValueError`:
+[`backward`][wend.Lens.backward] does the same from the other side. A file that isn't a source is refused, with a
+`ValueError`:
 
 ```pycon
 >>> from wend import NoMatchError
@@ -50,9 +51,9 @@ not describe raises [`NoMatchError`][wend.NoMatchError], a `ValueError`:
 'src/notes/todo.txt' does not match 'src/{rel...}/{stem}.md'
 ```
 
-## Map many paths
+## Find the pages that are out of date
 
-Create a source tree with three pages and a file that is not a page:
+Make three sources, and a text file that isn't one:
 
 ```python
 from pathlib import Path
@@ -63,8 +64,7 @@ for name in ["index.md", "guide/install.md", "guide/usage.md", "notes/todo.txt"]
     path.write_text(f"# {path.stem}\n")
 ```
 
-[`map`][wend.Lens.map] yields a pair `(path, output)` for each path that the source
-describes, in the order given, and skips the others:
+Given a list of files, [`map`][wend.Lens.map] pairs each source with its page and skips the rest:
 
 ```pycon
 >>> files = sorted(str(p) for p in Path("src").rglob("*") if p.is_file())
@@ -75,18 +75,15 @@ src/guide/usage.md -> site/guide/usage.html
 src/index.md -> site/index.html
 ```
 
-`source.glob()` finds the same pages directly, with their bindings:
+If you don't have a list, the source's own description can find them:
 
 ```pycon
 >>> [m.path for m in source.glob()]
 ['src/guide/install.md', 'src/guide/usage.md', 'src/index.md']
 ```
 
-## Find stale outputs
-
-An output is stale when it does not exist, or when its source was modified after it.
-Build two of the pages, then edit one of their sources. The example sets the
-modification times with `os.utime`, so its result does not depend on how fast it runs.
+A page is out of date if it isn't there, or is older than its source. Build two of the three, then edit one. (The example sets the
+times by hand, so that it comes out the same however fast it runs.)
 
 ```python
 import os
@@ -109,16 +106,19 @@ def stale(src, out):
 ['src/guide/usage.md', 'src/index.md']
 ```
 
-`index.md` has never been built, and `usage.md` changed after its page was built.
+`index.md` was never built, and `usage.md` was changed after its page was made. The lens said which file goes with which. Deciding
+what "out of date" means was up to you, and here it is a comparison of two times. If times aren't reliable where you
+work, the [ledger](lineage.md) compares contents.
 
-## Find outputs with no source
+## Find the pages with no source
 
-An output whose source was deleted is left behind. [`inverse`][wend.Lens.inverse] is the
-lens in the other direction, so mapping every output through it gives each one's source:
+Someone deleted `old.md`, and its page is still being served:
 
 ```python
 Path("site/old.html").write_text("<h1>old</h1>\n")
 ```
+
+Turn the lens around with [`inverse`][wend.Lens.inverse], and ask of each page whether its source is there:
 
 ```pycon
 >>> pages = [m.path for m in output.glob()]
@@ -128,29 +128,10 @@ Path("site/old.html").write_text("<h1>old</h1>\n")
 ['site/old.html']
 ```
 
-## Parameters only the output has
+## When two sources would make one page {#two-sources-for-one-target}
 
-An output can have parameters that the source does not. They are bound in each call, by
-keyword or in a mapping after the path:
-
-```pycon
->>> versioned = Lens(source, P("site") / Param("version") / rel / T(t"{stem}.html"))
->>> versioned("src/index.md", version="1.2")
-PosixPath('site/1.2/index.html')
->>> versioned.backward("site/1.2/guide/install.html")
-PosixPath('src/guide/install.md')
->>> versioned("src/index.md")
-Traceback (most recent call last):
-  ...
-wend.errors.MissingBindingError: Missing bindings: ['version']
-```
-
-## Two sources for one target
-
-A lens whose two sides have the same parameters is lossless
-([`lossless`][wend.Lens.lossless]): each side gives all the bindings the other needs. A
-lossless lens checks that each output it renders reads back in exactly one way, so that
-it maps back to a single source. This lens flattens each section into the file name:
+You decide to flatten the site: `src/api/read.md` should become `flat/api-read.html`. It works for that file, and then fails on
+another:
 
 ```pycon
 >>> section = Param("section")
@@ -167,12 +148,13 @@ Traceback (most recent call last):
 wend.errors.AmbiguousMatchError: 'flat/api-io-read.html' matches ambiguously: {'section': 'api', 'stem': 'io-read'}, {'section': 'api-io', 'stem': 'read'}. ...
 ```
 
-`src/api/io-read.md` and `src/api-io/read.md` would both map to `flat/api-io-read.html`,
-so the lens raises [`AmbiguousMatchError`][wend.AmbiguousMatchError] for either of them.
-It raises whether or not the other source exists, because the output path alone cannot
-say which source it came from.
+Think about what else could make `flat/api-io-read.html`. The file `io-read.md` in `api/` could, and so could `read.md` in `api-io/`.
+If both existed, one page would overwrite the other. The lens refuses whether or not the second one is there today, since the page's
+name alone could never tell you where it came from.
 
-Declaring the sections with `choices=` leaves one reading:
+It makes this check whenever both sides have the same gaps, which it calls being [`lossless`][wend.Lens.lossless]: then going back
+should always be possible. It is the [name with two readings](../concepts/matching.md#ambiguity-is-an-error) from earlier in these
+pages. Saying which sections exist leaves one reading:
 
 ```pycon
 >>> from wend import Segment
@@ -186,13 +168,28 @@ PosixPath('flat/api-io-read.html')
 PosixPath('src/api/io-read.md')
 ```
 
-`map` takes `ambiguous=` with the same values as [`glob`][wend.glob]: `"raise"` (the
-default), `"skip"`, or a callable that receives each error, such as `report.append`.
+## When the page's path has something extra
 
-## See also
+The published site keeps a copy for each version. No source says which version it is, so you give that value when you use the
+lens:
 
-- [Rendering and matching](../concepts/matching.md): why a path that reads more than
-  one way is an error.
-- [Parameters](../concepts/parameters.md): `SubPath` and `choices=`.
-- API reference: [`Lens`][wend.Lens], [`Lens.map`][wend.Lens.map],
-  [`NoMatchError`][wend.NoMatchError], [`AmbiguousMatchError`][wend.AmbiguousMatchError].
+```pycon
+>>> versioned = Lens(source, P("site") / Param("version") / rel / T(t"{stem}.html"))
+>>> versioned("src/index.md", version="1.2")
+PosixPath('site/1.2/index.html')
+>>> versioned.backward("site/1.2/guide/install.html")
+PosixPath('src/guide/install.md')
+>>> versioned("src/index.md")
+Traceback (most recent call last):
+  ...
+wend.errors.MissingBindingError: Missing bindings: ['version']
+```
+
+## Where this leads
+
+- [Copying a dataset to another root](../tutorial/taxi-dataset.md#copy-the-dataset-to-another-root) uses a lens to
+  move files between two directories.
+- [Know what a file was made from](lineage.md) is for outputs with several inputs, or whose names don't say what they
+  came from.
+- API reference: [`Lens`][wend.Lens], [`Lens.map`][wend.Lens.map], [`NoMatchError`][wend.NoMatchError],
+  [`AmbiguousMatchError`][wend.AmbiguousMatchError].

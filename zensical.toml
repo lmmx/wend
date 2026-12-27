@@ -1,7 +1,7 @@
 [project]
 site_name = "wend"
 site_url = "https://lmmx.github.io/wend/"
-site_description = "Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+)."
+site_description = "Describe a file path once, as a Python t-string with named gaps, and use it to name files, find them, read them back and compare the jobs that write them."
 site_author = "Louis Maddox"
 docs_dir = "docs/site"
 repo_name = "lmmx/wend"
@@ -10,55 +10,57 @@ edit_uri = "edit/master/docs/site/"
 copyright = "wend is licensed under MIT"
 nav = [
   {"Home" = "index.md"},
-  {"Get started" = [
+  {"Start here" = [
     {"Installation" = "getting-started/installation.md"},
-    {"Quickstart" = "getting-started/quickstart.md"}
+    {"One small dataset" = "getting-started/quickstart.md"}
   ]},
-  {"Tutorial" = "tutorial/taxi-dataset.md"},
-  {"Concepts" = [
-    "concepts/index.md",
-    {"Expressions" = "concepts/expressions.md"},
-    {"Parameters" = "concepts/parameters.md"},
-    {"Operations" = "concepts/operations.md"},
-    {"Rendering and matching" = "concepts/matching.md"},
-    {"Relations" = "concepts/relations.md"},
-    {"Effects" = "concepts/effects.md"}
+  {"Real jobs, worked through" = [
+    {"Taxi trips, lost and found" = "tutorial/taxi-dataset.md"},
+    {"A pipeline that doesn't use wend" = "tutorial/wikidata-pq.md"}
+  ]},
+  {"How it works" = [
+    {"Why describe a path?" = "concepts/index.md"},
+    {"What an expression keeps" = "concepts/expressions.md"},
+    {"What a value may do to a path" = "concepts/parameters.md"},
+    {"From values to a path, and back" = "concepts/matching.md"},
+    {"Changing a path before it has values" = "concepts/operations.md"},
+    {"Paths that move together" = "concepts/relations.md"},
+    {"What must be true on the disk" = "concepts/effects.md"},
+    {"What steps do to each other" = "concepts/interference.md"},
+    {"What wend promises" = "concepts/guarantees.md"}
   ]},
   {"Guides" = [
-    {"Datasets and shards" = "guides/datasets.md"},
-    {"Pipeline steps" = "guides/pipelines.md"},
-    {"Mapping between trees" = "guides/lenses.md"},
-    {"Untrusted input" = "guides/untrusted-input.md"},
-    {"Lineage and caching" = "guides/lineage.md"},
-    {"Settings and anchors" = "guides/settings.md"}
+    {"Find the missing shards" = "guides/datasets.md"},
+    {"Describe a directory you already have" = "guides/existing-trees.md"},
+    {"Run a step safely" = "guides/pipelines.md"},
+    {"Know which outputs need rebuilding" = "guides/lenses.md"},
+    {"Know what a file was made from" = "guides/lineage.md"},
+    {"Accept file names from users" = "guides/untrusted-input.md"},
+    {"Configure an application's paths" = "guides/settings.md"},
+    {"Check the paths in a Pydantic model" = "integrations/pydantic.md"},
+    {"Make a path for every row of a DataFrame" = "integrations/polars.md"}
   ]},
-  {"Integrations" = [
-    {"Pydantic" = "integrations/pydantic.md"},
-    {"Polars" = "integrations/polars.md"}
+  {"API reference" = [
+    "reference/index.md",
+    {"wend" = "reference/api/wend.md"},
+    {"wend.conditions" = "reference/api/conditions.md"},
+    {"wend.effects" = "reference/api/effects.md"},
+    {"wend.schema" = "reference/api/schema.md"},
+    {"wend.infer" = "reference/api/infer.md"},
+    {"wend.query" = "reference/api/query.md"},
+    {"wend.lineage" = "reference/api/lineage.md"},
+    {"wend.anchors" = "reference/api/anchors.md"},
+    {"wend.templates" = "reference/api/templates.md"},
+    {"wend.errors" = "reference/api/errors.md"},
+    {"wend.fs" = "reference/api/fs.md"},
+    {"wend.frame" = "reference/api/frame.md"},
+    {"wend.pydantic" = "reference/api/pydantic.md"}
   ]},
-  {"Reference" = [
-    {"API reference" = [
-      "reference/index.md",
-      {"wend" = "reference/api/wend.md"},
-      {"wend.anchors" = "reference/api/anchors.md"},
-      {"wend.conditions" = "reference/api/conditions.md"},
-      {"wend.errors" = "reference/api/errors.md"},
-      {"wend.fs" = "reference/api/fs.md"},
-      {"wend.infer" = "reference/api/infer.md"},
-      {"wend.schema" = "reference/api/schema.md"},
-      {"wend.lineage" = "reference/api/lineage.md"},
-      {"wend.effects" = "reference/api/effects.md"},
-      {"wend.query" = "reference/api/query.md"},
-      {"wend.templates" = "reference/api/templates.md"},
-      {"wend.frame" = "reference/api/frame.md"},
-      {"wend.pydantic" = "reference/api/pydantic.md"}
-    ]}
+  {"Where it came from" = [
+    {"From the Future Paths essays" = "background/future-paths.md"},
+    {"How the design was worked out" = "background/history.md"}
   ]},
-  {"Background" = [
-    "background/future-paths.md",
-    "background/history.md"
-  ]},
-  {"Maintainers" = [
+  {"Working on wend" = [
     "maintainers/development.md",
     "maintainers/documentation.md",
     "maintainers/releasing.md"
@@ -195,52 +197,54 @@ https://lmmx.github.io/wend/.
 
 [project.plugins.llmstxt.sections]
 "Start here" = [
-  {"index.md" = "Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+)."},
-  {"tutorial/taxi-dataset.md" = "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files."},
-]
-"Get started" = [
+  {"index.md" = "wend describes a file path once, as a t-string with named gaps, then uses the description to name files, find them, read values back out of their names, and compare the jobs that write them."},
   {"getting-started/installation.md" = "Install wend with pip or uv: it needs Python 3.14 or later, has no dependencies, and has three optional extras."},
-  {"getting-started/quickstart.md" = "Build a path expression, render it, match a path back to its values, find files with glob, and check a condition, in about ten minutes."},
+  {"getting-started/quickstart.md" = "Describe a small dataset's layout once, then use the description to name its files, find the ones that exist, spot the missing one, and refuse to read a file that isn't there. About ten minutes."},
 ]
-"Concepts" = [
-  {"concepts/index.md" = "The idea behind wend: an expression describes a path, and every feature is something done with that description."},
-  {"concepts/expressions.md" = "What a path expression records, and how P, T and / build one from literal text, parameters and t-strings."},
-  {"concepts/parameters.md" = "The four kinds of parameter, the type, choices and default a parameter declares, and why a value bound to a segment parameter cannot traverse."},
-  {"concepts/operations.md" = "Path operations on expressions: which are computed from structure, which wait for bindings, and which are rejected when the expression is built."},
-  {"concepts/matching.md" = "The two directions of an expression: render paths from bindings, and match paths back to verified, typed bindings."},
-  {"concepts/relations.md" = "How an expression keeps the paths it was built from: base, base_rel, child, sibling, cousin, rebase and under."},
-  {"concepts/effects.md" = "Which operations touch the filesystem, how conditions declare what a path must be when it is used, and what the checks do and do not guarantee."},
+"Real jobs, worked through" = [
+  {"tutorial/taxi-dataset.md" = "Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and check the files."},
+  {"tutorial/wikidata-pq.md" = "A real pipeline splits a Wikidata dump with many threads and one careful collector. Describe three of its files, and wend shows which names keep the threads apart, which relies on the data, and which needs the collector."},
+]
+"How it works, in order" = [
+  {"concepts/index.md" = "What an ordinary path forgets, what a wend expression remembers, and the three questions that lets you ask. The first chapter of the explanation, with a map of the rest."},
+  {"concepts/expressions.md" = "How to write a path expression from text, parameters and t-strings, and why knowing where the slashes are before any value arrives makes the rest of wend possible."},
+  {"concepts/parameters.md" = "How to say what belongs in each gap of a path: one name or several directories, a type, a list of choices, a default. And why a value for one name can never lead somewhere else."},
+  {"concepts/matching.md" = "How a path is read back into the values that made it, why every reading is checked, and why a name that can be read two ways raises an error where a regular expression would pick one."},
+  {"concepts/operations.md" = "Take the parent, suffix or name of a path that isn't filled in yet: when the answer is known at once, when it has to wait for a value, and when it can never be right."},
+  {"concepts/relations.md" = "Define a schema and a report by where they sit relative to the data, then move the data and have them follow: how an expression remembers what it was built from."},
+  {"concepts/effects.md" = "Say what must be true of a file before a job uses it and after, and have the disk checked at those two moments: conditions, steps, and why a check is only about the instant it ran."},
+  {"concepts/interference.md" = "Two jobs can be correct alone and lose data together. How wend compares the paths they declare, before any value is known, to find overwrites, early deletions and missing waits."},
+  {"concepts/guarantees.md" = "Four kinds of answer, and what each one rests on: how paths are rendered, what you declared, what the disk said at one moment, and what is still an experiment."},
 ]
 "Guides" = [
-  {"guides/datasets.md" = "Declare a sharded dataset's layout once, render every shard path in bulk, list the shards that exist with glob, and find the missing ones."},
-  {"guides/pipelines.md" = "Declare what a pipeline step reads and writes with requires and ensures, run it as a Step, and see what a second run and a failed run do."},
-  {"guides/lenses.md" = "Map source paths to output paths and back with a Lens, find the outputs that are stale or orphaned, and see why a lossless lens refuses two sources for one target."},
-  {"guides/untrusted-input.md" = "Build paths from values that come from outside the program: bind them to segment and SubPath parameters, keep path parameters under a base with Under, and know what the checks do not protect."},
-  {"guides/lineage.md" = "Explain how a path expression was derived, record which files each pipeline step made from which with a Ledger, find what is stale, and name cache entries after their inputs with content_key."},
-  {"guides/settings.md" = "Declare an application's paths once with defaults, bind them from a settings object such as a dataclass, a Pydantic model or a named tuple, override with keywords, and start paths from the home, working and XDG directories."},
-]
-"Integrations" = [
-  {"integrations/pydantic.md" = "Validate the path fields of a Pydantic model against a wend expression with PathOf: accept a path or its bindings, get a Match back, use conditions as validators, and read the errors."},
-  {"integrations/polars.md" = "Render an expression for every row of a Polars DataFrame with resolve_frame: what it validates, what it lowers to Polars, what it refuses, and the fallback with compile().many."},
+  {"guides/datasets.md" = "Find out which shards of a dataset are missing before training on it: declare the layout once, list what should exist and what does, and print the paths of the difference."},
+  {"guides/existing-trees.md" = "Start from a directory you already have: have wend suggest its layout, turn the suggestion into a schema you can check against, and describe files whose names come in several forms."},
+  {"guides/pipelines.md" = "Make a job that refuses to start without its input, refuses to overwrite its output, and notices if it finished without writing anything, by declaring what it needs and what it promises."},
+  {"guides/lenses.md" = "A site generator turns each Markdown file into a page. Describe that relation once, then use it both ways: which pages need rebuilding, and which pages have lost their source?"},
+  {"guides/lineage.md" = "An upload is corrected and you need to know which reports are now wrong. Record what each step makes from what, find what depends on a changed file, and name cached results after their inputs."},
+  {"guides/untrusted-input.md" = "Store uploads, unpack archives and read configured paths without letting a name chosen by someone else lead out of the directory you meant. What wend refuses, and what it can't protect you from."},
+  {"guides/settings.md" = "Keep an application's paths in one place, and fill them in at startup from a settings object, a test's temporary directory, or the user's home and cache directories."},
+  {"integrations/pydantic.md" = "A job's settings name an input, an output and a config file. Have Pydantic reject a path that doesn't fit your layout, or a file that isn't there, while the settings are being read."},
+  {"integrations/polars.md" = "Make a path for every row of a Polars DataFrame, with each row checked as render would check it: what is supported, what is refused, and what to use when it is."},
 ]
 "API reference" = [
-  {"reference/index.md" = "wend's public API, module by module, generated from the docstrings."},
+  {"reference/index.md" = "Look up a name in wend's public API: by what you want to do, or by module. Generated from the docstrings, with links to the page that explains each part."},
   {"reference/api/wend.md" = "The wend package: building, resolving, matching and discovering path expressions."},
-  {"reference/api/anchors.md" = "Anchors: the home directory, the working directory and the XDG base directories."},
   {"reference/api/conditions.md" = "Conditions a path must meet when it is realised, and their effects."},
+  {"reference/api/effects.md" = "Relations between path families, and the effects of a pipeline's steps on each other, before any binding."},
+  {"reference/api/schema.md" = "Declare a directory layout as a schema of files and directories, and check trees against it."},
+  {"reference/api/infer.md" = "Infer path expressions from an existing directory tree."},
+  {"reference/api/query.md" = "Queries over discovered paths, with filesystem predicates."},
+  {"reference/api/lineage.md" = "Lineage of expressions and of the files made from them."},
+  {"reference/api/anchors.md" = "Anchors: the home directory, the working directory and the XDG base directories."},
+  {"reference/api/templates.md" = "Ready-made path templates, such as numbered shards."},
   {"reference/api/errors.md" = "The exceptions wend raises, all subclasses of WendError."},
   {"reference/api/fs.md" = "The filesystem protocol that glob and infer use, with local and fsspec backends."},
-  {"reference/api/infer.md" = "Infer path expressions from an existing directory tree."},
-  {"reference/api/schema.md" = "Declare a directory layout as a schema of files and directories, and check trees against it."},
-  {"reference/api/lineage.md" = "Lineage of expressions and of the files made from them."},
-  {"reference/api/effects.md" = "Relations between path families, and the effects of a pipeline's steps on each other, before any binding."},
-  {"reference/api/query.md" = "Queries over discovered paths, with filesystem predicates."},
-  {"reference/api/templates.md" = "Ready-made path templates, such as numbered shards."},
   {"reference/api/frame.md" = "Vectorised resolution and matching of path columns with Polars."},
   {"reference/api/pydantic.md" = "Path fields for Pydantic models."},
 ]
 "Background" = [
-  {"background/future-paths.md" = "How the five Future Paths essays map onto wend: what was built, what changed on the way, and what is still open."},
+  {"background/future-paths.md" = "In January 2026 five essays asked what Python's paths forget. How each idea fared when it was built: which worked as written, which needed a condition nobody had stated, and which are still open."},
 ]
 "Optional" = [
   {"maintainers/development.md" = "The repository's layout, how to set up and test wend, the semantic contract and the tests that check it, and the conventions for commits and journal entries."},

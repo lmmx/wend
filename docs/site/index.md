@@ -1,5 +1,5 @@
 ---
-description: "Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+)."
+description: "wend describes a file path once, as a t-string with named gaps, then uses the description to name files, find them, read values back out of their names, and compare the jobs that write them."
 ---
 
 <div class="home-hero" markdown>
@@ -10,25 +10,96 @@ description: "Symbolic, typed, invertible filesystem paths built from Python t-s
 
 # wend
 
-<p class="home-hero-tagline">Symbolic, typed, invertible filesystem paths built from Python t&#8209;strings (3.14+).</p>
+<p class="home-hero-tagline">Describe a path once. Use it to name files, find them, read them back, and see which jobs would collide.</p>
 
 </div>
 
 </div>
 
-A wend expression records *how* a path is built — which parts are literal, which are
-parameters, how values are formatted — instead of collapsing it to a string. The same
-expression can be resolved, partially bound, transformed structurally, matched against
-concrete paths, used to discover files on disk, compiled for batch resolution, and
-inferred from an existing directory tree.
+wend is a Python library for programs that keep many files in a regular layout: a dataset in
+numbered chunks, a folder for each day, an output beside each input. It needs Python 3.14 or later.
 
-## Find lost data before a job runs
+## One layout, written down three times
 
-New York's taxi commission publishes a file of trips for each month. A few trips in each file
-were *picked up* in another month: February 2024's file of green taxi trips has six from
-January, and March's has seven from February. Suppose you want one output file for each
-**pickup** month. You split each input file into parts by pickup month, then join the parts
-for each month.
+Suppose a program saves a dataset in chunks. When it saves one, an f-string gives the file its name:
+
+```pycon
+>>> split, idx = "train", 7
+>>> f"data/{split}/chunk_{idx:04d}.parquet"
+'data/train/chunk_0007.parquet'
+```
+
+Later, something has to find the chunks again and learn which is which. For that you write a glob
+pattern, and then a regular expression to get the `7` back out of the name. Now the layout is written
+down in three places, in three notations, and nothing checks that they agree.
+
+They can disagree without anyone changing a line. Here is a careful-looking regular expression for the
+names above:
+
+```pycon
+>>> import re
+>>> chunk_name = re.compile(r"chunk_(\d{4})\.parquet")
+>>> bool(chunk_name.fullmatch(f"chunk_{9999:04d}.parquet"))
+True
+>>> bool(chunk_name.fullmatch(f"chunk_{10000:04d}.parquet"))
+False
+```
+
+In the f-string, `04d` means *at least* four digits. In the regular expression, `\d{4}` means *exactly*
+four. The day the dataset reaches chunk 10,000, the writer carries on and the reader stops seeing new
+chunks. There is no error.
+
+## Written once, and read in both directions
+
+With wend you write the layout down once, and leave a named gap for each value that changes:
+
+<!--
+```python
+from pathlib import Path
+
+for name in ["train/chunk_0000", "train/chunk_0001", "train/chunk_10000", "test/chunk_0000"]:
+    Path("data", name + ".parquet").parent.mkdir(parents=True, exist_ok=True)
+    Path("data", name + ".parquet").touch()
+```
+-->
+
+```python
+from wend import Param, Segment, T
+
+split = Segment("split", choices={"train", "test"})
+idx = Param("idx", type=int)
+
+chunk = T(t"data/{split}/chunk_{idx:04d}.parquet")
+```
+
+The `t"..."` is a [template string](https://peps.python.org/pep-0750/), new in Python 3.14. It looks
+like an f-string, but the gaps stay open. So the same line can be filled in to name a file, held
+against a name to get the values back, or used to search the disk:
+
+```pycon
+>>> chunk.render(split="train", idx=7)
+'data/train/chunk_0007.parquet'
+>>> chunk.match("data/train/chunk_10000.parquet")["idx"]
+10000
+>>> [(m["split"], m["idx"]) for m in chunk.glob()]
+[('test', 0), ('train', 0), ('train', 1), ('train', 10000)]
+```
+
+Chunk 10,000 is read back as the integer it was written from. Every reading is checked by rendering it
+again, so what `match` and `glob` accept is what `render` could have written.
+
+The [quickstart](getting-started/quickstart.md) builds on this example, in about ten minutes.
+
+## Two jobs, compared before either runs
+
+A description with open gaps can also answer a question that a finished path cannot: could two jobs
+ever write the *same* file?
+
+That question comes from real data. New York's taxi commission publishes a file of trips for each
+month, and a few trips in each were *picked up* in a different month: February 2024's file of green
+taxi trips has six from January, and March's has seven from February. Suppose you want one output file
+for each **pickup** month. You split each input file by pickup month, then join the parts for each
+month.
 
 Two reasonable ways to write that lose trips, without an error:
 
@@ -37,7 +108,7 @@ Two reasonable ways to write that lose trips, without an error:
 - **Overwriting.** Give every part the same name, `part-0.parquet`, and February's six January trips
   replace the ones January's file wrote.
 
-This is how many trips each output file keeps:
+This is how many trips each output file keeps. The first row is right, so compare the others with it:
 
 | How the job is run | Jan output | Feb output | Mar output |
 |---|---:|---:|---:|
@@ -45,12 +116,15 @@ This is how many trips each output file keeps:
 | Joining too early: one month at a time | 56,549 | 53,571 | 57,447 |
 | Overwriting: one fixed part name | **6** | **7** | 57,447 |
 
-You can write the correct job without wend. What wend does is find both mistakes from a description
-of the paths, before the job runs. Here `year` and `month` are when a trip was picked up, and
+The second row is short by six and seven trips, few enough to go unnoticed. The third has lost nearly
+everything but March.
+
+You can write the correct job without wend. The hard part is noticing that the others are wrong, and
+that is what the descriptions are for. Here `year` and `month` are when a trip was picked up, and
 `file_year` and `file_month` are the month in the input file's name:
 
 ```python
-from wend import Differ, P, Param, Same, T, relate_runs
+from wend import Differ, P, Same, relate_runs
 
 lake = Param("lake")
 year, month = Param("year", type=int), Param("month", type=int)
@@ -72,104 +146,45 @@ Can two different input files write the same part?
 'never'
 ```
 
-With the fixed name they sometimes can, so one may overwrite the other. With the input's month
-in the name they never can, for any month and values of builtin types.
+With the fixed name they sometimes can, so one may overwrite the other. With the input's month in the
+name they never can, whatever the months. No file was opened to find this out.
 
-The [tutorial](tutorial/taxi-dataset.md) builds this job with nine trips. It also has wend
-work out that January's output must wait for all three input files, and uses the same
-description to find, copy and check the files. wend compares the paths you declare. It does
-not check what your code does.
+The [taxi tutorial](tutorial/taxi-dataset.md) builds the job with nine trips, and has wend find the
+other mistake too: that January's output must wait for all three input files.
 
-## One expression, both ways
+## What wend knows, and what it takes your word for
 
-<!--
-```python
-from pathlib import Path
+`'never'` is a statement about the two descriptions, for values of Python's builtin types. It is
+worth as much as the descriptions are. If a job also writes a file that you didn't declare, wend can't
+tell you, because it never reads the job's code. Other answers come from looking at the disk, and are
+true at the moment of looking.
 
-for name in [
-    "train/chunk_0000",
-    "train/chunk_0001",
-    "train/chunk_0003",
-    "test/chunk_0000",
-]:
-    Path("data", name + ".parquet").parent.mkdir(parents=True, exist_ok=True)
-    Path("data", name + ".parquet").touch()
-```
--->
+It is worth knowing which kind you have. [What wend promises](concepts/guarantees.md) sets them side
+by side.
 
-```python
-from wend import Param, Segment, T
+## When an f-string is enough
 
-root = Param("root")
-split = Segment("split", choices={"train", "test"})
-idx = Param("idx", type=int)
+If a path is built in one place and nothing ever has to read it back, keep the f-string. wend starts to
+pay when the same layout appears in a second place: a reader, a cleanup job, a test, another
+machine's root directory, or a step that must not run too soon.
 
-shard = root / split / T(t"chunk_{idx:04d}.parquet")
-```
+## Where to go next
 
-```pycon
->>> shard
-PathExpr('{root}/{split}/chunk_{idx:04d}.parquet')
->>> shard.render(root="data", split="train", idx=7)
-'data/train/chunk_0007.parquet'
->>> shard.match("data/test/chunk_0042.parquet")
-Match('data/test/chunk_0042.parquet', {'root': 'data', 'split': 'test', 'idx': 42})
->>> [(m["split"], m["idx"]) for m in shard.glob(root="data")]
-[('test', 0), ('train', 0), ('train', 1), ('train', 3)]
-```
-
-- `render` substitutes the values and applies the formatting: `idx=7` becomes `0007`.
-- `match` goes the other way and returns typed values: `idx` is the integer `42`. It
-  returns `None` for a path the expression does not describe, such as
-  `data/val/chunk_0001.parquet` (`val` is not a declared split) or
-  `data/test/chunk_42.parquet` (not four digits).
-- `glob` lists only the directories the expression can reach, and yields the same
-  `Match` objects for the files it finds.
-
-```pycon
->>> print(shard.match("data/val/chunk_0001.parquet"))
-None
->>> print(shard.match("data/test/chunk_42.parquet"))
-None
-```
-
-## Where to go
-
-- [Quickstart](getting-started/quickstart.md): build, render, match and glob one
-  expression, in about ten minutes.
-- [Tutorial](tutorial/taxi-dataset.md): plan, write, copy and validate a partitioned dataset.
-- [How wend works](concepts/index.md): the idea behind the library, and a map of the
-  concept pages.
-
-## Install
-
-wend needs Python 3.14 or later.
+| You want to | Go to |
+|---|---|
+| try it on a small dataset | [Quickstart](getting-started/quickstart.md) |
+| see it find two mistakes in a real job | [Taxi trips, lost and found](tutorial/taxi-dataset.md) |
+| understand the idea before using it | [Why describe a path?](concepts/index.md), the first of nine short chapters |
+| do one particular job | the guides, such as [finding missing shards](guides/datasets.md), [running a step safely](guides/pipelines.md) or [accepting file names from users](guides/untrusted-input.md) |
+| look up a name | [API reference](reference/index.md) |
 
 ```sh
 pip install wend
 ```
 
-The optional integrations are extras: `wend[pydantic]` for path fields on Pydantic
-models, `wend[fsspec]` for object stores, and `wend[polars]` for resolving whole columns
-of a DataFrame.
+The core has no dependencies. [Installation](getting-started/installation.md) lists the optional
+extras for Pydantic, Polars and object stores.
 
-## What an expression is for
-
-| with one expression you can | using |
-|---|---|
-| render it with values | [`render`][wend.PathExpr.render], [`resolve`][wend.PathExpr.resolve], [`bind`][wend.PathExpr.bind] |
-| read the values back out of a path | [`match`][wend.PathExpr.match] |
-| find the paths that exist | [`glob`][wend.PathExpr.glob], [unions][wend.PathUnion], [queries][wend.Query] |
-| keep its relation to other paths | [`rebase`][wend.PathExpr.rebase], [`sibling`][wend.PathExpr.sibling], [`cousin`][wend.PathExpr.cousin] |
-| say what must be true when it is used | [conditions][wend.conditions], [`Step`][wend.Step] |
-| find which runs collide or must wait | [`relate_runs`][wend.relate_runs], [`EffectGraph`][wend.effects.EffectGraph] |
-| map one tree onto another | [`Lens`][wend.Lens] |
-| describe a whole project | [`Tree`][wend.schema.Tree] |
-| recover it from an existing tree | [`infer`][wend.infer.infer] |
-| render it in bulk | [`compile`][wend.PathExpr.compile], [`compile_many`][wend.compile_many] |
-| record where a file came from | [`wend.lineage`][wend.lineage] |
-
-The [API reference](reference/index.md) documents each of these.
-
-wend grew out of the [Future Paths](https://cog.spin.systems/future-paths) essays, which
-set out what Python paths could keep track of beyond a concrete value.
+wend grew out of the [Future Paths](https://cog.spin.systems/future-paths) essays, which asked what
+Python's paths forget and what they might remember. [From the essays to the
+library](background/future-paths.md) follows each idea to where it ended up.

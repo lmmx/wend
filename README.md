@@ -9,13 +9,27 @@
 [![License](https://img.shields.io/pypi/l/wend.svg)](https://github.com/lmmx/wend/blob/master/LICENSE)
 [![pre-commit.ci status](https://results.pre-commit.ci/badge/github/lmmx/wend/master.svg)](https://results.pre-commit.ci/latest/github/lmmx/wend/master)
 
-Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+).
+Describe a file path once, as a t-string with named gaps. Then use the description to name files, find them,
+read values back out of their names, and compare the jobs that write them. For Python 3.14 and later.
 
-A wend expression records *how* a path is built — which parts are literal, which are
-parameters, how values are formatted — instead of collapsing it to a string. The same
-expression can be resolved, partially bound, transformed structurally, matched against
-concrete paths, used to discover files on disk, compiled for batch resolution, and
-inferred from an existing directory tree.
+```py
+from wend import Param, Segment, T
+
+split = Segment("split", choices={"train", "test"})
+idx = Param("idx", type=int)
+chunk = T(t"data/{split}/chunk_{idx:04d}.parquet")
+
+chunk.render(split="train", idx=7)  # 'data/train/chunk_0007.parquet'
+chunk.match("data/train/chunk_0007.parquet")["idx"]  # 7
+[m["idx"] for m in chunk.glob(split="train")]  # the chunks that are on disk
+```
+
+Without it, the same layout tends to be written three times: an f-string to name the files, a glob pattern to
+find them and a regular expression to read them, with nothing to check that the three agree.
+
+**[Read the documentation](https://lmmx.github.io/wend/)**, beginning with the
+[quickstart](https://lmmx.github.io/wend/getting-started/quickstart/). The rest of this file is a condensed tour
+for people who already know roughly what they want.
 
 ## Installation
 
@@ -27,7 +41,7 @@ uv pip install "wend[fsspec]"  # discovery and inference on object stores
 
 ## Tutorial
 
-[A partitioned dataset](https://lmmx.github.io/wend/tutorial/taxi-dataset/) groups New York's taxi
+[Taxi trips, lost and found](https://lmmx.github.io/wend/tutorial/taxi-dataset/) groups New York's taxi
 trips by the month they were picked up in. It shows two ways the job can silently lose trips, how
 wend finds both from the paths before the job runs, and how the same description finds, copies and
 checks the files.

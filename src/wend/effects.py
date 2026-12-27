@@ -58,10 +58,11 @@ two spellings of one file (a symlink, a relative and an absolute path, a
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
-from ._expr import REL, Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
+from ._expr import REL, Deferred, P, PathExpr, Root, Seg, _Rel
+from ._near import Near, Start, part, starts
 from ._overlap import _alternatives, overlaps
 from ._relate import (
     Analysis,
@@ -73,8 +74,7 @@ from ._relate import (
     _apart_segments,
     _common,
     _conflicting_defaults,
-    _key,
-    _value_key,
+    _family,
     _view,
     either,
     relate,
@@ -336,6 +336,13 @@ class EffectGraph:
         self.unassigned: list[Port] = [p for p in self.ports if not p.verbs]
         self._analyses: dict[tuple[int, int], Analysis] = {}
         self._memo = Memo(builtin_values)
+        # One expression for each family (`_family`), by the identity of those
+        # alike: the ports of one path, with conditions of their own, are
+        # related once.
+        self._families: dict[Any, Any] = {}
+        self._first: dict[int, tuple[Any, Any]] = {}
+        self._structure = Memo()
+        self._there: dict[int, bool] = {}
         # A path given as existing, as a port of no step: what obligations
         # name as the fact that it exists.
         self._given = [Port("", "existing", e, frozenset()) for e in self.existing]
@@ -345,8 +352,9 @@ class EffectGraph:
             for x in _alternatives(p.expr)
             for n in x.param_names
         )
-        self._index = {
-            id(p): self._index_key(p.expr) for p in (*self.ports, *self._given)
+        self._starts = {
+            id(p): starts(p.expr, shared, self._memo)
+            for p in (*self.ports, *self._given)
         }
         suppliers = [p for p in self.ports if p.supplies]
         deleters = [p for p in self.ports if p.deletes]
@@ -362,11 +370,13 @@ class EffectGraph:
 
         # A declared path covers what lies below it (it may be a directory),
         # so two ports touch when their paths are one, or one is inside the
-        # other: every link asks all three.
+        # other: every link asks all three. Only the ports near a port are asked
+        # about (`Near`): the literal directories of the others part from its own.
         self.edges: list[Dependency] = []
+        supplied = self._filed(suppliers)
         for c in inputs:
             vias = [v for v in ("read", "list") if v in c.verbs]
-            for p in suppliers:
+            for p in self._around(c, suppliers, supplied):
                 for via in vias:
                     pair = (c, p) if via == "read" else (p, c)
                     self._link(Dependency, pair, producer=p, consumer=c, via=via)
@@ -386,8 +396,9 @@ class EffectGraph:
                     )
 
         self.hazards: list[Hazard] = []
+        deleted = self._filed(deleters)
         for c in inputs:
-            for d in deleters:
+            for d in self._around(c, deleters, deleted):
                 if d.step == c.step:
                     continue  # a step that reads its own input, then deletes it
                 self._link(Hazard, (c, d), reader=c, deleter=d)
@@ -400,14 +411,16 @@ class EffectGraph:
         joined: set[tuple[int, int]] = set()
         unknown = [p for p in self.unassigned if not p.observes]
         changers = [p for p in self.ports if p.supplies or p.deletes] + unknown
+        changed = self._filed(changers)
         for n, x in enumerate(changers):
-            for y in changers[n + 1 :]:
+            for y in self._around(x, changers, changed, after=n):
                 if x.step == y.step:
                     continue
                 if self._link(Conflict, (x, y), first=x, second=y):
                     joined.add((id(x), id(y)))
+        taken = self._filed(inputs) if unknown else Near()
         for u in unknown:
-            for r in inputs:
+            for r in self._around(u, inputs, taken):
                 if r.step != u.step and not (r.supplies or r.deletes):
                     self._link(Conflict, (u, r), first=u, second=r)
 
@@ -428,10 +441,15 @@ class EffectGraph:
             for s in self.steps
         }
         # A port of unknown effect may create its path, and so its parents.
-        makers = suppliers + unknown
+        makers = suppliers + unknown if checking else []
+        missing_at = [self._missing(p) for p in makers]
+        sharing = Near(anchors_part=False)
+        for found in missing_at:
+            sharing.add(found)
         for n, x in enumerate(makers):
-            for y in makers[n + 1 :]:
-                if id(x) not in checking and id(y) not in checking:
+            for m in sharing.near(missing_at[n]):
+                y = makers[m]
+                if m <= n or (id(x) not in checking and id(y) not in checking):
                     continue
                 if x.step == y.step or (id(x), id(y)) in joined:
                     continue
@@ -455,35 +473,55 @@ class EffectGraph:
                         )
                     )
 
-    def _index_key(self, e: Any) -> tuple[Any, tuple[str, ...]] | None:
-        """The head (with its default, if any) and the literal segments after
-        it, up to the first part that is not one; None for a path whose head
-        cannot be compared this way."""
-        if not isinstance(e, PathExpr) or isinstance(e.head, Deferred):
-            return None
-        if not self.shared and not isinstance(e.head, (Root, _Rel)):
-            return None
-        head: Any = _key(e.head, self._memo)
-        if isinstance(e.head, HeadParam) and e.head.param.has_default:
-            head = (head, _value_key(e.head.param.default))
-        literal = []
-        for part in e.parts:
-            if not (isinstance(part, Seg) and part.literal is not None):
-                break
-            literal.append(part.literal)
-        return head, tuple(literal)
+    def _filed(self, ports: Sequence[Port]) -> Near:
+        """``ports``, to be looked up by the literal segments they start with."""
+        near = Near()
+        for p in ports:
+            near.add(self._starts[id(p)])
+        return near
+
+    def _around(
+        self, p: Port, ports: Sequence[Port], filed: Near, *, after: int = -1
+    ) -> list[Port]:
+        """The ports past number ``after`` whose paths may touch that of ``p``, so
+        far as their literal segments say, in the order given."""
+        return [ports[i] for i in filed.near(self._starts[id(p)]) if i > after]
 
     def _apart(self, a: Port, b: Port) -> bool:
         """Whether two ports are apart by their literal segments alone: one
         head, then two different segments at one position (`wend.relate`'s
         divergence, without building an analysis)."""
-        ka, kb = self._index[id(a)], self._index[id(b)]
-        if ka is None or kb is None or ka[0] != kb[0]:
-            return False
-        k = min(len(ka[1]), len(kb[1]))
-        return ka[1][:k] != kb[1][:k]
+        return part(self._starts[id(a)], self._starts[id(b)])
+
+    def _missing(self, p: Port) -> tuple[Start, ...] | None:
+        """The start of ``p``, up to the first directory not known to exist. A
+        directory that two paths share is there if it is above both of theirs, so
+        two paths can lack one in common only if these do not part."""
+        found = self._starts[id(p)]
+        if found is None or not isinstance(p.expr, PathExpr):
+            return None
+        if isinstance(_view(p.expr, self._memo).head, Deferred):
+            return None  # `_shared_parent` knows no directory of it
+        out = []
+        for s in found:
+            n = 0
+            while n < len(s.segments) and self._exists(
+                PathExpr(s.head, tuple(Seg((x,)) for x in s.segments[:n]))
+            ):
+                n += 1
+            out.append(replace(s, segments=s.segments[:n]))
+        return tuple(out)
+
+    def _one(self, e: Any) -> Any:
+        """The first expression related that is of ``e``'s family."""
+        hit = self._first.get(id(e))
+        if hit is None:
+            one = self._families.setdefault(_family(e, self._structure), e)
+            hit = self._first[id(e)] = (e, one)  # e kept, so its id is its own
+        return hit[1]
 
     def _analysis(self, a: Any, b: Any) -> Analysis:
+        a, b = self._one(a), self._one(b)
         key = (id(a), id(b))
         if key not in self._analyses:
             self._analyses[key] = Analysis(
@@ -508,8 +546,6 @@ class EffectGraph:
         relation by which the first port's path holds a directory the
         second's step may make as a missing parent: it counts as "unknown"
         at most, and not at all when that path is known to exist."""
-        if self._apart(*pair):
-            return None
         a, b = pair
         analysis = self._analysis(a.expr, b.expr)
         answers: list[tuple[How, Certainty]] = []
@@ -541,11 +577,14 @@ class EffectGraph:
             return False
         if not e.parts and isinstance(e.head, (Root, _Rel)):
             return True
-        for x in self.existing:
-            a = self._analysis(x, e)
-            if a("same") == "always" or a("inside") == "always":
-                return True
-        return False
+        e = self._one(e)
+        if id(e) not in self._there:
+            self._there[id(e)] = any(
+                self._analysis(x, e)("same") == "always"
+                or self._analysis(x, e)("inside") == "always"
+                for x in self.existing
+            )
+        return self._there[id(e)]
 
     def _shared_parent(self, a: Any, b: Any) -> tuple[bool, PathExpr | None]:
         """Whether a directory above both ``a`` and ``b`` (whose paths do not

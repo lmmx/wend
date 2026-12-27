@@ -23,6 +23,11 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 - `relate(..., thorough=True)` answers `"never"` where a name's uses leave a remainder: two
   uses of a `SubPath` are an even number of segments, so `b/{s...}/{s...}/x` and
   `b/{s...}/{s...}` are never one path, whatever each side's `s`.
+- `EffectGraph` is built faster, with the same links. It compares only paths whose leading
+  directories do not already part, and relates two paths once however many ports declare them.
+  The graph of a 144-step taxi pipeline takes about 0.1 s where it took 2.8 s. A few links that were
+  `"unknown"` are now `"sometimes"`, with an example. Where two paths meet for some values only, the
+  example that `relate` gives may be another one.
 - `relate_runs` proves more runs apart: a key written with different padding or letter case on
   each side (`{n:04d}` and `{n:d}`, `{n:x}` and `{n:04X}`), and a run's directory against
   whatever another run writes below its own (`{day}/{rest...}` and `{day}`). It also finds

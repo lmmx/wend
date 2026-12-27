@@ -3,7 +3,7 @@
 This continues [the converged successor](2026-12-27-wend-successor.md)
 (`research/wend-successor-2026-12-27` at `6b397021be`). It says what was taken from that branch,
 what was changed or left there, what two independent reviews found, and what is recommended for a
-release. Nothing here is released.
+release. The module is proposed in #185, and nothing here is released.
 
 Labels: **[Fact]**, run or read here; **[Decision]**; **[Limit]**; **[Open]**, for the owner to settle.
 
@@ -136,4 +136,4 @@ No existing code has to change for `wend.history`: it is a new module that nothi
   refuse an old file, and the answer is to start again. If histories are to last for years, the
   format needs a version policy before it is released.
 
-#169 and #145 are superseded by this. #148 is separate and still conflicts with master.
+#169 and #145 are superseded by this (#185). #148 is separate and still conflicts with master.

@@ -149,9 +149,14 @@ From the concurrent adversarial review against `data_steps.py@7cbd42d8`:
   guards (excluding write-only `requires(Exists, Writable)` outputs).
   `_origins()` checks non-`makes` outputs only for the gathered or depended-on
   `scoped_ports`, tracking `checked: dict[int, set[str]]` across multi-port
-  ancestors. Thus an append-only `Writable` manifest does not poison `gather()`
-  on a disjoint per-key output port, while gathering the manifest itself or
-  declaring `Readable` on it still checks it as an input.
+  ancestors. `Whole` records its gathered `port`, so `resting_on=(whole,)`
+  checks `{whole.port, *receipt.runs._inputs()}` (matching `gather()`), while
+  `resting_on=(receipt,)` conservatively checks all ports of `receipt`.
+  - **Declaration footgun**: `requires(File, Writable).ensures(File, Exists)`
+    (omitting `Exists` from `requires`) infers verb `'create'` -> `_makes=True`,
+    which skips R7.5 `_origins` even on append-only files. Always include
+    `Exists` on append-only manifests (`requires(File, Exists, Writable).ensures(File, Exists)`)
+    so `verbs == {'write'}` and `_makes=False`.
 - **Known limitation — `retry().apart` vs exit-seal**:
   `retry().apart` checks static precondition compatibility, not whether stale
   files left by a crashed attempt on an open `makes` port will trigger

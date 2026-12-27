@@ -321,6 +321,20 @@ def test_scoped_r7_shared_append_only_manifest(tmp_path: Path) -> None:
                 fh.write(f"k={i}\n")
     whole_pk = h1.gather(emit, pk, of=[{"k": 1}, {"k": 2}])
     assert len(whole_pk.outcomes) == 2
+    assert whole_pk.port == "pk"
+
+    # resting_on=(whole_pk,) checks {pk, *_inputs()} — disjoint manifest does NOT block it.
+    downstream = Runs(Step(marker=(P(tmp_path) / "done.flag").ensures(File, Exists)), key=())
+    with downstream.enter(history=h1, resting_on=(whole_pk,)) as d_run:
+        d_run.runs.step.paths["marker"].render()
+        (tmp_path / "done.flag").write_text("ok")
+    assert d_run.state == "sealed"
+
+    # A bare Receipt has no single gathered port, so resting_on=(receipt,) still checks manifest.
+    r1 = whole_pk.receipts[0]
+    with pytest.raises(UnsettledError, match="manifest"):
+        with downstream.enter(history=h1, resting_on=(r1,)):
+            raise AssertionError("body must not run")
 
     # Gathering the non-`makes` manifest itself STILL fails (modified by k=2).
     with pytest.raises(UnsettledError):

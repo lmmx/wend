@@ -361,12 +361,12 @@ class Runs:
             ],
         )
         deps = tuple(resting_on)
-        upstream: list[Receipt] = []
+        upstream: list[tuple[Receipt, str | None]] = []
         for item in deps:
             if isinstance(item, Receipt):
-                upstream.append(item)
+                upstream.append((item, None))
             elif isinstance(item, Whole):
-                upstream.extend(item.receipts)
+                upstream.extend((r, item.port) for r in item.receipts)
             else:
                 raise TypeError(
                     f"resting_on expects Receipt or Whole, not {type(item).__name__}"
@@ -376,8 +376,13 @@ class Runs:
         try:
             if upstream:
                 events = run._history._now()
-                for r in upstream:
-                    ports = dict.fromkeys(r.run.runs.step.paths, _CHANGES)
+                for r, gathered_port in upstream:
+                    if gathered_port is None:
+                        ports = dict.fromkeys(r.run.runs.step.paths, _CHANGES)
+                    else:
+                        ports = dict.fromkeys(r.run.runs._inputs(), _PUTS) | {
+                            gathered_port: _CHANGES
+                        }
                     doubts = [
                         d
                         for d in run._history._since(r, ports, events)
@@ -1008,6 +1013,7 @@ class Whole[Q]:
     outcomes: tuple[Settled[Q], ...]
     receipts: tuple[Receipt, ...]
     assumptions: frozenset[str] = SEEN
+    port: str | None = None
 
     def __iter__(self) -> Iterator[Settled[Q]]:
         return iter(self.outcomes)
@@ -1209,7 +1215,7 @@ class History:
         if wrong:
             more = f", and {len(wrong) - 3} more" if wrong[3:] else ""
             raise UnsettledError(f"{name} is not whole: {', '.join(wrong[:3])}{more}")
-        return Whole(tuple(out), tuple(receipts))
+        return Whole(tuple(out), tuple(receipts), port=name)
 
 
 def _flaw(receipt: Receipt, ports: Iterable[str]) -> str:

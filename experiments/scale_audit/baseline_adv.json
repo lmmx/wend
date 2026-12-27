@@ -1,0 +1,41 @@
+[
+  {
+    "workload": "adversarial_wildcard",
+    "n_runs": 12,
+    "wall_ms_median": 1955.084,
+    "wall_ms_runs": [
+      1923.452,
+      1986.717
+    ],
+    "peak_mb": 1.086,
+    "has_order": false,
+    "analysis_calls": 210,
+    "apart_calls": 210,
+    "new_analyses": 210,
+    "parent_overlaps": 0,
+    "ports": 24,
+    "edges": 132,
+    "hazards": 0,
+    "conflicts": 66,
+    "parent_conflicts": 0,
+    "links": 198,
+    "analyses_cached": 210
+  },
+  {
+    "workload": "adversarial_wildcard",
+    "n_runs": 72,
+    "wall_ms_median": 77563.536,
+    "wall_ms_runs": [
+      77563.536
+    ],
+    "peak_mb": null,
+    "has_order": false,
+    "ports": 144,
+    "edges": 5112,
+    "hazards": 0,
+    "conflicts": 2556,
+    "parent_conflicts": 0,
+    "links": 7668,
+    "analyses_cached": 7740
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "workload": "symbolic_indep",
+    "n_runs": 12,
+    "wall_ms_median": 10713.086,
+    "wall_ms_runs": [
+      10713.086
+    ],
+    "peak_mb": null,
+    "has_order": false,
+    "ports": 24,
+    "edges": 118,
+    "hazards": 20,
+    "conflicts": 89,
+    "parent_conflicts": 0,
+    "links": 227,
+    "analyses_cached": 199
+  },
+  {
+    "workload": "adversarial_wildcard",
+    "n_runs": 12,
+    "wall_ms_median": 1877.684,
+    "wall_ms_runs": [
+      1914.437,
+      1840.93
+    ],
+    "peak_mb": 1.141,
+    "has_order": false,
+    "analysis_calls": 210,
+    "apart_calls": 210,
+    "new_analyses": 210,
+    "parent_overlaps": 0,
+    "ports": 24,
+    "edges": 132,
+    "hazards": 0,
+    "conflicts": 66,
+    "parent_conflicts": 0,
+    "links": 198,
+    "analyses_cached": 210,
+    "stat_total_pairs": 210,
+    "stat_candidate_pairs": 210,
+    "stat_skipped_pairs": 0,
+    "stat_total_parent_pairs": 66,
+    "stat_candidate_parent_pairs": 66
+  }
+]

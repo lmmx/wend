@@ -57,12 +57,24 @@ two spellings of one file (a symlink, a relative and an absolute path, a
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from ._expr import REL, Deferred, HeadParam, P, PathExpr, Root, Seg, _Rel
+from ._expr import (
+    _NAME_OPS,
+    REL,
+    Deferred,
+    HeadParam,
+    P,
+    PathExpr,
+    Root,
+    Seg,
+    _Rel,
+)
 from ._overlap import _alternatives, overlaps
+from ._params import Param
 from ._relate import (
     Analysis,
     Certainty,
@@ -70,6 +82,7 @@ from ._relate import (
     How,
     Memo,
     Relation,
+    _anchors,
     _apart_segments,
     _common,
     _conflicting_defaults,
@@ -292,6 +305,489 @@ class _Fact:
     port: Port  # whose path the fact is of, and whose check or promise made it
 
 
+# -- candidate-pruning index ---------------------------------------------------
+
+_MAX_UNION_PREFIXES = 8
+_LIT_ANCHOR_HEADS: dict[Any, Any] = {
+    ("root", "/"): Root("/"),
+    ("root", "//"): Root("//"),
+    ("rel",): REL,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _PrefixInfo:
+    """Sound static anchor + leading literal segments for a path expression.
+
+    ``anchor`` is ``None`` (wildcard: matches every anchor), a literal anchor
+    ``("root", "/")`` / ``("root", "//")`` / ``("rel",)``, or (only when
+    ``shared=True``) a head-parameter anchor ``("head", key, default_key)``.
+    ``segs`` holds leading literal segments preserved verbatim (including
+    ``".."``, matching ``PurePosixPath`` lexical semantics). ``rem_min`` is the
+    minimum number of segments guaranteed to follow ``segs`` on every render.
+    ``exact`` is True iff no unknown, dynamic, splice, or deferred part follows
+    ``segs``.
+    """
+
+    anchor: Any | None
+    segs: tuple[str, ...]
+    rem_min: int
+    exact: bool
+
+
+_WILD = _PrefixInfo(None, (), 0, False)
+
+
+def _is_head_anchor(anchor: Any) -> bool:
+    return isinstance(anchor, tuple) and anchor[0] == "head"
+
+
+def _seg_min(parts: tuple[Any, ...]) -> int:
+    return sum(1 for p in parts if isinstance(p, Seg))
+
+
+def _lcp(seqs: Sequence[tuple[str, ...]]) -> tuple[str, ...]:
+    if not seqs:
+        return ()
+    first = seqs[0]
+    k = len(first)
+    for s in seqs[1:]:
+        limit = min(k, len(s))
+        i = 0
+        while i < limit and first[i] == s[i]:
+            i += 1
+        k = i
+        if k == 0:
+            return ()
+    return first[:k]
+
+
+def _extract_expr_prefix(
+    e: Any,
+    *,
+    shared: bool,
+    memo: Memo,
+    anchor_heads: dict[Any, Any] | None = None,
+) -> _PrefixInfo:
+    """Extract a single sound ``_PrefixInfo`` from a ``PathExpr``."""
+    if not isinstance(e, PathExpr):
+        return _WILD
+    head = e.head
+    if isinstance(head, Root):
+        anchor: Any = ("root", head.anchor)
+        segs: list[str] = []
+        rem_min = 0
+        exact = True
+        collect_lit = True
+        if anchor_heads is not None:
+            anchor_heads.setdefault(anchor, head)
+    elif isinstance(head, _Rel):
+        anchor = ("rel",)
+        segs = []
+        rem_min = 0
+        exact = True
+        collect_lit = True
+        if anchor_heads is not None:
+            anchor_heads.setdefault(anchor, head)
+    elif isinstance(head, HeadParam):
+        if not shared:
+            return _WILD
+        dk = _value_key(head.param.default) if head.param.has_default else ("none",)
+        anchor = ("head", _key(head, memo), dk)
+        segs = []
+        rem_min = 0
+        exact = False
+        collect_lit = True
+        if anchor_heads is not None:
+            anchor_heads.setdefault(anchor, head)
+    elif isinstance(head, Deferred):
+        op = head.op
+        if op == "relative_to":
+            # pathlib's relative_to is always relative (anchor "").
+            anchor = ("rel",)
+            if anchor_heads is not None:
+                anchor_heads.setdefault(anchor, REL)
+            return _PrefixInfo(anchor, (), _seg_min(e.parts), False)
+        if op in _NAME_OPS:
+            dinfo = _extract_expr_prefix(
+                head.base, shared=shared, memo=memo, anchor_heads=anchor_heads
+            )
+            if dinfo.anchor is None:
+                return _WILD
+            tail_min = _seg_min(e.parts)
+            if dinfo.rem_min >= 1:
+                return _PrefixInfo(
+                    dinfo.anchor, dinfo.segs, dinfo.rem_min + tail_min, False
+                )
+            if dinfo.segs:
+                return _PrefixInfo(dinfo.anchor, dinfo.segs[:-1], 1 + tail_min, False)
+            return _PrefixInfo(dinfo.anchor, (), tail_min, False)
+        if op == "parent":
+            dinfo = _extract_expr_prefix(
+                head.base, shared=shared, memo=memo, anchor_heads=anchor_heads
+            )
+            if dinfo.anchor is None:
+                return _WILD
+            if dinfo.exact:
+                anchor = dinfo.anchor
+                segs = list(dinfo.segs[:-1]) if dinfo.segs else []
+                rem_min = 0
+                exact = True
+                collect_lit = True
+            else:
+                tail_min = _seg_min(e.parts)
+                if dinfo.rem_min >= 1:
+                    return _PrefixInfo(
+                        dinfo.anchor, dinfo.segs, dinfo.rem_min - 1 + tail_min, False
+                    )
+                if dinfo.segs:
+                    return _PrefixInfo(dinfo.anchor, dinfo.segs[:-1], tail_min, False)
+                return _PrefixInfo(dinfo.anchor, (), tail_min, False)
+        elif op == "join" and isinstance(head.arg, PathExpr):
+            if _anchors(head.arg) != frozenset({""}):
+                return _WILD
+            dinfo = _extract_expr_prefix(
+                head.base, shared=shared, memo=memo, anchor_heads=anchor_heads
+            )
+            if dinfo.anchor is None:
+                return _WILD
+            ainfo = _extract_expr_prefix(
+                head.arg, shared=shared, memo=memo, anchor_heads=anchor_heads
+            )
+            if dinfo.exact:
+                anchor = dinfo.anchor
+                segs = list(dinfo.segs + ainfo.segs)
+                rem_min = ainfo.rem_min
+                exact = ainfo.exact
+                collect_lit = ainfo.exact
+            else:
+                return _PrefixInfo(
+                    dinfo.anchor,
+                    dinfo.segs,
+                    dinfo.rem_min + ainfo.rem_min + _seg_min(e.parts),
+                    False,
+                )
+        else:
+            return _WILD
+    else:
+        return _WILD
+
+    parts = e.parts
+    if collect_lit:
+        for i, part in enumerate(parts):
+            if isinstance(part, Seg) and part.literal is not None:
+                segs.append(part.literal)
+            else:
+                exact = False
+                rem_min = _seg_min(parts[i:])
+                break
+    else:
+        rem_min += _seg_min(parts)
+    return _PrefixInfo(anchor, tuple(segs), rem_min, exact)
+
+
+def _extract_prefixes(
+    e: Any,
+    *,
+    shared: bool,
+    memo: Memo,
+    anchor_heads: dict[Any, Any] | None = None,
+) -> tuple[_PrefixInfo, ...]:
+    """Extract sound prefix entries for a ``PathExpr`` or ``PathUnion``."""
+    alts = _alternatives(e)
+    if len(alts) == 1:
+        return (
+            _extract_expr_prefix(
+                alts[0], shared=shared, memo=memo, anchor_heads=anchor_heads
+            ),
+        )
+    infos = [
+        _extract_expr_prefix(a, shared=shared, memo=memo, anchor_heads=anchor_heads)
+        for a in alts
+    ]
+    if any(info.anchor is None for info in infos):
+        return (_WILD,)
+    dedup: list[_PrefixInfo] = []
+    seen: set[tuple[Any, tuple[str, ...], bool]] = set()
+    for info in infos:
+        sig = (info.anchor, info.segs, info.exact)
+        if sig not in seen:
+            seen.add(sig)
+            dedup.append(info)
+    if len(dedup) <= _MAX_UNION_PREFIXES:
+        return tuple(dedup)
+    # Collapse per anchor to the longest common literal prefix when large.
+    by_anchor: dict[Any, list[_PrefixInfo]] = {}
+    for info in dedup:
+        by_anchor.setdefault(info.anchor, []).append(info)
+    if len(by_anchor) > _MAX_UNION_PREFIXES:
+        return (_WILD,)
+    return tuple(
+        _PrefixInfo(
+            anchor,
+            _lcp([x.segs for x in group]),
+            min(x.rem_min for x in group),
+            False,
+        )
+        for anchor, group in by_anchor.items()
+    )
+
+
+def _prefixes_compatible(
+    ea: tuple[_PrefixInfo, ...], eb: tuple[_PrefixInfo, ...]
+) -> bool:
+    """Whether any entry in ``ea`` may touch a path covered by any entry in ``eb``."""
+    for a in ea:
+        aa = a.anchor
+        if aa is None:
+            return True
+        ha = _is_head_anchor(aa)
+        sa = a.segs
+        la = len(sa)
+        for b in eb:
+            ab = b.anchor
+            if ab is None:
+                return True
+            if aa == ab:
+                sb = b.segs
+                k = la if la < len(sb) else len(sb)
+                if sa[:k] == sb[:k]:
+                    return True
+            elif ha or _is_head_anchor(ab):
+                return True
+    return False
+
+
+def _struct_key(x: Any, cache: dict[int, tuple[Any, Any]]) -> Any:
+    """Full structural key preserving parameter types, choices, defaults, and specs.
+
+    Used to memoize ``Analysis`` instances and ``_exists`` queries without relying
+    on Python object identity. Falls back to object identity for unhashable or
+    custom values.
+    """
+    if isinstance(x, (str, int, float, bool, bytes, type(None))):
+        return ("v", type(x), x, repr(x) if isinstance(x, float) else None)
+    oid = id(x)
+    hit = cache.get(oid)
+    if hit is not None and hit[0] is x:
+        return hit[1]
+    alts = getattr(x, "alternatives", None)
+    if alts is not None:
+        key: Any = ("union", tuple(_struct_key(a, cache) for a in alts))
+    elif isinstance(x, PathExpr):
+        key = (
+            "expr",
+            _struct_key(x.head, cache),
+            tuple(_struct_key(p, cache) for p in x.parts),
+        )
+    elif isinstance(x, Param):
+        choices = (
+            None
+            if x.choices is None
+            else tuple(sorted((_value_key(c) for c in x.choices), key=repr))
+        )
+        default = _value_key(x.default) if x.has_default else ("none",)
+        key = ("param", x.name, x.kind, _value_key(x.type), choices, default)
+    elif isinstance(x, tuple):
+        key = ("tuple", tuple(_struct_key(p, cache) for p in x))
+    elif dataclasses.is_dataclass(x) and not isinstance(x, type):
+        key = (
+            type(x),
+            tuple(
+                _struct_key(getattr(x, f.name), cache) for f in dataclasses.fields(x)
+            ),
+        )
+    else:
+        key = _value_key(x)
+    cache[oid] = (x, key)
+    return key
+
+
+class _AnchorTrie:
+    """Prefix trie over literal segment tuples for a single anchor."""
+
+    __slots__ = ("all_indices", "root")
+
+    def __init__(self) -> None:
+        self.root: list[Any] = [[], {}]  # [stop_indices, children_dict]
+        self.all_indices: list[int] = []
+
+    def add(self, segs: tuple[str, ...], idx: int) -> None:
+        self.all_indices.append(idx)
+        node = self.root
+        for s in segs:
+            children = node[1]
+            nxt = children.get(s)
+            if nxt is None:
+                nxt = [[], {}]
+                children[s] = nxt
+            node = nxt
+        node[0].append(idx)
+
+    def collect_compatible(self, segs: tuple[str, ...], out: list[int]) -> None:
+        """Append indices whose prefix is a prefix of, or extends, ``segs``."""
+        node = self.root
+        if node[0]:
+            out.extend(node[0])
+        for s in segs:
+            nxt = node[1].get(s)
+            if nxt is None:
+                return
+            node = nxt
+            if node[0]:
+                out.extend(node[0])
+        # All strict descendants of the node matching full ``segs``.
+        children = node[1]
+        if children:
+            stack = list(children.values())
+            while stack:
+                cur = stack.pop()
+                if cur[0]:
+                    out.extend(cur[0])
+                if cur[1]:
+                    stack.extend(cur[1].values())
+
+
+class _PrefixIndex:
+    """Multi-anchor prefix trie supporting path-touching and missing-ancestor queries."""
+
+    def __init__(self, *, cross_anchor_all: bool = False) -> None:
+        self.cross_anchor_all = cross_anchor_all
+        self.by_anchor: dict[Any, _AnchorTrie] = {}
+        self.anchor_missing: dict[Any, list[int]] = {}
+        self.wild: list[int] = []
+        self.head_all: list[int] = []
+        self.all_indices: list[int] = []
+        self._size = 0
+        self._stamp: list[int] = []
+        self._gen = 0
+
+    def add(
+        self, idx: int, entries: Sequence[tuple[Any | None, tuple[str, ...], bool]]
+    ) -> None:
+        """Insert item ``idx`` with entries ``(anchor, segs, missing_anchor)``."""
+        self.all_indices.append(idx)
+        if idx >= self._size:
+            self._size = idx + 1
+        seen_anchor: set[Any] = set()
+        seen_head = False
+        seen_wild = False
+        for anchor, segs, missing_anchor in entries:
+            if anchor is None:
+                if not seen_wild:
+                    self.wild.append(idx)
+                    seen_wild = True
+                continue
+            if missing_anchor:
+                bucket = self.anchor_missing.setdefault(anchor, [])
+                if anchor not in seen_anchor:
+                    bucket.append(idx)
+                    seen_anchor.add(anchor)
+                # Ensure cross-anchor visibility for this anchor too.
+                trie = self.by_anchor.get(anchor)
+                if trie is None:
+                    trie = _AnchorTrie()
+                    self.by_anchor[anchor] = trie
+                trie.all_indices.append(idx)
+            else:
+                trie = self.by_anchor.get(anchor)
+                if trie is None:
+                    trie = _AnchorTrie()
+                    self.by_anchor[anchor] = trie
+                trie.add(segs, idx)
+            if not seen_head and _is_head_anchor(anchor):
+                self.head_all.append(idx)
+                seen_head = True
+
+    def finalize(self) -> None:
+        self._stamp = [0] * self._size
+
+    def query(
+        self,
+        entries: Sequence[tuple[Any | None, tuple[str, ...], bool]],
+        *,
+        min_idx: int = 0,
+    ) -> list[int]:
+        """Return sorted unique candidate indices compatible with ``entries``."""
+        if not self.all_indices:
+            return []
+        for anchor, _, missing_anchor in entries:
+            if anchor is None or (self.cross_anchor_all and missing_anchor):
+                if min_idx == 0:
+                    return list(self.all_indices)
+                return [i for i in self.all_indices if i >= min_idx]
+
+        # Fast path: single anchor matching the query, no wildcards, no missing-anchor bucket.
+        if (
+            len(entries) == 1
+            and not self.wild
+            and not self.anchor_missing
+            and len(self.by_anchor) == 1
+            and entries[0][0] in self.by_anchor
+        ):
+            anchor, segs, _ = entries[0]
+            trie = self.by_anchor.get(anchor)
+            if trie is None:
+                return []
+            raw: list[int] = []
+            trie.collect_compatible(segs, raw)
+            if min_idx > 0:
+                raw = [i for i in raw if i >= min_idx]
+            if len(raw) > 1:
+                raw.sort()
+            return raw
+
+        self._gen += 1
+        gen = self._gen
+        stamp = self._stamp
+        out: list[int] = []
+
+        def emit(items: list[int]) -> None:
+            for i in items:
+                if i >= min_idx and stamp[i] != gen:
+                    stamp[i] = gen
+                    out.append(i)
+
+        if self.wild:
+            emit(self.wild)
+
+        scratch: list[int] = []
+        for anchor, segs, missing_anchor in entries:
+            if self.cross_anchor_all:
+                if missing_anchor:
+                    emit(self.all_indices)
+                    break
+                for other_a, other_trie in self.by_anchor.items():
+                    if other_a != anchor:
+                        emit(other_trie.all_indices)
+                am = self.anchor_missing.get(anchor)
+                if am:
+                    emit(am)
+                trie = self.by_anchor.get(anchor)
+                if trie is not None:
+                    scratch.clear()
+                    trie.collect_compatible(segs, scratch)
+                    if scratch:
+                        emit(scratch)
+            else:
+                trie = self.by_anchor.get(anchor)
+                if trie is not None:
+                    scratch.clear()
+                    trie.collect_compatible(segs, scratch)
+                    if scratch:
+                        emit(scratch)
+                if _is_head_anchor(anchor):
+                    for other_a, other_trie in self.by_anchor.items():
+                        if other_a != anchor:
+                            emit(other_trie.all_indices)
+                elif self.head_all:
+                    emit(self.head_all)
+
+        if len(out) > 1:
+            out.sort()
+        return out
+
+
 class EffectGraph:
     """What a set of named steps declare they do to their paths, related
     before any binding (see the module docstring).
@@ -320,6 +816,7 @@ class EffectGraph:
         builtin_values: bool = False,
         thorough: bool = False,
         existing: Iterable[PathExpr | str] = (),
+        _index: bool = True,
     ) -> None:
         self.steps: dict[str, Step] = dict(steps)
         self.shared = shared
@@ -334,7 +831,11 @@ class EffectGraph:
             for e in step.effects()
         ]
         self.unassigned: list[Port] = [p for p in self.ports if not p.verbs]
-        self._analyses: dict[tuple[int, int], Analysis] = {}
+        self._use_index = _index
+        self._struct_cache: dict[int, tuple[Any, Any]] = {}
+        self._expr_key_cache: dict[int, tuple[Any, Any]] = {}
+        self._analyses: dict[tuple[Any, Any], Analysis] = {}
+        self._exists_cache: dict[Any, bool] = {}
         self._memo = Memo(builtin_values)
         # A path given as existing, as a port of no step: what obligations
         # name as the fact that it exists.
@@ -345,8 +846,31 @@ class EffectGraph:
             for x in _alternatives(p.expr)
             for n in x.param_names
         )
+        self._anchor_heads: dict[Any, Any] = dict(_LIT_ANCHOR_HEADS)
         self._index = {
             id(p): self._index_key(p.expr) for p in (*self.ports, *self._given)
+        }
+        self._prefixes: dict[int, tuple[_PrefixInfo, ...]] = {
+            id(p): _extract_prefixes(
+                p.expr,
+                shared=self.shared,
+                memo=self._memo,
+                anchor_heads=self._anchor_heads,
+            )
+            for p in (*self.ports, *self._given)
+        }
+        self._path_entries: dict[
+            int, tuple[tuple[Any | None, tuple[str, ...], bool], ...]
+        ] = {
+            pid: tuple((info.anchor, info.segs, False) for info in infos)
+            for pid, infos in self._prefixes.items()
+        }
+        self._prune_stats: dict[str, int] = {
+            "total_pairs": 0,
+            "candidate_pairs": 0,
+            "skipped_pairs": 0,
+            "total_parent_pairs": 0,
+            "candidate_parent_pairs": 0,
         }
         suppliers = [p for p in self.ports if p.supplies]
         deleters = [p for p in self.ports if p.deletes]
@@ -364,60 +888,13 @@ class EffectGraph:
         # so two ports touch when their paths are one, or one is inside the
         # other: every link asks all three.
         self.edges: list[Dependency] = []
-        for c in inputs:
-            vias = [v for v in ("read", "list") if v in c.verbs]
-            for p in suppliers:
-                for via in vias:
-                    pair = (c, p) if via == "read" else (p, c)
-                    self._link(Dependency, pair, producer=p, consumer=c, via=via)
-                if not vias and p.step != c.step:
-                    # An existence requirement follows the creation of its
-                    # path, or of a path below it: making that path may make
-                    # this one, as a missing parent. Whether it does depends
-                    # on whether it was missing, so that link is "unknown",
-                    # and none when the path is known to exist.
-                    self._link(
-                        Dependency,
-                        (c, p),
-                        parent="contains",
-                        producer=p,
-                        consumer=c,
-                        via="exists",
-                    )
-
         self.hazards: list[Hazard] = []
-        for c in inputs:
-            for d in deleters:
-                if d.step == c.step:
-                    continue  # a step that reads its own input, then deletes it
-                self._link(Hazard, (c, d), reader=c, deleter=d)
-
-        # Two ports of two steps conflict when either may change what the
-        # other touches: two writers, a writer and a deleter, two deleters
-        # (one may find the path gone), or a port whose effect is unknown
-        # (no verbs, and no existence it requires) and any other.
         self.conflicts: list[Conflict] = []
         joined: set[tuple[int, int]] = set()
         unknown = [p for p in self.unassigned if not p.observes]
         changers = [p for p in self.ports if p.supplies or p.deletes] + unknown
-        for n, x in enumerate(changers):
-            for y in changers[n + 1 :]:
-                if x.step == y.step:
-                    continue
-                if self._link(Conflict, (x, y), first=x, second=y):
-                    joined.add((id(x), id(y)))
-        for u in unknown:
-            for r in inputs:
-                if r.step != u.step and not (r.supplies or r.deletes):
-                    self._link(Conflict, (u, r), first=u, second=r)
-
-        # Parents a creation may make. A step that creates a path may make
-        # the missing directories above it, which is assumed to be done
-        # idempotently (as os.makedirs(..., exist_ok=True) does): two such
-        # creations do not conflict. But a check that a path may be created
-        # or written (Creatable, Writable) finds a different answer once a
-        # directory above it is made, so a creation below a directory that
-        # may be missing conflicts with such a check below the same one.
+        inputs_only = [r for r in inputs if not (r.supplies or r.deletes)]
+        makers = suppliers + unknown
         checking = {id(p) for p in suppliers if p.checks_creation}
         # A step that requires a path to exist (or to be readable or listable)
         # fails while a directory above that path is missing, and so makes
@@ -427,12 +904,281 @@ class EffectGraph:
             s: [p for p in self.ports if p.step == s and p.requires & _PRESENT]
             for s in self.steps
         }
-        # A port of unknown effect may create its path, and so its parents.
-        makers = suppliers + unknown
+
+        if self._use_index:
+            self._build_indexed(
+                suppliers,
+                deleters,
+                inputs,
+                inputs_only,
+                unknown,
+                changers,
+                makers,
+                checking,
+                present,
+                joined,
+            )
+        else:
+            self._build_bruteforce(
+                suppliers,
+                deleters,
+                inputs,
+                inputs_only,
+                unknown,
+                changers,
+                makers,
+                checking,
+                present,
+                joined,
+            )
+        self._prune_stats["skipped_pairs"] = (
+            self._prune_stats["total_pairs"] - self._prune_stats["candidate_pairs"]
+        )
+
+    def _build_path_trie(self, ports: Sequence[Port]) -> _PrefixIndex:
+        idx = _PrefixIndex(cross_anchor_all=False)
+        for i, p in enumerate(ports):
+            idx.add(i, self._path_entries[id(p)])
+        idx.finalize()
+        return idx
+
+    def _parent_entries_for(
+        self, p: Port, cache: dict[tuple[Any, tuple[str, ...]], bool]
+    ) -> tuple[tuple[Any | None, tuple[str, ...], bool], ...]:
+        """Compute missing-ancestor trie entries for ``p`` under ``self.existing``."""
+        if not isinstance(p.expr, PathExpr):
+            return ((None, (), False),)
+        vp = _view(p.expr, self._memo)
+        if isinstance(vp.head, Deferred):
+            return ((None, (), False),)
+        out: list[tuple[Any | None, tuple[str, ...], bool]] = []
+        for info in self._prefixes[id(p)]:
+            anchor = info.anchor
+            if anchor is None:
+                return ((None, (), False),)
+            if not self._exists_prefix(anchor, (), cache):
+                out.append((anchor, (), True))
+                continue
+            segs = info.segs
+            miss: tuple[str, ...] | None = None
+            for j in range(len(segs)):
+                sub = segs[: j + 1]
+                if not self._exists_prefix(anchor, sub, cache):
+                    miss = sub
+                    break
+            out.append((anchor, miss if miss is not None else segs, False))
+        return tuple(out)
+
+    def _exists_prefix(
+        self,
+        anchor: Any,
+        segs: tuple[str, ...],
+        cache: dict[tuple[Any, tuple[str, ...]], bool],
+    ) -> bool:
+        key = (anchor, segs)
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+        if not segs and not _is_head_anchor(anchor):
+            cache[key] = True
+            return True
+        if not self.existing:
+            cache[key] = False
+            return False
+        head = self._anchor_heads[anchor]
+        expr = PathExpr(head, tuple(Seg((s,)) for s in segs))
+        val = self._exists(expr)
+        cache[key] = val
+        return val
+
+    def _build_indexed(
+        self,
+        suppliers: list[Port],
+        deleters: list[Port],
+        inputs: list[Port],
+        inputs_only: list[Port],
+        unknown: list[Port],
+        changers: list[Port],
+        makers: list[Port],
+        checking: set[int],
+        present: dict[str, list[Port]],
+        joined: set[tuple[int, int]],
+    ) -> None:
+        stats = self._prune_stats
+        stats["total_pairs"] += len(inputs) * len(suppliers)
+        stats["total_pairs"] += len(inputs) * len(deleters)
+        stats["total_pairs"] += len(changers) * (len(changers) - 1) // 2
+        stats["total_pairs"] += len(unknown) * len(inputs_only)
+
+        # Edges: inputs × suppliers
+        sup_trie = self._build_path_trie(suppliers)
+        for c in inputs:
+            vias = [v for v in ("read", "list") if v in c.verbs]
+            cands = sup_trie.query(self._path_entries[id(c)])
+            stats["candidate_pairs"] += len(cands)
+            for j in cands:
+                p = suppliers[j]
+                for via in vias:
+                    pair = (c, p) if via == "read" else (p, c)
+                    self._link(Dependency, pair, producer=p, consumer=c, via=via)
+                if not vias and p.step != c.step:
+                    self._link(
+                        Dependency,
+                        (c, p),
+                        parent="contains",
+                        producer=p,
+                        consumer=c,
+                        via="exists",
+                    )
+
+        # Hazards: inputs × deleters
+        del_trie = self._build_path_trie(deleters)
+        for c in inputs:
+            cands = del_trie.query(self._path_entries[id(c)])
+            stats["candidate_pairs"] += len(cands)
+            for j in cands:
+                d = deleters[j]
+                if d.step == c.step:
+                    continue
+                self._link(Hazard, (c, d), reader=c, deleter=d)
+
+        # Conflicts via="path": changers × changers (upper triangle)
+        chg_trie = self._build_path_trie(changers)
+        for n, x in enumerate(changers):
+            cands = chg_trie.query(self._path_entries[id(x)], min_idx=n + 1)
+            stats["candidate_pairs"] += len(cands)
+            for j in cands:
+                y = changers[j]
+                if x.step == y.step:
+                    continue
+                if self._link(Conflict, (x, y), first=x, second=y):
+                    joined.add((id(x), id(y)))
+
+        # Conflicts via="path": unknown × inputs_only
+        if unknown and inputs_only:
+            in_trie = self._build_path_trie(inputs_only)
+            for u in unknown:
+                cands = in_trie.query(self._path_entries[id(u)])
+                stats["candidate_pairs"] += len(cands)
+                for j in cands:
+                    r = inputs_only[j]
+                    if r.step != u.step:
+                        self._link(Conflict, (u, r), first=u, second=r)
+
+        # Conflicts via="parent": makers × makers where at least one checks creation.
+        stats["total_parent_pairs"] += len(makers) * (len(makers) - 1) // 2
+        if not checking:
+            return
+        prefix_exists_cache: dict[tuple[Any, tuple[str, ...]], bool] = {}
+        parent_entries = [
+            self._parent_entries_for(m, prefix_exists_cache) for m in makers
+        ]
+        parent_trie = _PrefixIndex(cross_anchor_all=True)
+        for i, ent in enumerate(parent_entries):
+            parent_trie.add(i, ent)
+        parent_trie.finalize()
+
+        cand_pairs: list[tuple[int, int]] = []
+        for i, x in enumerate(makers):
+            if id(x) not in checking:
+                continue
+            for j in parent_trie.query(parent_entries[i]):
+                if j == i:
+                    continue
+                y = makers[j]
+                if id(y) in checking and j < i:
+                    continue  # emitted when visiting j
+                lo, hi = (i, j) if i < j else (j, i)
+                cand_pairs.append((lo, hi))
+        if len(cand_pairs) > 1:
+            cand_pairs.sort()
+        stats["candidate_parent_pairs"] += len(cand_pairs)
+
+        for lo, hi in cand_pairs:
+            x, y = makers[lo], makers[hi]
+            if x.step == y.step or (id(x), id(y)) in joined:
+                continue
+            missing, parent = self._shared_parent(x.expr, y.expr)
+            if missing and parent is not None:
+                missing = not any(
+                    self._analysis(parent, p.expr)("contains") == "always"
+                    for p in (*present[x.step], *present[y.step])
+                )
+            if missing:
+                a = self._analysis(x.expr, y.expr)
+                self.conflicts.append(
+                    Conflict(
+                        "unknown",
+                        a,
+                        (),
+                        first=x,
+                        second=y,
+                        via="parent",
+                        parent=parent,
+                    )
+                )
+
+    def _build_bruteforce(
+        self,
+        suppliers: list[Port],
+        deleters: list[Port],
+        inputs: list[Port],
+        inputs_only: list[Port],
+        unknown: list[Port],
+        changers: list[Port],
+        makers: list[Port],
+        checking: set[int],
+        present: dict[str, list[Port]],
+        joined: set[tuple[int, int]],
+    ) -> None:
+        stats = self._prune_stats
+        for c in inputs:
+            vias = [v for v in ("read", "list") if v in c.verbs]
+            for p in suppliers:
+                stats["total_pairs"] += 1
+                stats["candidate_pairs"] += 1
+                for via in vias:
+                    pair = (c, p) if via == "read" else (p, c)
+                    self._link(Dependency, pair, producer=p, consumer=c, via=via)
+                if not vias and p.step != c.step:
+                    self._link(
+                        Dependency,
+                        (c, p),
+                        parent="contains",
+                        producer=p,
+                        consumer=c,
+                        via="exists",
+                    )
+
+        for c in inputs:
+            for d in deleters:
+                stats["total_pairs"] += 1
+                stats["candidate_pairs"] += 1
+                if d.step == c.step:
+                    continue
+                self._link(Hazard, (c, d), reader=c, deleter=d)
+
+        for n, x in enumerate(changers):
+            for y in changers[n + 1 :]:
+                stats["total_pairs"] += 1
+                stats["candidate_pairs"] += 1
+                if x.step == y.step:
+                    continue
+                if self._link(Conflict, (x, y), first=x, second=y):
+                    joined.add((id(x), id(y)))
+        for u in unknown:
+            for r in inputs_only:
+                stats["total_pairs"] += 1
+                stats["candidate_pairs"] += 1
+                if r.step != u.step:
+                    self._link(Conflict, (u, r), first=u, second=r)
+
         for n, x in enumerate(makers):
             for y in makers[n + 1 :]:
+                stats["total_parent_pairs"] += 1
                 if id(x) not in checking and id(y) not in checking:
                     continue
+                stats["candidate_parent_pairs"] += 1
                 if x.step == y.step or (id(x), id(y)) in joined:
                     continue
                 missing, parent = self._shared_parent(x.expr, y.expr)
@@ -474,17 +1220,33 @@ class EffectGraph:
         return head, tuple(literal)
 
     def _apart(self, a: Port, b: Port) -> bool:
-        """Whether two ports are apart by their literal segments alone: one
-        head, then two different segments at one position (`wend.relate`'s
-        divergence, without building an analysis)."""
+        """Whether two ports are apart by their static prefixes alone: compatible
+        anchors/heads, and two different literal segments at one position
+        (without building an analysis)."""
+        if self._use_index:
+            return not _prefixes_compatible(
+                self._prefixes[id(a)], self._prefixes[id(b)]
+            )
         ka, kb = self._index[id(a)], self._index[id(b)]
         if ka is None or kb is None or ka[0] != kb[0]:
             return False
         k = min(len(ka[1]), len(kb[1]))
         return ka[1][:k] != kb[1][:k]
 
+    def _expr_key(self, e: Any) -> Any:
+        oid = id(e)
+        hit = self._expr_key_cache.get(oid)
+        if hit is not None and hit[0] is e:
+            return hit[1]
+        key = _struct_key(e, self._struct_cache)
+        self._expr_key_cache[oid] = (e, key)
+        return key
+
     def _analysis(self, a: Any, b: Any) -> Analysis:
-        key = (id(a), id(b))
+        if self._use_index:
+            key: tuple[Any, Any] = (self._expr_key(a), self._expr_key(b))
+        else:
+            key = (id(a), id(b))
         if key not in self._analyses:
             self._analyses[key] = Analysis(
                 a,
@@ -541,6 +1303,19 @@ class EffectGraph:
             return False
         if not e.parts and isinstance(e.head, (Root, _Rel)):
             return True
+        if self._use_index:
+            ek = self._expr_key(e)
+            hit = self._exists_cache.get(ek)
+            if hit is not None:
+                return hit
+            val = False
+            for x in self.existing:
+                a = self._analysis(x, e)
+                if a("same") == "always" or a("inside") == "always":
+                    val = True
+                    break
+            self._exists_cache[ek] = val
+            return val
         for x in self.existing:
             a = self._analysis(x, e)
             if a("same") == "always" or a("inside") == "always":

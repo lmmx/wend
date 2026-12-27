@@ -1,0 +1,19 @@
+[
+  {
+    "workload": "symbolic_indep",
+    "n_runs": 12,
+    "wall_ms_median": 11562.798,
+    "wall_ms_runs": [
+      11562.798
+    ],
+    "peak_mb": null,
+    "has_order": false,
+    "ports": 24,
+    "edges": 118,
+    "hazards": 20,
+    "conflicts": 89,
+    "parent_conflicts": 0,
+    "links": 227,
+    "analyses_cached": 227
+  }
+]

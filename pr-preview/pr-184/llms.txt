@@ -1,0 +1,73 @@
+# wend
+
+> Describe a file path once, as a Python t-string with named gaps, and use it to name files, find them, read them back and compare the jobs that write them.
+
+wend is a Python 3.14 library that builds filesystem paths as symbolic expressions from
+t-strings (PEP 750). One expression renders paths from values (`render`), reads values back
+out of a path (`match`) and finds the existing paths it describes (`glob`); it also carries
+conditions, relations to other paths, schemas, inference and lineage. Install with
+`pip install wend`. Each link below is the Markdown version of a page of
+https://lmmx.github.io/wend/.
+
+## Start here
+
+- [Home](<https://lmmx.github.io/wend/pr-preview/pr-184/index.md>): wend describes a file path once, as a t-string with named gaps, then uses the description to name files, find them, read values back out of their names, and compare the jobs that write them.
+- [Installation](<https://lmmx.github.io/wend/pr-preview/pr-184/getting-started/installation/index.md>): Install wend with pip or uv: it needs Python 3.14 or later, has no dependencies, and has three optional extras.
+- [Quickstart: one small dataset](<https://lmmx.github.io/wend/pr-preview/pr-184/getting-started/quickstart/index.md>): Describe a small dataset's layout once, then use the description to name its files, find the ones that exist, spot the missing one, and refuse to read a file that isn't there. About ten minutes.
+
+## Real jobs, worked through
+
+- [Taxi trips, lost and found](<https://lmmx.github.io/wend/pr-preview/pr-184/tutorial/taxi-dataset/index.md>): Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and check the files.
+- [Reading a pipeline that doesn't use wend](<https://lmmx.github.io/wend/pr-preview/pr-184/tutorial/wikidata-pq/index.md>): A real pipeline splits a Wikidata dump with many threads and one careful collector. Describe three of its files, and wend shows which names keep the threads apart, which relies on the data, and which needs the collector.
+
+## How it works, in order
+
+- [Why describe a path?](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/index.md>): What an ordinary path forgets, what a wend expression remembers, and the three questions that lets you ask. The first chapter of the explanation, with a map of the rest.
+- [What an expression keeps](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/expressions/index.md>): How to write a path expression from text, parameters and t-strings, and why knowing where the slashes are before any value arrives makes the rest of wend possible.
+- [What a value may do to a path](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/parameters/index.md>): How to say what belongs in each gap of a path: one name or several directories, a type, a list of choices, a default. And why a value for one name can never lead somewhere else.
+- [From values to a path, and back](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/matching/index.md>): How a path is read back into the values that made it, why every reading is checked, and why a name that can be read two ways raises an error where a regular expression would pick one.
+- [Changing a path before it has values](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/operations/index.md>): Take the parent, suffix or name of a path that isn't filled in yet: when the answer is known at once, when it has to wait for a value, and when it can never be right.
+- [Paths that move together](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/relations/index.md>): Define a schema and a report by where they sit relative to the data, then move the data and have them follow: how an expression remembers what it was built from.
+- [What must be true on the disk](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/effects/index.md>): Say what must be true of a file before a job uses it and after, and have the disk checked at those two moments: conditions, steps, and why a check is only about the instant it ran.
+- [What steps do to each other](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/interference/index.md>): Two jobs can be correct alone and lose data together. How wend compares the paths they declare, before any value is known, to find overwrites, early deletions and missing waits.
+- [What wend promises](<https://lmmx.github.io/wend/pr-preview/pr-184/concepts/guarantees/index.md>): Four kinds of answer, and what each one rests on: how paths are rendered, what you declared, what the disk said at one moment, and what is still an experiment.
+
+## Guides
+
+- [Find the missing shards](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/datasets/index.md>): Find out which shards of a dataset are missing before training on it: declare the layout once, list what should exist and what does, and print the paths of the difference.
+- [Describe a directory you already have](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/existing-trees/index.md>): Start from a directory you already have: have wend suggest its layout, turn the suggestion into a schema you can check against, and describe files whose names come in several forms.
+- [Run a step safely](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/pipelines/index.md>): Make a job that refuses to start without its input, refuses to overwrite its output, and notices if it finished without writing anything, by declaring what it needs and what it promises.
+- [Know which outputs need rebuilding](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/lenses/index.md>): A site generator turns each Markdown file into a page. Describe that relation once, then use it both ways: which pages need rebuilding, and which pages have lost their source?
+- [Know what a file was made from](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/lineage/index.md>): An upload is corrected and you need to know which reports are now wrong. Record what each step makes from what, find what depends on a changed file, and name cached results after their inputs.
+- [Accept file names from users](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/untrusted-input/index.md>): Store uploads, unpack archives and read configured paths without letting a name chosen by someone else lead out of the directory you meant. What wend refuses, and what it can't protect you from.
+- [Configure an application's paths](<https://lmmx.github.io/wend/pr-preview/pr-184/guides/settings/index.md>): Keep an application's paths in one place, and fill them in at startup from a settings object, a test's temporary directory, or the user's home and cache directories.
+- [Check the paths in a Pydantic model](<https://lmmx.github.io/wend/pr-preview/pr-184/integrations/pydantic/index.md>): A job's settings name an input, an output and a config file. Have Pydantic reject a path that doesn't fit your layout, or a file that isn't there, while the settings are being read.
+- [Make a path for every row of a DataFrame](<https://lmmx.github.io/wend/pr-preview/pr-184/integrations/polars/index.md>): Make a path for every row of a Polars DataFrame, with each row checked as render would check it: what is supported, what is refused, and what to use when it is.
+
+## API reference
+
+- [By what you want to do](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/index.md>): Look up a name in wend's public API: by what you want to do, or by module. Generated from the docstrings, with links to the page that explains each part.
+- [wend](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/wend/index.md>): The wend package: building, resolving, matching and discovering path expressions.
+- [wend.conditions](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/conditions/index.md>): Conditions a path must meet when it is realised, and their effects.
+- [wend.effects](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/effects/index.md>): Relations between path families, and the effects of a pipeline's steps on each other, before any binding.
+- [wend.schema](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/schema/index.md>): Declare a directory layout as a schema of files and directories, and check trees against it.
+- [wend.infer](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/infer/index.md>): Infer path expressions from an existing directory tree.
+- [wend.query](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/query/index.md>): Queries over discovered paths, with filesystem predicates.
+- [wend.lineage](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/lineage/index.md>): Lineage of expressions and of the files made from them.
+- [wend.anchors](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/anchors/index.md>): Anchors: the home directory, the working directory and the XDG base directories.
+- [wend.templates](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/templates/index.md>): Ready-made path templates, such as numbered shards.
+- [wend.errors](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/errors/index.md>): The exceptions wend raises, all subclasses of WendError.
+- [wend.fs](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/fs/index.md>): The filesystem protocol that glob and infer use, with local and fsspec backends.
+- [wend.frame](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/frame/index.md>): Vectorised resolution and matching of path columns with Polars.
+- [wend.pydantic](<https://lmmx.github.io/wend/pr-preview/pr-184/reference/api/pydantic/index.md>): Path fields for Pydantic models.
+
+## Background
+
+- [From the Future Paths essays](<https://lmmx.github.io/wend/pr-preview/pr-184/background/future-paths/index.md>): In January 2026 five essays asked what Python's paths forget. How each idea fared when it was built: which worked as written, which needed a condition nobody had stated, and which are still open.
+
+## Optional
+
+- [Development](<https://lmmx.github.io/wend/pr-preview/pr-184/maintainers/development/index.md>): The repository's layout, how to set up and test wend, the semantic contract and the tests that check it, and the conventions for commits and journal entries.
+- [Releasing](<https://lmmx.github.io/wend/pr-preview/pr-184/maintainers/releasing/index.md>): How a wend release is made: the Deploy Release workflow bumps the version and tags it, CI publishes the package to PyPI with Trusted Publishing, and the GitHub Release workflow makes its GitHub Release.
+- [How the design was worked out](<https://lmmx.github.io/wend/pr-preview/pr-184/background/history/index.md>): wend's development journal: how the dated entries are written and labelled, what each one records, and where to start reading.
+- [Documentation](<https://lmmx.github.io/wend/pr-preview/pr-184/maintainers/documentation/index.md>): How wend's documentation site is built, checked, tested and published to GitHub Pages.

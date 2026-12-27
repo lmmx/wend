@@ -216,7 +216,7 @@ def refresh(root, day):
 ['2026-10-17.csv', '2026-10-18.csv']
 ```
 
-Now the promise is about a file that wasn't there before, so keeping it means that *this* run wrote one. If the body writes nothing, the
+Now the promise is about a file that wasn't there before, so keeping it means that a new one was written. If the body writes nothing, the
 step fails before the last line, and the old file is untouched:
 
 ```pycon
@@ -227,20 +227,46 @@ Traceback (most recent call last):
 wend.errors.MissingPathError: 'data/clean/2026-10-17.csv.part' does not exist (required: Exists)
 ```
 
-`os.replace` swaps the file in one move, so nobody reading `clean/` sees half of it. The same pattern keeps half-files out of the job that
-refuses to overwrite.
+`os.replace` swaps the file in one move, so nobody reading `clean/` sees half of it. It is also the last chance to look inside: an empty upload
+would pass everything so far and replace a good file with a header and no rows. If you know that can't be right, count the rows in the `.part` file
+before the swap.
+
+The job that refuses to overwrite can use the same pattern, with `clean` still requiring `Absent`. Keep the line that clears the old `.part`. Without
+it, a crash leaves a file that makes every later run refuse, and the catch-up loop above would report that day as skipped.
+
+### Only one copy at a time
+
+All of this supposes that one copy runs at once. If two overlap, the second deletes the `.part` file that the first is still writing, or the first
+moves the second's half-file into place. Where that could happen, hold a lock for the *whole* of `refresh`, from the clearing to the swap:
+
+```python
+import fcntl
+
+
+def refresh_alone(root, day):
+    with open(f"{root}/refresh.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # waits for the other copy to finish
+        refresh(root, day)
+```
+
+```pycon
+>>> refresh_alone("data", "2026-10-17")
+```
+
+`fcntl` is for Linux and macOS, and its locks are not dependable on every network drive.
 
 ## What you are protected from {#what-the-checks-guarantee}
 
 Each check is made at one moment. If something else deletes the raw file after the step begins, your code will still fail when it opens
 it. And two copies of the job started together could both find the clean file absent. So this catches missing inputs, reruns, and
-runs that wrote no file. It isn't a lock. If two copies might overlap, take a real one around the step, such as `fcntl.flock` on Linux. [What wend
+runs that wrote no file. It isn't a lock, which is why [the last section](#only-one-copy-at-a-time) adds one. [What wend
 promises](../concepts/guarantees.md) has the whole picture.
 
 ## Where this leads
 
 - When there are several steps, one can get in another's way. [What steps do to each other](../concepts/interference.md) finds that
   before you run them.
-- To keep a record of what each run made, use the step with a [ledger](lineage.md).
+- To keep a record of what each run made, use a [ledger](lineage.md). If you swap files as `refresh` does, record the output
+  [after the swap](lineage.md#recording-after-a-swap).
 - API reference: [`Step`][wend.Step], [`PathExpr.requires`][wend.PathExpr.requires],
   [`PathExpr.ensures`][wend.PathExpr.ensures], [`wend.conditions`][wend.conditions], [`wend.errors`][wend.errors].

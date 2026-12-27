@@ -202,8 +202,8 @@ purge = Step(old=lake.raw.ensures(Absent))
 ```
 
 `requires` says what must be true of a path before the step runs, and `ensures` what will be true
-after it. The words in brackets are conditions: `File` (used here to say "it must be a file"), `Exists`, `Readable`
-and so on. From these, wend knows that `partition` reads `src` and writes `out`.
+after it. The words in brackets are conditions: `File` (which, as well as declaring a file in a `Tree`, can say that a path must be one), `Exists`,
+`Readable`, and `Listable`, for a directory whose contents can be listed. From these, wend knows that `partition` reads `src` and writes `out`.
 
 You can't say which pickup months an input file holds until you open it. So `partition` leaves
 `year` and `month` blank, which tells wend that it may write to *any* month.

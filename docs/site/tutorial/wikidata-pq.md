@@ -98,7 +98,7 @@ run again on a newer dump, in which chunk 7 has gained a row:
 
 ```pycon
 >>> values = {"root": "wd", "release": "2026", "chunk": 7, "first": 42, "last": 99}
->>> part.render(values) == part.render(values)
+>>> part.render(values, rows=1000) == part.render(values, rows=1001)
 True
 >>> refs.render(values, rows=1000)
 'wd/2026/claims_refs/1000-Q42-Q99.parquet'

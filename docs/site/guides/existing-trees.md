@@ -233,6 +233,9 @@ for m in project.epochs.glob():
 {1: 2, 2: 3}
 ```
 
+This leaves out empty files, and not ones that were cut short. For that, have the program that saves them [move each into
+place](pipelines.md#you-do-want-to-overwrite) when it is complete.
+
 A test can also be a function of the values in the name, such as `lambda m: m["epoch"] > 1`. Those run first, so the disk is
 asked about as few files as possible.
 [`wend.query`][wend.query] has others, for size and age.

@@ -106,7 +106,11 @@ def store(user, filename, content):
     path = upload.resolve(root="srv", user=user, filename=filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "xb") as f:
-        f.write(content)
+        try:
+            f.write(content)
+        except BaseException:
+            path.unlink()  # half an upload would block the next try
+            raise
 ```
 
 ```pycon
@@ -172,8 +176,11 @@ skipped: member='/etc/cron.d/job' must be a relative path
 A name with `..` in it is refused even if it would have come out in the right place, as `a/../b` would.
 
 For a zip file, Python's own `ZipFile.extractall` also stays inside its directory. It does so by dropping the `..` and writing the file
-anyway, under a name that the archive didn't give. Refusing lets you see that something was wrong, and works for names from any source. In both
-cases, nothing limits how *large* the contents are, and a second member with the same name replaces the first.
+anyway, under a name that the archive didn't give. Refusing lets you see that something was wrong, and works for names from any source.
+
+Either way, some things are left to you. Unpack each archive into a new directory, or a file from one can replace a file from another. Nothing
+limits how *large* the contents are. And a member can still fail to be written, if its name is too long or is already a directory. That
+raises an `OSError` partway through, so throw the directory away and don't keep half an archive.
 
 A sub-path can also be *empty*, and then the path is the directory itself. Change the suffix of that, and you have renamed the
 directory. [`Under`][wend.Under] refuses this too, if you declare it on the result:
@@ -241,8 +248,8 @@ Traceback (most recent call last):
 wend.errors.InvalidBindingError: export='exports/2026-10' must be an absolute path
 ```
 
-[`ContainmentError`][wend.ContainmentError] is a kind of `InvalidBindingError`, so one `except ValueError` catches every refusal on this
-page.
+[`ContainmentError`][wend.ContainmentError] is a kind of `InvalidBindingError`, so one `except ValueError` catches every name that wend refuses on
+this page.
 
 ## What this doesn't protect you from {#what-is-and-is-not-a-sandbox}
 
@@ -287,8 +294,12 @@ wend.errors.ContainmentError: 'srv/uploads/ada/keys/key.pem' resolves outside 's
 PosixPath('srv/uploads/ada/cv.pdf')
 ```
 
-It is held to the directory you named, and no closer. `Under(P(root) / "uploads")` would allow a link from Ada's directory into Bob's. To keep each
-user in their own, say `Under(P(root) / "uploads" / user)`.
+So `store` and anything else that opens these files should use `check`, with an `Under`, and not `resolve`.
+
+The path is held to the directory you named, and no closer. A link from Ada's directory into Bob's is still inside `uploads`, so it passes. Adding
+`Under(P(root) / "uploads" / user)` catches a link *in* Ada's directory. Keep the first one as well, because if Ada's directory is *itself* a link,
+the second follows it and is satisfied wherever it leads. Neither notices that Ada's whole directory is a link to Bob's. The dependable way to keep links out is not
+to let anyone create them there.
 
 ### A file that changes after you look {#checks-are-point-in-time}
 

@@ -19,7 +19,7 @@ This chapter sorts wend's answers by what they rest on. It is the one to come ba
 
 | the answer | rests on | so if it is wrong |
 |---|---|---|
-| A value for one name can't lead out of its directory | how wend renders every path | it is a bug in wend |
+| As text, a value for one name can't lead out of its directory | how wend renders every path | it is a bug in wend (a link on the disk is another matter: see the third row) |
 | Two steps never write the same file | what you declared about them | something you told wend isn't so, or was left out ([the list](#what-you-vouch-for)) |
 | The input exists | the disk, at the moment of the check | something changed after it |
 | Anything about steps that name their outputs as they go | an experiment | it isn't in a release, and may change |
@@ -86,10 +86,11 @@ either: a [`Step`][wend.Step] checks the paths it was told about.
 These are the places to look. You vouch for all of them:
 
 - every path a step touches is declared, with what it does there;
-- every step that shares the files is in the graph;
+- every step that shares the files is in the graph, and if a step runs several times at once, you asked
+  [`relate_runs`][wend.relate_runs] about it too;
 - two runs do differ in what you gave to [`Differ`][wend.Differ];
 - the directories named in `existing=` were there at the start;
-- one file isn't reached by two names: through a link, by an absolute and a relative path, or by capital and small letters on
+- one file isn't reached by two names: through a link or a `..`, by an absolute and a relative path, or by capital and small letters on
   a disk that treats them alike.
 
 **What you get in return** is the part that is hard to do by eye: every pair of paths compared, for every value, with

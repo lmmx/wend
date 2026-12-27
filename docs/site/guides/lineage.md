@@ -118,12 +118,16 @@ The clean file is out of date, because the upload it was made from has changed. 
 mislead you. The report was made from the *clean* file, and nobody has remade that yet. `stale` looks one step back, and only at inputs.
 
 So an empty list doesn't mean that a file is good. You also get one for a file that was never recorded, or was deleted, or was edited by hand after it was
-made. To find everything that has to be made again, ask for each output whether it is missing or its inputs have changed, and then
+made. To find what has to be made again, ask of each output whether it is missing, was never recorded, or has inputs that changed. Then
 look forward from those:
 
 ```python
 def to_rebuild(outputs):
-    todo = [p for p in outputs if not os.path.exists(p) or ledger.stale(p)]
+    todo = [
+        p
+        for p in outputs
+        if not os.path.exists(p) or ledger.provenance(p) is None or ledger.stale(p)
+    ]
     for path in list(todo):
         todo += [p for p in ledger.downstream(path) if p not in todo]
     return todo
@@ -135,11 +139,42 @@ def to_rebuild(outputs):
 ```
 
 The list of outputs is yours to supply, from what you *meant* to make. ([Find the missing shards](datasets.md) shows how to list
-that.)
+that.) This still doesn't notice an output that someone edited by hand, or an input that changed *while* the step was reading it, since the
+ledger takes its digests when the step has finished.
 
 wend tells you what is affected. Making the files again, and in what order, is for your code or a workflow tool. The two steps on this
 page would refuse, because each requires its output to be `Absent`: delete the old file first, or [declare that the step may
 replace it](pipelines.md#you-do-want-to-overwrite).
+
+### If the step swaps its output into place {#recording-after-a-swap}
+
+`Ledger.run` records the output as the step ends. The safe way to replace a file writes a temporary one, and moves it into place *after* the step. The
+ledger would then store a digest of the old file. In that case, run the step with a plain `with`, and record the result yourself once it is in place:
+
+```python
+from wend import Writable
+
+part = clean.with_suffix(".csv.part")
+again = Step(
+    raw=raw.requires(File, Exists, Readable),
+    part=part.requires(Absent, Creatable).ensures(File, Exists),
+    clean=clean.requires(Writable),
+)
+
+with again(root="data", day="mon") as p:
+    p["part"].write_text(p["raw"].read_text().replace(",", "\t"))
+os.replace(p["part"], p["clean"])
+ledger.record(p["clean"], inputs=[p["raw"]])
+```
+
+```pycon
+>>> ledger.stale("data/clean/mon.csv")
+[]
+>>> rel(ledger.stale("data/reports/mon.md"))
+['data/clean/mon.csv']
+```
+
+The clean file is up to date, and now it is the report's turn.
 
 ## Look up how one file was made
 
@@ -211,10 +246,15 @@ def cached_summary(src):
     if not out.exists():
         print("computing", out)
         rows = Path(src).read_text().splitlines()[1:]
-        out.parent.mkdir(parents=True)
-        out.write_text(json.dumps({"rows": len(rows)}))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        part = out.with_suffix(".part")
+        part.write_text(json.dumps({"rows": len(rows)}))
+        os.replace(part, out)
     return out
 ```
+
+The summary is written under another name and then moved, because a cache trusts any file it finds. Half a file left by a crash would be served
+from then on.
 
 The first call does the work. The second finds it done:
 

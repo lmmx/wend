@@ -74,7 +74,7 @@ chunk = T(t"data/{split}/chunk_{idx:04d}.parquet")
 
 The `t"..."` is a [template string](https://peps.python.org/pep-0750/), new in Python 3.14. It looks
 like an f-string, but the gaps stay open. So the same line can be filled in to name a file, held
-against a name to get the values back, or used to search the disk:
+against a name to get the values back, or used to search the disk. (The search is shown with four chunks already saved.)
 
 ```pycon
 >>> chunk.render(split="train", idx=7)

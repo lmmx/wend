@@ -70,7 +70,7 @@ A path can also be *inside* another. A step that deletes the directory `raw/` ta
 ### When wend can't tell
 
 There is a fourth answer. Here a name begins with `x`, and has its suffix removed. Could what is left ever be `a`?
-You can see that it couldn't, since it still starts with `x`. wend's quick rules don't get that far, and say so:
+You can see that it couldn't, since it still starts with `x`. `relate` uses quick rules, which don't get that far, and it says so:
 
 ```pycon
 >>> stem = (P(root) / "raw" / T(t"x{Param('p')}")).with_suffix("")
@@ -138,6 +138,9 @@ overwrites. Only you know which file you meant to keep, so look at `graph.confli
 []
 ```
 
+No two of *these* steps clash. The graph compares each step with the others, and not with a second run of itself. If a step runs
+many times at once, that is [another question](#across-runs-of-one-step), with its own function.
+
 ### A possible clash counts as a clash
 
 Every link is marked `"always"`, `"sometimes"` or `"unknown"`, and all of them keep steps apart. If wend dropped
@@ -168,8 +171,8 @@ from another.
 
 ## The same step, run twice {#across-runs-of-one-step}
 
-A graph compares each step with the *others*, and never with another run of itself. But a step is often run many times,
-once for each day or each file, and two runs can write one path. [`relate_runs`][wend.relate_runs] asks about that.
+A step is often run many times, once for each day or each file, and two of its runs can write one path. The graph above
+doesn't look for that. [`relate_runs`][wend.relate_runs] asks about that.
 
 Two runs of a step have the same names and different values, so you have to say how the runs are related:
 

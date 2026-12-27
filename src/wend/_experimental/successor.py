@@ -36,6 +36,7 @@ import errno
 import os
 import threading
 import time
+import warnings
 from collections.abc import Generator, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -43,7 +44,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal, cast
 
-from .._expr import P, PathExpr, _make_env
+from .._expr import HeadParam, P, PathExpr, Root, _make_env
 from .._kinds import Checked, Confirmed
 from .._relate import relate
 from .._runs import Constraint, Differ, Same, relate_runs
@@ -56,6 +57,7 @@ from ..errors import (
     NotInvertibleError,
     PathExistsError,
     WendError,
+    WendWarning,
     _check_option_keywords,
 )
 from ..fs import FsspecFS, LocalFS
@@ -175,6 +177,21 @@ class Runs:
                 raise ValueError(f"partial: {name} is not a family that a run reads")
         self._owned: dict[str, bool] = {}
         self._apart: dict[Any, bool] = {}
+        for name, e in step.paths.items():
+            head_param = e.head.param.name if isinstance(e.head, HeadParam) else None
+            if (
+                head_param is not None
+                and head_param in self.key
+                and not self.owns(name)
+            ):
+                warnings.warn(
+                    f"Runs key parameter {head_param!r} is the root/head of port"
+                    f" {name!r} ({e.pattern!r}), which disables owns({name!r});"
+                    " Receipt.all() will raise UnsettledError unless the head"
+                    " parameter is left shared",
+                    WendWarning,
+                    stacklevel=2,
+                )
 
     def __repr__(self) -> str:
         return f"Runs({self.step}, key={sorted(self.key)}, open={sorted(self.open)})"
@@ -233,7 +250,11 @@ class Runs:
                     kind = "conflict"
                 else:
                     continue
-                r = relate_runs(o, e, *cs)
+                r = relate_runs(
+                    _norm_leading_double_slash(o),
+                    _norm_leading_double_slash(e),
+                    *cs,
+                )
                 answers = [r.same, r.inside, r.contains]
                 if set(answers) == {"never"}:
                     continue
@@ -248,7 +269,7 @@ class Runs:
         """Whether the path ``name`` of one run is never that of a run with
         another key, so that what a run finds under it is its own."""
         if name not in self._owned:
-            e = self.step.paths[name]
+            e = _norm_leading_double_slash(self.step.paths[name])
             self._owned[name] = not self.key or (
                 relate_runs(e, e, Same(*self.shared), Differ(*self.key)).same == "never"
             )
@@ -273,11 +294,15 @@ class Runs:
         return "create" in self._verbs[name] and "exists" in ensures
 
     def _inputs(self) -> frozenset[str]:
-        """The paths that have to be there for a run to be entered."""
+        """The paths that a run reads or lists, or requires to exist as a
+        non-output. An output declaring ``requires(Exists, Writable)`` without
+        ``Readable`` or ``Listable`` is checked when gathered itself (via the
+        scoped non-``makes`` rule), not as an input of disjoint sibling ports."""
         return frozenset(
             k
             for k, e in self.step.paths.items()
-            if e.declares.requires & {"exists", "read", "list"}
+            if e.declares.requires & {"read", "list"}
+            or ("exists" in e.declares.requires and not self._outputs(k))
         )
 
     def _settled(self, name: str) -> bool:
@@ -336,12 +361,12 @@ class Runs:
             ],
         )
         deps = tuple(resting_on)
-        upstream: list[Receipt] = []
+        upstream: list[tuple[Receipt, str | None]] = []
         for item in deps:
             if isinstance(item, Receipt):
-                upstream.append(item)
+                upstream.append((item, None))
             elif isinstance(item, Whole):
-                upstream.extend(item.receipts)
+                upstream.extend((r, item.port) for r in item.receipts)
             else:
                 raise TypeError(
                     f"resting_on expects Receipt or Whole, not {type(item).__name__}"
@@ -351,8 +376,13 @@ class Runs:
         try:
             if upstream:
                 events = run._history._now()
-                for r in upstream:
-                    ports = dict.fromkeys(r.run.runs.step.paths, _CHANGES)
+                for r, gathered_port in upstream:
+                    if gathered_port is None:
+                        ports = dict.fromkeys(r.run.runs.step.paths, _CHANGES)
+                    else:
+                        ports = dict.fromkeys(r.run.runs._inputs(), _PUTS) | {
+                            gathered_port: _CHANGES
+                        }
                     doubts = [
                         d
                         for d in run._history._since(r, ports, events)
@@ -361,7 +391,7 @@ class Runs:
                     if doubts:
                         d = doubts[0]
                         raise UnsettledError(
-                            f"{r.run!r} no longer stands: {d.by!r} may have changed {d.port}"
+                            f"{r.run!r} no longer stands: {d.by!r} may have changed {d.port} (via {d.by_port})"
                         )
             run._enter()
         except BaseException:
@@ -941,12 +971,12 @@ class UnsettledError(WendError):
 @dataclass(frozen=True)
 class Doubt:
     """That ``by`` may have changed what a receipt says of its path ``port``:
-    it declares a change to a path that may be one of them (``path``, its name
-    in ``by``'s step), and was not over when the receipt was taken."""
+    it declares a change to a path that may be one of them (``by_port``, its
+    name in ``by``'s step), and was not over when the receipt was taken."""
 
     port: str
     by: Run
-    path: str
+    by_port: str
 
 
 @dataclass(frozen=True)
@@ -983,6 +1013,7 @@ class Whole[Q]:
     outcomes: tuple[Settled[Q], ...]
     receipts: tuple[Receipt, ...]
     assumptions: frozenset[str] = SEEN
+    port: str | None = None
 
     def __iter__(self) -> Iterator[Settled[Q]]:
         return iter(self.outcomes)
@@ -1180,11 +1211,11 @@ class History:
                 receipts.append(receipt)
                 out.extend(cast("Settled[Q]", o) for o in receipt.all(port))
         if not wrong:
-            wrong = _origins(receipts, events)
+            wrong = _origins(receipts, events, frozenset({name}))
         if wrong:
             more = f", and {len(wrong) - 3} more" if wrong[3:] else ""
             raise UnsettledError(f"{name} is not whole: {', '.join(wrong[:3])}{more}")
-        return Whole(tuple(out), tuple(receipts))
+        return Whole(tuple(out), tuple(receipts), port=name)
 
 
 def _flaw(receipt: Receipt, ports: Iterable[str]) -> str:
@@ -1198,9 +1229,14 @@ def _flaw(receipt: Receipt, ports: Iterable[str]) -> str:
     return ""
 
 
-def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
-    """What is wrong with the runs that wrote what these runs read, and with
-    those that wrote what they read, as far back as the history goes."""
+def _origins(
+    receipts: list[Receipt],
+    events: dict[int, _Event],
+    target_ports: frozenset[str],
+) -> list[str]:
+    """What is wrong with the runs that wrote what these runs read (and what
+    they added to on the gathered/depended-on ``target_ports``), as far back as
+    the history goes."""
     wrote: dict[Path, list[tuple[int, Path, Receipt]]] = {}
     # Runs that may have written a file and do not say so, and all that may.
     loose: list[tuple[_Event, list[str], list[str]]] = []
@@ -1215,40 +1251,49 @@ def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
             quiet = [q for q in puts if q in r.unsearched]
             for o in r.outcomes:
                 if o.port in puts and o.change != "absent" and o.change != "removed":
+                    np = _norm_path(o.path)
                     # A directory that is read was written by all that is in it.
-                    for at in (o.path, *o.path.parents):
-                        wrote.setdefault(at, []).append((e.end, o.path, r))
+                    for at in (np, *np.parents):
+                        wrote.setdefault(at, []).append((e.end, np, r))
         if puts:
             loose.append((e, quiet, puts))
-    wrong, seen, todo = [], {id(r) for r in receipts}, [(r, r) for r in receipts]
+    wrong: list[str] = []
+    checked: dict[int, set[str]] = {id(r): set(target_ports) for r in receipts}
+    todo: list[tuple[Receipt, Receipt, frozenset[str]]] = [
+        (r, r, target_ports) for r in receipts
+    ]
     while todo:
-        r, first = todo.pop()
+        r, first, scoped_ports = todo.pop()
         mine = events[id(r.run)]
         until, sealing = mine.end or 0, mine.sealing or 0
         inputs = r.run.runs._inputs()
         for o in r.outcomes:
-            # What a run adds to is an input too, whether or not it said so.
+            # A non-`makes` output that was added to is an input only for the
+            # port being gathered or depended on, so a shared append-only
+            # manifest does not poison gather() on a disjoint per-key port.
             added = (
-                r.run.runs._outputs(o.port)
+                o.port in scoped_ports
+                and r.run.runs._outputs(o.port)
                 and not r.run.runs._makes(o.port)
                 and o.change not in ("absent", "created")
                 and not isinstance(o, Retained)
             )
             if o.port not in inputs and not added:
                 continue
+            np = _norm_path(o.path)
             last: dict[Path, tuple[int, Receipt]] = {}
-            above = [x for p in o.path.parents for x in wrote.get(p, ()) if x[1] == p]
-            for end, path, by in (*wrote.get(o.path, ()), *above):
+            above = [x for p in np.parents for x in wrote.get(p, ()) if x[1] == p]
+            for end, path, by in (*wrote.get(np, ()), *above):
                 if end < until and end > last.get(path, (0, None))[0]:
                     last[path] = end, by
-            newest = last.get(o.path, (0, None))[0]
+            newest = last.get(np, (0, None))[0]
             for e, quiet, puts in loose:
                 if e is mine or e.entered > until or (e.end and e.end < newest):
                     continue
                 y = e.run
                 over = e.end is not None and e.end < sealing
                 if any(
-                    _may_touch(r.run, o.port, y, q) and _reaches(y, q, o.path)
+                    _may_touch(r.run, o.port, y, q) and _reaches(y, q, np)
                     for q in (quiet if over else puts)
                 ):
                     wrong.append(
@@ -1257,11 +1302,19 @@ def _origins(receipts: list[Receipt], events: dict[int, _Event]) -> list[str]:
                     break
             for _, by in last.values():
                 # Asked each time: another file of a run seen before may be worse.
-                why = _flaw(by, {x.port for x in by.outcomes if x.path in last})
-                if not why and id(by) not in seen:
-                    seen.add(id(by))
-                    why = _flaw(by, by.run.runs._inputs())
-                    todo.append((by, first))
+                by_ports = frozenset(
+                    x.port for x in by.outcomes if _norm_path(x.path) in last
+                )
+                why = _flaw(by, by_ports)
+                if not why:
+                    already = checked.get(id(by))
+                    if already is None:
+                        why = _flaw(by, by.run.runs._inputs())
+                        checked[id(by)] = set(by_ports)
+                        todo.append((by, first, by_ports))
+                    elif new_ports := by_ports - already:
+                        already.update(new_ports)
+                        todo.append((by, first, frozenset(new_ports)))
                 if why:
                     wrong.append(f"{first.run!r}, which rests on {by.run!r}, {why}")
     return wrong
@@ -1277,6 +1330,22 @@ def _alike(v: Any, w: Any) -> bool:
     return type(v) is type(w) and v == w and repr(v) == repr(w)
 
 
+def _norm_leading_double_slash(expr: PathExpr[Any, Any, Any]) -> PathExpr[Any, Any, Any]:
+    """Treat leading ``//`` as touching ``/`` on the same remainder inside
+    `successor` (Linux resolves both alike), without changing `wend.relate`'s
+    POSIX contract."""
+    if isinstance(expr.head, Root) and expr.head.anchor == "//":
+        return PathExpr(Root("/"), expr.parts)
+    return expr
+
+
+def _norm_path(path: Path) -> Path:
+    s = str(path)
+    if s.startswith("//") and not s.startswith("///"):
+        return Path(s[1:])
+    return path
+
+
 def _doubtful(x: Receipt, p: str, y: Run, q: str) -> bool:
     """Whether path ``q`` of ``y`` may touch what ``x`` says of its path ``p``: of
     every file under a name the run owns, there or not, and otherwise only of
@@ -1290,8 +1359,9 @@ def _doubtful(x: Receipt, p: str, y: Run, q: str) -> bool:
 
 def _reaches(y: Run, q: str, path: Path) -> bool:
     """Whether path ``q`` of ``y`` may be, hold or lie in ``path``."""
-    b = y._bound.paths[q]
-    return not _never(relate(P(str(path)), b, shared=False, builtin_values=True))
+    a = _norm_leading_double_slash(P(str(path)))
+    b = _norm_leading_double_slash(y._bound.paths[q])
+    return not _never(relate(a, b, shared=False, builtin_values=True))
 
 
 def _may_touch(x: Run, p: str, y: Run, q: str) -> bool:
@@ -1308,11 +1378,13 @@ def _may_touch(x: Run, p: str, y: Run, q: str) -> bool:
     at = (p, y.runs, q, same, apart)
     known = x.runs._apart
     if at not in known:
-        a, b = x.runs.step.paths[p], y.runs.step.paths[q]
+        a = _norm_leading_double_slash(x.runs.step.paths[p])
+        b = _norm_leading_double_slash(y.runs.step.paths[q])
         known[at] = _never(relate_runs(a, b, Same(*same), *(Differ(n) for n in apart)))
     if known[at]:
         return False
-    a, b = x._bound.paths[p], y._bound.paths[q]
+    a = _norm_leading_double_slash(x._bound.paths[p])
+    b = _norm_leading_double_slash(y._bound.paths[q])
     return not _never(relate(a, b, shared=False, builtin_values=True))
 
 

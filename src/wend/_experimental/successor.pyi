@@ -136,7 +136,7 @@ class UnsettledError(WendError): ...
 class Doubt:
     port: str
     by: Run
-    path: str
+    by_port: str
 
 @dataclass(frozen=True)
 class Standing:
@@ -152,6 +152,7 @@ class Whole[Q]:
     outcomes: tuple[Settled[Q], ...]
     receipts: tuple[Receipt, ...]
     assumptions: frozenset[str] = ...
+    port: str | None = ...
     def __iter__(self) -> Iterator[Settled[Q]]: ...
     def __len__(self) -> int: ...
 

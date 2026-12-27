@@ -161,8 +161,8 @@ wend.errors.MissingPathError: 'data/train/chunk_0002.parquet' does not exist (re
 
 ## Next
 
-- [Tutorial: a partitioned dataset](../tutorial/taxi-dataset.md): use one schema for a whole
-  dataset, and find the runs that would lose data before any of them starts.
+- [Tutorial: a partitioned dataset](../tutorial/taxi-dataset.md): describe a whole
+  dataset once, and find two mistakes that would lose data before the job runs.
 - [How wend works](../concepts/index.md): the idea behind these operations, and what
   else an expression can do.
 - [Parameters](../concepts/parameters.md): the four kinds of parameter, and why `split`

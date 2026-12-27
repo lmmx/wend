@@ -189,8 +189,8 @@ mistakes such as a missing input or an output that would be overwritten
 
 ## See also
 
-- [Tutorial](../tutorial/taxi-dataset.md): a partitioned dataset, with the runs that write it
-  related before any starts.
+- [Tutorial](../tutorial/taxi-dataset.md): group taxi trips by month, and find the steps that would
+  overwrite each other or start too early.
 - [Effects](../concepts/effects.md): every condition, what it checks, and the error it
   raises.
 - [Lineage and caching](lineage.md): record what each run of a step made from what, with

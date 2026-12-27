@@ -149,7 +149,7 @@ One way a tree departs from its schema.
 
 `kind` is one of: - `"missing"`: an entry has fewer paths than its cardinality allows (`path` is where one was expected); - `"too-many"`: a directory holds more than one path of a single-path entry; - `"wrong-kind"`: a path matches an entry but is a file where a directory is declared, or the reverse; - `"extra"`: a path no entry describes (the topmost one, not each path below it); - `"misfiled"`: an extra path whose name matches an entry, somewhere else.
 
-`entry` names the entry concerned (for an extra path, the nearest directory entry above it, if any).
+`entry` names the entry concerned (for an extra path, the nearest directory entry above it, if any). For a path that is missing, misfiled or of the wrong kind, `expr` is that entry's expression under the root and `bindings` the values of its parameters that the path gives (those of the directory, for a missing file), so the path need not be parsed again. Both are None otherwise. They are not fields of the dataclass, so comparison, `dataclasses.asdict` and the repr are of the message alone.
 
 ### kind
 
@@ -173,6 +173,18 @@ entry: str | None
 
 ```python
 detail: str = ''
+```
+
+### expr
+
+```python
+expr: PathExpr | None = None
+```
+
+### bindings
+
+```python
+bindings: Mapping[str, Any] | None = None
 ```
 
 ## Report
@@ -272,15 +284,25 @@ paths() -> dict[str, PathExpr]
 
 Every entry's expression under this root.
 
+### lenses
+
+```python
+lenses(new_root: Any, *, entries: Iterable[str] | None = None) -> dict[str, Lens]
+```
+
+One `Lens` per entry, mapping paths under this tree's root to the same layout under `new_root` (preserving bound parameters).
+
 ### validate
 
 ```python
-validate() -> Report
+validate(*, inspect_stray: bool = False) -> Report
 ```
 
 Compare the tree on disk with the schema, now (an effect).
 
 Every problem is reported, not just the first. The tree is observed as `infer` observes it: real directories are descended, a symlinked directory is neither descended nor reported as extra (an entry can still match it), and a symlink counts as a file or a directory by what it points to.
+
+With `inspect_stray=True`, files inside stray directories are also checked for names matching declared entries (reported as `misfiled` in addition to the topmost stray directory).
 
 ### scaffold
 

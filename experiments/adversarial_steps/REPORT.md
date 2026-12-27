@@ -98,6 +98,49 @@ Target snapshot (kept byte-identical in this directory, `src/wend/` untouched):
 
 **Verdict**: **Do NOT ship a naive JSONL history log as a drop-in `History` replacement.** For single-host restartable pipelines like `wikidata-pq`, it earns its keep *only* with three strict additions: (1) exclusive writer lock (`flock`), (2) fail-closed refusal on any torn JSONL tail, and (3) seal-time `stat` snapshot re-verification on reload (making explicit that it weakens `closed world` to `stat-detectable changes`).
 
+## Milestone 2 Verification (`successor.py@6a685b01`)
+
+Retargeted against converged `src/wend/_experimental/successor.py@6a685b01` (loaded via `_loader.load_successor_m2()`, which switches automatically to the live file post-merge). Frozen M1 snapshots (`target_data_steps.py`, `ref_model.py`, `ref_record.py`, `ref_semantics.md`, `adversarial_traces.jsonl`) stay byte-identical.
+
+### Status of M1 Soundness Bugs & Key Limitations
+
+| M1 Finding | Status on `successor.py@6a685b01` | Verification |
+|---|---|---|
+| `F1-identity-int-vs-str-silent` | **Fixed** | `M2-B-identity-distinct-types`: `gather(ks=1)` raises `UnsettledError` citing `ks='1'` doubt. |
+| `F1-identity-float-vs-str-overwrites-latest` | **Fixed** | `M2-B-identity-distinct-types`: `1`, `'1'`, `1.0`, `True`, `0`, `False`, `0.0`, `-0.0` all gather their own exact receipts. |
+| `F4-leading-double-slash-bypass` | **Fixed** | `M2-A-leading-double-slash-fixed`: `/->//`, `//->/`, `/->///`, and open ports under `//root` vs `/root` all raise doubt. |
+| `F1-shared-manifest-per-key` | **Fixed** | `M2-C1`–`M2-C4`: `Writable` and `File+Exists+Writable` (no `Readable`) manifests do not poison `gather(per_key)`, while `gather(manifest)` and `Readable+Writable` manifests still fail. |
+| `HeadParam` silently disabling `owns()` | **Fixed (warning)** | `M2-E-head-param-key-warning`: `key=['root']` emits `WendWarning`; shared `root` with typed `key=['k']` stays silent. |
+| `Doubt.path` confusion & missing `since(ports=)` | **Fixed** | `M2-D-doubt-by-port-and-since-ports`: `Doubt.by_port` replaces `Doubt.path`; `since(ports=...)` scopes cleanly and rejects unknown names/exprs. |
+| `resting_on=` atomicity & `Crossings.__bool__` | **Verified** | `M2-F-resting-on-atomicity`: rejects cross-`History`, `history=None`, bad types, stale `Whole`; withdraws cleanly; allows self-doubt & duplicates; `bool(Crossings)` raises `TypeError`. |
+
+### M1 Regression Check on `successor.py@6a685b01`
+
+- Front 2 (6/6), Front 3 (8/8), and Front 5 (8/8) pass unchanged.
+- Front 1 and Front 4 diverge strictly on the 4 fixed items above (`F1-shared-manifest-per-key`, `F1-identity-*`, `F4-leading-double-slash-bypass`).
+
+### New Milestone 2 Findings
+
+1. **`M2-F7-resting-on-whole-manifest-scope` (`limitation`)**:
+   - After `whole_pk = history.gather(R_mfw, pk3, [k=1, k=2])` **succeeds**, entering a downstream run with `resting_on=[whole_pk]` fails with `UnsettledError: <Run k=1: sealed> no longer stands: <Run k=2: sealed> may have changed manifest (via manifest)`.
+   - Cause: `resting_on=` checks every port of `whole.receipts` (`dict.fromkeys(r.run.runs.step.paths, _CHANGES)`), rather than scoping each `Whole` to `{gathered_port, *_inputs()}`.
+2. **Implicit `_makes=True` footgun on `requires(File, Writable).ensures(File, Exists)`**:
+   - Omitting `Exists` from `requires` causes Wend to infer verb `'create'`, making `_makes=True`, which skips R7.5 (`_origins`) even on an append-only file. Declare `requires(File, Exists, Writable).ensures(File, Exists)` (`verbs=['write']`, `_makes=False`) for genuinely non-`makes` append-only manifests.
+
+### Milestone 2 Mutation Results (`mutants_m2.py`)
+
+- **9/10 killed** against `successor.py@6a685b01`:
+  - Killed: `M-M2-drop-norm-double-slash`, `M-M2-revert-identity-folding`, `M-M2-revert-inputs-includes-outputs`, `M-M2-origins-skip-scoped-added`, `M-M2-origins-unscoped-added`, `M-M2-skip-resting-on-check`, `M-M2-since-ignore-ports-filter`, `M-M2-crossings-bool-allowed`, `M-M2-skip-head-param-warning`.
+  - Equivalent survivor (honest): `M-M2-revert-gather-str-cmp` — redundant defense-in-depth now that `_identity` keys on `(name, type, repr)`.
+
+### Milestone 2 Traces (`adversarial_traces_m2.jsonl`)
+
+4 minimized traces matching Lean 4 `trace_checker --scoped` and `touchPosix`:
+- `adv_scoped_manifest_per_key`
+- `adv_scoped_manifest_aborted`
+- `adv_scoped_manifest_readable_refused`
+- `adv_leading_double_slash_doubt`
+
 ## Reproduction
 
 ```bash
@@ -105,5 +148,6 @@ uv run --python 3.14 pytest experiments/adversarial_steps/test_adversarial.py
 uv run --python 3.14 python -m experiments.adversarial_steps.attacks
 uv run --python 3.14 python -m experiments.adversarial_steps.eval_store_and_history
 uv run --python 3.14 python -m experiments.adversarial_steps.mutants
+uv run --python 3.14 python -m experiments.adversarial_steps.mutants_m2
 uv run --python 3.14 python experiments/adversarial_steps/ref_model.py experiments/adversarial_steps/adversarial_traces.jsonl
 ```

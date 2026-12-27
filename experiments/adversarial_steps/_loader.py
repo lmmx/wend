@@ -77,3 +77,53 @@ def default_ds() -> Any:
     if mod is None:
         mod = load_data_steps()
     return mod
+
+
+def load_successor_m2(
+    source: str | None = None,
+    *,
+    module_name: str = "_wend_successor_m2",
+    rev: str = "6a685b01",
+) -> types.ModuleType:
+    """Load converged M2 ``successor.py`` (or mutated ``source``).
+
+    Uses ``src/wend/_experimental/successor.py`` when it already carries the M2
+    ``Doubt.by_port`` surface (post-merge); otherwise reads ``rev`` via ``git show``
+    so this branch stays strictly scoped to ``experiments/adversarial_steps/``.
+    """
+    import subprocess
+
+    live_path = HERE.parent.parent / "src" / "wend" / "_experimental" / "successor.py"
+    if source is not None:
+        code = source
+        origin = str(live_path)
+    elif live_path.exists() and "by_port: str" in live_path.read_text(encoding="utf-8"):
+        code = live_path.read_text(encoding="utf-8")
+        origin = str(live_path)
+    else:
+        code = subprocess.check_output(
+            ["git", "show", f"{rev}:src/wend/_experimental/successor.py"], text=True
+        )
+        origin = f"{rev}:src/wend/_experimental/successor.py"
+    code = code.replace("from ..", "from wend.").replace(
+        "from .runs import", "from wend._experimental.runs import"
+    )
+    mod = types.ModuleType(module_name)
+    mod.__file__ = origin
+    mod.__package__ = "wend._experimental"
+    sys.modules[module_name] = mod
+    exec(compile(code, origin, "exec"), mod.__dict__)
+    return mod
+
+
+def successor_m2_source(rev: str = "6a685b01") -> str:
+    """Return raw source text of converged M2 ``successor.py``."""
+    import subprocess
+
+    live_path = HERE.parent.parent / "src" / "wend" / "_experimental" / "successor.py"
+    if live_path.exists() and "by_port: str" in live_path.read_text(encoding="utf-8"):
+        return live_path.read_text(encoding="utf-8")
+    return subprocess.check_output(
+        ["git", "show", f"{rev}:src/wend/_experimental/successor.py"], text=True
+    )
+

@@ -221,3 +221,43 @@ def test_mutation_suite_kills_all_mutants() -> None:
     outcomes = run_mutation_suite()
     survivors = [m.mutant_id for m in outcomes if not m.killed]
     assert not survivors, f"Surviving mutants: {survivors}"
+
+
+def test_m2_attacks_against_converged_successor() -> None:
+    from ._loader import load_successor_m2
+    from .attacks_m2 import run_m2_attacks
+
+    succ_m2 = load_successor_m2()
+    results = run_m2_attacks(succ_m2)
+    by_id = {r.attack_id: r for r in results}
+    assert by_id["M2-A-leading-double-slash-fixed"].classification == "defended"
+    assert by_id["M2-B-identity-distinct-types"].classification == "defended"
+    assert by_id["M2-C1-scoped-manifest-writable-only"].classification == "defended"
+    assert by_id["M2-C2-scoped-manifest-readable-still-refused"].classification == "defended"
+    assert by_id["M2-C3-scoped-manifest-aborted-writer"].classification == "defended"
+    assert by_id["M2-C4-scoped-manifest-exists-writable"].classification == "defended"
+    assert by_id["M2-D-doubt-by-port-and-since-ports"].classification == "defended"
+    assert by_id["M2-E-head-param-key-warning"].classification == "defended"
+    assert by_id["M2-F-resting-on-atomicity"].classification == "defended"
+    assert by_id["M2-F7-resting-on-whole-manifest-scope"].classification == "limitation"
+
+
+def test_m2_traces_file_matches_builder() -> None:
+    from .attacks_m2 import build_adversarial_traces_m2
+
+    path = HERE / "adversarial_traces_m2.jsonl"
+    assert path.exists()
+    on_disk = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert on_disk == build_adversarial_traces_m2()
+    assert len(on_disk) == 4
+
+
+def test_m2_mutation_suite() -> None:
+    from .mutants_m2 import run_m2_mutation_suite
+
+    outcomes = run_m2_mutation_suite()
+    survivors = [m.mutant_id for m in outcomes if not m.killed]
+    # M-M2-revert-gather-str-cmp is equivalent defense-in-depth now that _identity
+    # keys on (name, type, repr).
+    assert survivors == ["M-M2-revert-gather-str-cmp"], survivors
+

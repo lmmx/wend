@@ -97,7 +97,7 @@ look, and the run succeeds with the leftover, was there in half a sentence.
   from outside, and compares every claim with what is known to have been written: 1,540 worlds of the
   last two forms, none wrong. More changes from outside showed two worlds that looked wrong. The
   fault was in the comparison, which held a file against a run that had vouched for it with `keep`.
-- **[Fact]** `tests/history_model.py` is the rules written again without wend, and recorded runs are
+- **[Fact]** `tests/history_rules_test.py` is the rules written again without wend, and recorded runs are
   replayed on it.
 - **[Fact]** The module was broken on purpose 42 ways after the first review and 15 after the second.
   The tests now catch all of them but one, which changes no behaviour.

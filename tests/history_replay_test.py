@@ -1,5 +1,5 @@
 """Runs of twelve steps on the disk, recorded with every verdict that `wend.history`
-gave, and replayed by `history_model`, which shares no code with it."""
+gave, and replayed by `history_rules_test`, which shares no code with it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import history_model
+import history_rules_test as rules
 
 from wend import (
     Absent,
@@ -262,16 +262,7 @@ def test_every_verdict_is_the_models(tmp_path: Path) -> None:
         at = tmp_path / str(seed)
         at.mkdir()
         events = record(at, random.Random(seed))
-        for k, v in history_model.replay({"id": seed, "events": events}).items():
+        for k, v in rules.replay({"id": seed, "events": events}).items():
             total[k] = total.get(k, 0) + v
     for kind in ("whole", "stands", "produced", "retained", "unverified"):
         assert total.get(kind, 0) >= 3, total
-
-
-def test_the_model_holds_the_theorems() -> None:
-    kept = history_model.worlds(150)
-    assert not kept["false"], kept
-    assert kept["whole"] > 100
-    for assumption in ("closed world", "effects end with the run", "declared effects"):
-        broken = history_model.worlds(150, assumption)["false"]
-        assert broken, f"nothing fails without {assumption!r}"

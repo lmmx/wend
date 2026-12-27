@@ -1600,8 +1600,8 @@ the answers against rendered pairs of runs, and journal entries `2026-12-24-runs
 §10 checks a step whose paths are all known when it is entered. This section is about a
 step that finds some of its paths in its data, and about what a later step may take from
 an earlier one. It states what `wend.history` decides, over files that are only names, so
-that another model can be held against it. `tests/history_model.py` is these rules as a
-program that imports nothing of wend. `tests/history_model_test.py` replays recorded runs
+that another model can be held against it. `tests/history_rules_test.py` is these rules as a
+program that imports nothing of wend. `tests/history_replay_test.py` replays recorded runs
 of wend on it and compares every verdict, and holds T1 to T7 against random worlds.
 
 ### 16.1 Terms

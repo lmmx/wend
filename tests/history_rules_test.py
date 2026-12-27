@@ -1,9 +1,9 @@
 """The rules of `wend.history` over finite sets, with no path, file or wend in them:
 docs/SEMANTICS.md §16 as a program. Rule numbers are its.
 
-    python tests/history_model.py 2000    # hold T1 to T7 against random worlds
+    python tests/history_rules_test.py 2000    # hold T1 to T7 against random worlds
 
-`history_model_test` replays recorded runs of wend against it, and compares every
+`history_replay_test` replays recorded runs of wend against it, and compares every
 verdict. It imports nothing of wend, so another model, in Lean say, can take its place.
 """
 
@@ -631,6 +631,15 @@ def worlds(n: int, breaks: str = "") -> dict[str, int]:
         for k, v in world(random.Random(seed), breaks).items():
             total[k] = total.get(k, 0) + v
     return total
+
+
+def test_the_model_holds_the_theorems() -> None:
+    kept = worlds(150)
+    assert not kept["false"], kept
+    assert kept["whole"] > 100
+    for assumption in ("closed world", "effects end with the run", "declared effects"):
+        broken = worlds(150, assumption)["false"]
+        assert broken, f"nothing fails without {assumption!r}"
 
 
 if __name__ == "__main__":

@@ -616,7 +616,9 @@ rebase(*args: Any) -> PathExpr[C, K]
 
 Move this path to a new base (§9).
 
-`rebase(new)` replaces the `base` this path was joined onto. `rebase(old, new)` replaces `old` wherever this path was built from it (a base, a path it is a sibling or cousin of, any expression in its derivation), re-applying the operations that built it; if this path was not built from `old`, `old` must be a structural prefix.
+`rebase(new)` replaces the `base` this path was joined onto. `rebase(old, new)` replaces `old` wherever this path was built from it (a base, a path it is a sibling or cousin of, any expression in its derivation), re-applying the operations that built it; if this path was not built from `old`, `old` must be its first segments, and is replaced there. Otherwise `PathOperationError` or `NotStaticError` is raised.
+
+> > > from wend import P data = P("project") / "data" / "trips.csv" data.rebase("project", "archive") PathExpr('archive/data/trips.csv') data.rebase("/tmp") PathExpr('/tmp/trips.csv')
 
 #### render
 

@@ -1,8 +1,24 @@
-# Quickstart
+# Quickstart: one small dataset, described once
 
-This page builds one expression for a dataset stored as numbered chunks, and uses it in each direction. It needs Python 3.14 and wend, with no extras ([Installation](<https://lmmx.github.io/wend/getting-started/installation/index.md>)). The examples build on each other: run them in order, in an empty directory.
+You have a dataset split into numbered chunks, with some for training and some for testing:
 
-## Build an expression
+```text
+data/
+  train/
+    chunk_0000.parquet
+    chunk_0001.parquet
+    chunk_0003.parquet
+  test/
+    chunk_0000.parquet
+```
+
+Chunk 2 of the training data is missing. By the end of this page a few lines of Python will have noticed, from a description of the layout that is also what names the files.
+
+You need Python 3.14 and wend, with no extras ([Installation](<https://lmmx.github.io/wend/getting-started/installation/index.md>)). The examples build on each other, so run them in order, in an empty directory.
+
+## Describe the layout
+
+Three things vary from file to file: the directory it all lives in, the split, and the chunk's number. Each becomes a named gap, called a *parameter*:
 
 ```python
 from wend import Param, Segment, T
@@ -14,21 +30,21 @@ idx = Param("idx", type=int)
 shard = root / split / T(t"chunk_{idx:04d}.parquet")
 ```
 
-- `Param` declares a parameter: a named part of the path that gets its value later. `type=int` says that `idx` holds integers.
-- `Segment` declares a parameter that is exactly one path segment. `choices=` lists the values it accepts.
-- `T` makes an expression from a t-string. `{idx:04d}` is a formatted field: its format spec is kept and applied when the path is rendered.
-- `/` joins, as it does for `pathlib.Path`.
+- `Param` makes a gap with a name. `type=int` says that this one holds whole numbers.
+- `Segment` makes a gap for exactly one directory or file name. `choices=` lists the only names it accepts.
+- `T` turns a t-string into a description. `:04d` means what it does in an f-string: at least four digits, padded with zeros.
+- `/` joins the pieces, as it does in `pathlib`.
 
-The result is a `PathExpr`. Its repr shows the structure it records:
+Nothing has been filled in, so what you have is not a path yet. It is a description of every path of this shape, which wend calls a *path expression*:
 
 ```pycon
 >>> shard
 PathExpr('{root}/{split}/chunk_{idx:04d}.parquet')
 ```
 
-## Render it
+## Fill it in to name a file
 
-`render` substitutes values and returns a string. `resolve` returns a `pathlib.Path`.
+Give each gap a value, and you get a path. `render` returns it as a string, and `resolve` as a `pathlib.Path`:
 
 ```pycon
 >>> shard.render(root="data", split="train", idx=7)
@@ -37,7 +53,7 @@ PathExpr('{root}/{split}/chunk_{idx:04d}.parquet')
 PosixPath('data/train/chunk_0007.parquet')
 ```
 
-Each value is checked against its declaration first:
+A value that doesn't suit its gap is refused here, before it can become the name of a file:
 
 ```pycon
 >>> shard.render(root="data", split="train", idx="7")
@@ -46,9 +62,9 @@ Traceback (most recent call last):
 wend.errors.InvalidBindingError: idx='7': expected int
 ```
 
-## Match a path back
+## Hold it against a name to get the values back
 
-`match` reads the values back out of a path. It returns a `Match`, a read-only mapping of names to typed values, or `None` when the expression does not describe the path.
+The same description works in the other direction. `match` takes a path and says what each gap must have held:
 
 ```pycon
 >>> m = shard.match("data/test/chunk_0042.parquet")
@@ -56,15 +72,18 @@ wend.errors.InvalidBindingError: idx='7': expected int
 Match('data/test/chunk_0042.parquet', {'root': 'data', 'split': 'test', 'idx': 42})
 >>> m["idx"]
 42
+```
+
+`idx` comes back as the integer 42, not the text `"0042"`, because you declared it as one. If the path isn't of this shape, the answer is `None`. Here, `val` is not one of the splits:
+
+```pycon
 >>> print(shard.match("data/val/chunk_0042.parquet"))
 None
 ```
 
-`val` is not one of the declared splits, so the second path has no match.
-
 ## Find the files that exist
 
-First create a small tree: four chunks, a `notes.txt` and a `val/` directory.
+Now make the dataset from the top of the page, with two files that don't belong to it:
 
 ```python
 from pathlib import Path
@@ -82,7 +101,7 @@ for name in [
     path.touch()
 ```
 
-`glob` walks the tree along the expression's structure and yields a `Match` for each path the expression describes:
+`glob` searches the disk for every file the description fits. You don't write a search pattern, and each result already has its values:
 
 ```pycon
 >>> for m in shard.glob(root="data"):
@@ -93,7 +112,11 @@ train 1 data/train/chunk_0001.parquet
 train 3 data/train/chunk_0003.parquet
 ```
 
-`notes.txt` and `val/chunk_0000.parquet` do not fit the expression, so they are not yielded. Bindings given to `glob` fix parameters before the walk, so the next call lists only `data/train`. Comparing what exists with what should exist finds a gap:
+`notes.txt` and the `val` directory are passed over, for the same reason that `match` returned `None`.
+
+## Notice what is missing
+
+The files can't tell you how many there should have been. You have to know that from somewhere, such as the job that wrote them. Say it wrote four chunks of training data, 0 to 3. Since `idx` is a number, the rest is arithmetic:
 
 ```pycon
 >>> found = {m["idx"] for m in shard.glob(root="data", split="train")}
@@ -101,34 +124,36 @@ train 3 data/train/chunk_0003.parquet
 [2]
 ```
 
-## Operate on it without values
+Giving `split` to `glob` fills that gap before the search, so only `data/train` is listed.
 
-Path operations work on the expression itself, with no values bound.
+## Name a second file from the first
+
+Say each chunk has a JSON file of metadata beside it. Its name differs only in the suffix, so describe it from the first, as you would with a `pathlib.Path`:
 
 ```pycon
->>> shard.parent
-PathExpr('{root}/{split}')
 >>> meta = shard.with_suffix(".json")
 >>> meta
 PathExpr('{root}/{split}/chunk_{idx:04d}.json')
 ```
 
-A `Match` is a mapping, so the values read from one path render another:
+The gaps are still open. The values read from one file's name can fill in the other's:
 
 ```pycon
 >>> meta.render(shard.match("data/train/chunk_0003.parquet"))
 'data/train/chunk_0003.json'
 ```
 
-## Check a condition
+## Refuse to go on without a file
 
-`render` never looks at the filesystem. An expression can declare what must be true of its path when the path is used, and `check` tests that against the filesystem.
+So far only `glob` has looked at the disk. `render` will happily name a file that doesn't exist, which is what you want when you are about to write it. When you are about to *read* it, say so in the description:
 
 ```python
 from wend import Exists, File
 
 stored = shard.requires(File, Exists)
 ```
+
+`check` fills in the gaps, looks at the disk, and returns the path only if what you required is true:
 
 ```pycon
 >>> stored.check(root="data", split="train", idx=1)
@@ -139,13 +164,14 @@ Traceback (most recent call last):
 wend.errors.MissingPathError: 'data/train/chunk_0002.parquet' does not exist (required: Exists)
 ```
 
-`MissingPathError` is also a `FileNotFoundError`, so existing `except FileNotFoundError` handlers catch it.
+`MissingPathError` is also a `FileNotFoundError`, so code that already catches that will catch this.
 
-## Next
+## What you have now
 
-- [Tutorial: a partitioned dataset](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>): describe a whole dataset once, and find two mistakes that would lose data before the job runs.
-- [How wend works](<https://lmmx.github.io/wend/concepts/index.md>): the idea behind these operations, and what else an expression can do.
-- [Parameters](<https://lmmx.github.io/wend/concepts/parameters/index.md>): the four kinds of parameter, and why `split` cannot be bound to `../etc`.
-- [Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/index.md>): what happens when a path can be read more than one way.
-- [Effects](<https://lmmx.github.io/wend/concepts/effects/index.md>): conditions, and which operations touch the filesystem.
-- [API reference](<https://lmmx.github.io/wend/reference/index.md>).
+One description named the files, read their names, found them, showed which was missing, named their neighbours and guarded a read. If the layout changes, you change one line.
+
+From here:
+
+- [Taxi trips, lost and found](<https://lmmx.github.io/wend/tutorial/taxi-dataset/index.md>) is the next step up. Several jobs write one dataset, and the question is whether they get in each other's way.
+- [Why describe a path?](<https://lmmx.github.io/wend/concepts/index.md>) begins the explanation of how this works, one idea at a time.
+- [Find the missing shards](<https://lmmx.github.io/wend/guides/datasets/index.md>) takes this page's example to a full-sized dataset.

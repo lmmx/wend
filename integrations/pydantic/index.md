@@ -1,16 +1,20 @@
-# Pydantic
+# Check the paths in a Pydantic model
 
-`wend.pydantic` validates the path fields of a Pydantic model against an expression. A field accepts either a path, which must match the expression, or the bindings to render one. This page needs Python 3.14 and the `pydantic` extra:
+A job is described by a small config: which file to read, which to write. Pydantic can tell you that both are paths. It can't tell you that the output has the wrong name for your dataset, or which split and number that name stands for. You find that out later, from the job.
+
+`PathOf` gives a field a layout to fit. A path that doesn't fit is a validation error like any other, reported with the rest before the job begins.
+
+You need Python 3.14 and the `pydantic` extra:
 
 ```sh
 pip install "wend[pydantic]"
 ```
 
-The examples build on each other: run them in order, in an empty directory.
+Run the examples in order, in an empty directory. If `Param` and `T` are new to you, the [quickstart](<https://lmmx.github.io/wend/getting-started/quickstart/index.md>) introduces them. `Segment` is a gap for one name, here with a list of the names allowed, and `counter` writes numbered names such as `shard_003.parquet`.
 
-## A model with path fields
+## Give each field its layout
 
-A job reads one day's raw file, writes one shard, and reads a configuration file. Create the files it reads:
+Start with the files the job will read:
 
 ```python
 from pathlib import Path
@@ -19,8 +23,6 @@ Path("data/raw").mkdir(parents=True)
 Path("data/raw/mon.csv").write_text("id,value\n1,3\n")
 Path("job.toml").write_text("workers = 4\n")
 ```
-
-Declare the layouts, then annotate each field with `PathOf` and the expression it must fit:
 
 ```python
 from typing import Annotated
@@ -43,11 +45,11 @@ class Job(BaseModel):
     config: Annotated[Path, File, Exists]
 ```
 
-- `src` must match `raw`, and then be an existing file, because the expression requires `File` and `Exists`.
-- `dst` must match `shard`. Its type is `Match`, so the validated value is the path together with its bindings.
-- `config` has no layout. The conditions `File` and `Exists` are validators on their own.
+- `src` has to fit the layout `raw`. Since that also requires `File` and `Exists`, it has to be there.
+- `dst` has to fit `shard`. Its type is `Match`, so you will get the values as well as the path.
+- `config` can be called anything, and must be an existing file. Conditions work on their own.
 
-## A path as input
+## Give a path, and get its values
 
 ```pycon
 >>> job = Job(src="data/raw/mon.csv", dst="data/test/shard_007.parquet", config="job.toml")
@@ -59,11 +61,11 @@ Match('data/test/shard_007.parquet', {'root': 'data', 'split': 'test', 'idx': 7}
 7
 ```
 
-A path given as input must have exactly one reading by the expression. After it matches, the expression's preconditions (its `requires`) are checked against the filesystem with the bindings read from the path.
+`dst` arrived as text, and the split and number were read out of it. The path must have [exactly one reading](<https://lmmx.github.io/wend/concepts/matching/#ambiguity-is-an-error>).
 
-## Bindings as input
+## Or give the values, and get a path
 
-Anything that is not a path is taken as bindings: a mapping, or an object such as another model or a dataclass (`wend.bindings`). The path is rendered through the expression when the model is validated, and defaults apply as they do in `render`:
+People would often rather write the split and number, and leave the name to the layout. The same fields accept that. Anything that isn't a path is taken as values: a mapping, a dataclass or another model.
 
 ```pycon
 >>> job = Job(
@@ -77,9 +79,11 @@ PosixPath('data/raw/mon.csv')
 Match('data/train/shard_003.parquet', {'root': 'data', 'split': 'train', 'idx': 3})
 ```
 
-## The field's type
+Defaults apply here, as they do in `render`.
 
-The field's type decides the validated value: `Path` (or another `PurePath` class), `str`, or `Match`. In JSON every one of them is the path string, and the JSON schema records the expression's pattern:
+## What goes in the JSON
+
+You choose what a field holds with its type: a `Path`, a `str` or a `Match`. In JSON they are all written as the path. The schema records the layout, for whoever has to write the config:
 
 ```pycon
 >>> job.model_dump_json()
@@ -88,31 +92,9 @@ The field's type decides the validated value: `Path` (or another `PurePath` clas
 {'format': 'path', 'title': 'Dst', 'type': 'string', 'x-wend-pattern': '{root}/{split}/shard_{idx:03d}.parquet'}
 ```
 
-## Conditions as validators
+## Read the errors
 
-wend's conditions validate a path field without `PathOf`, and without importing `wend.pydantic`: `Annotated[Path, File, Exists]` accepts what Pydantic's `FilePath` accepts. `Under` works with a base that has no parameters:
-
-```pycon
->>> from wend import Under
->>> class Export(BaseModel):
-...     out: Annotated[Path, Under(P("/data/exports"))]
->>> Export(out="/data/exports/2026-10")
-Export(out=PosixPath('/data/exports/2026-10'))
-```
-
-A base with parameters needs bindings, so it is declared on an expression, and the field is annotated with `PathOf(expr)`. Annotating the field with it directly raises `TypeError` when the class is defined:
-
-```pycon
->>> class Upload(BaseModel):
-...     path: Annotated[Path, Under(P(root))]
-Traceback (most recent call last):
-  ...
-TypeError: Under('{root}') needs bindings for ['root']: declare it on an expression and annotate the field with PathOf(expr)
-```
-
-## Invalid input
-
-Invalid input raises a Pydantic `ValidationError`, with one error for each field that fails. The error type says what failed: `wend_no_match`, `wend_ambiguous`, `wend_render` (bindings that do not render) or `wend_condition`.
+Three things are wrong with this one, and all three are reported:
 
 ```pycon
 >>> from pydantic import ValidationError
@@ -129,7 +111,7 @@ config
   'data' is not a regular file (required: File) [type=wend_condition, input_value='data', input_type=str]
 ```
 
-Bindings that do not render report the same error as `render`:
+The `type` tells them apart: `wend_no_match` for a path that doesn't fit, `wend_ambiguous` for one that fits in more than one way, `wend_condition` for a condition that failed, and `wend_render` for values that don't make a path:
 
 ```pycon
 >>> try:
@@ -143,7 +125,7 @@ Bindings that do not render report the same error as `render`:
 wend_render Missing bindings: ['idx']
 ```
 
-A path that the expression reads in more than one way is rejected, and the message lists the readings:
+A name is ambiguous when the layout doesn't say where one value ends and the next begins. In `tool-1.0.tar.gz`, the last part could be `gz` or `tar.gz`:
 
 ```pycon
 >>> stem, ext = Param("stem"), Param("ext")
@@ -156,11 +138,40 @@ A path that the expression reads in more than one way is rejected, and the messa
 wend_ambiguous
 ```
 
-Checking conditions reads the filesystem, so validating a model with conditions is an effect. The checks describe the filesystem at the moment of validation ([Effects](<https://lmmx.github.io/wend/concepts/effects/#checks-are-point-in-time>)).
+Checking `Exists` reads the disk. So creating such a model can fail on one machine and work on another, and it tells you about [the moment it was created](<https://lmmx.github.io/wend/concepts/effects/#checks-are-point-in-time>).
 
-## See also
+## Keep a path inside a directory
 
-- [Settings and anchors](<https://lmmx.github.io/wend/guides/settings/index.md>): a Pydantic model as a source of bindings.
-- [Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/index.md>): what a reading is, and when a path has more than one.
-- [Effects](<https://lmmx.github.io/wend/concepts/effects/index.md>): the conditions.
-- API reference: `wend.pydantic`, `PathOf`, `Match`.
+Fitting a layout is not the same as being in the right place. `raw` begins with an open `root`, so `../../etc/raw/x.csv` fits it. If the config comes from someone you don't trust, also say where the path must be. `Under` does that, and works on its own when its base is fixed:
+
+```pycon
+>>> from wend import Under
+>>> class Export(BaseModel):
+...     out: Annotated[Path, Under(P("/data/exports"))]
+>>> Export(out="/data/exports/2026-10")
+Export(out=PosixPath('/data/exports/2026-10'))
+```
+
+If the base has a gap in it, such as `root`, a bare field has no value to put there. `PathOf` has, because it reads `root` from the path it is given. So declare `Under` on the expression and use that:
+
+```pycon
+>>> class Upload(BaseModel):
+...     path: Annotated[Path, PathOf(raw.bind(root="data").requires(Under("data")))]
+>>> Upload(path="data/raw/mon.csv")
+Upload(path=PosixPath('data/raw/mon.csv'))
+```
+
+Put it on the field alone, and you are told when the class is defined:
+
+```pycon
+>>> class Upload(BaseModel):
+...     path: Annotated[Path, Under(P(root))]
+Traceback (most recent call last):
+  ...
+TypeError: Under('{root}') needs bindings for ['root']: declare it on an expression and annotate the field with PathOf(expr)
+```
+
+## Where this leads
+
+- [Configure an application's paths](<https://lmmx.github.io/wend/guides/settings/index.md>) goes the other way, and fills in paths *from* a model.
+- API reference: `wend.pydantic`, `PathOf`, `Match`, `wend.bindings`.

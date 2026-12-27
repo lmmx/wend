@@ -1,6 +1,6 @@
-# Project history
+# How the design was worked out
 
-wend's design decisions are recorded in a development journal: dated Markdown files in [`docs/journal/`](<https://github.com/lmmx/wend/tree/master/docs/journal>) of the repository. Each entry covers one piece of work and records what was built, the decisions behind it and what was measured, so that the next change starts from the reasons. The format is described in [`docs/JOURNAL.md`](<https://github.com/lmmx/wend/blob/master/docs/JOURNAL.md>).
+When you wonder why wend refuses something, or doesn't do something you expected, the answer is often in its development journal: dated files in [`docs/journal/`](<https://github.com/lmmx/wend/tree/master/docs/journal>), written as each piece of work was done. An entry says what was built, what was decided and why, what was measured, and what turned out to be wrong. This page lists them. The format is described in [`docs/JOURNAL.md`](<https://github.com/lmmx/wend/blob/master/docs/JOURNAL.md>).
 
 Claims in an entry carry a label:
 
@@ -12,7 +12,7 @@ Claims in an entry carry a label:
 
 ## Where to start
 
-The [trajectory entry](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-trajectory-40.md>) tells the story from the [Future Paths](<https://cog.spin.systems/future-paths>) essays to the rebuilt library, and is written to be read first. [Future Paths and wend](<https://lmmx.github.io/wend/background/future-paths/index.md>) gives the same mapping, brought up to date.
+The [trajectory entry](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-trajectory-40.md>) tells the story from the [Future Paths](<https://cog.spin.systems/future-paths>) essays to the rebuilt library, and is written to be read first. [From the Future Paths essays to wend](<https://lmmx.github.io/wend/background/future-paths/index.md>) is a shorter account, brought up to date.
 
 ## The rebuild
 
@@ -45,5 +45,6 @@ These entries record the features built on the normal form, one entry per piece 
 | [Documentation site](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-docs-site-78.md>) | how this site is built, checked and published |
 | [Taxi tutorial](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-taxi-tutorial.md>) | what the tutorial measures, what its review refuted, and what the example cannot do |
 | [Editorial principles](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-editorial-principles.md>) | how to judge an explanation: a study of mibz2's writing, eleven principles with a test for each, and trials on this site |
+| [Editorial redesign](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-editorial-redesign.md>) | what an audit of this site found, how it is arranged now, what three fresh readers tripped over, and what is still wrong |
 
 The number at the end of a file name, where there is one, is the issue or pull request the entry belongs to.

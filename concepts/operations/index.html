@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Path operations on expressions: which are computed from structure, which wait for bindings, and which are rejected when the expression is built.">
+        <meta name="description" content="Take the parent, suffix or name of a path that isn't filled in yet: when the answer is known at once, when it has to wait for a value, and when it can never be right.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -21,10 +21,10 @@
         
       
       
-        <link rel="prev" href="../parameters/">
+        <link rel="prev" href="../matching/">
       
       
-        <link rel="next" href="../matching/">
+        <link rel="next" href="../relations/">
       
       
         
@@ -35,7 +35,7 @@
     
     
       
-        <title>Operations - wend</title>
+        <title>Changing a path before it has values - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Operations
+              Changing a path before it has values
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -412,24 +488,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -440,29 +498,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
@@ -470,11 +521,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -491,7 +567,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -518,7 +594,34 @@
   <span class="md-ellipsis">
     
   
-  Parameters
+  What a value may do to a path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../matching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From values to a path, and back
 
     
   </span>
@@ -554,7 +657,7 @@
   <span class="md-ellipsis">
     
   
-  Operations
+  Changing a path before it has values
 
     
   </span>
@@ -571,7 +674,7 @@
   <span class="md-ellipsis">
     
   
-  Operations
+  Changing a path before it has values
 
     
   </span>
@@ -600,7 +703,7 @@
   <a href="#static-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Static operations
+        When the answer is already settled
       </span>
     </span>
   </a>
@@ -611,7 +714,7 @@
   <a href="#deferred-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Deferred operations
+        When the answer depends on a value
       </span>
     </span>
   </a>
@@ -622,7 +725,7 @@
   <a href="#rejected-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Rejected operations
+        When no value could make it right
       </span>
     </span>
   </a>
@@ -633,7 +736,7 @@
   <a href="#bind-is-partial-evaluation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>bind</code> is partial evaluation
+        Filling in some of the gaps
       </span>
     </span>
   </a>
@@ -644,7 +747,7 @@
   <a href="#render-equals-the-pathlib-computation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>render</code> equals the pathlib computation
+        The result is what pathlib would have given
       </span>
     </span>
   </a>
@@ -652,10 +755,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reference" class="md-nav__link">
+  <a href="#what-this-leaves-open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reference
+        What this leaves open
       </span>
     </span>
   </a>
@@ -678,33 +781,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../matching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rendering and matching
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../relations/" class="md-nav__link">
         
   
@@ -712,7 +788,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -739,7 +815,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -767,20 +897,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -834,7 +950,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -861,7 +1004,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -888,34 +1031,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -942,7 +1058,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -969,7 +1112,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -981,66 +1124,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -1056,7 +1139,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1083,7 +1166,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1112,10 +1195,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1123,17 +1202,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1144,12 +1223,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1160,85 +1239,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1256,6 +1275,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1302,14 +1483,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1383,168 +1564,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1599,15 +1618,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1616,12 +1626,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1630,17 +1634,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1651,12 +1655,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1675,7 +1679,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1702,7 +1706,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1731,14 +1735,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1746,17 +1742,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1767,12 +1763,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1910,7 +1906,7 @@
   <a href="#static-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Static operations
+        When the answer is already settled
       </span>
     </span>
   </a>
@@ -1921,7 +1917,7 @@
   <a href="#deferred-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Deferred operations
+        When the answer depends on a value
       </span>
     </span>
   </a>
@@ -1932,7 +1928,7 @@
   <a href="#rejected-operations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Rejected operations
+        When no value could make it right
       </span>
     </span>
   </a>
@@ -1943,7 +1939,7 @@
   <a href="#bind-is-partial-evaluation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>bind</code> is partial evaluation
+        Filling in some of the gaps
       </span>
     </span>
   </a>
@@ -1954,7 +1950,7 @@
   <a href="#render-equals-the-pathlib-computation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>render</code> equals the pathlib computation
+        The result is what pathlib would have given
       </span>
     </span>
   </a>
@@ -1962,10 +1958,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reference" class="md-nav__link">
+  <a href="#what-this-leaves-open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reference
+        What this leaves open
       </span>
     </span>
   </a>
@@ -2002,40 +1998,29 @@
   
 
 
-<h1 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h1>
+<h1 id="changing-a-path-before-it-has-values">Changing a path before it has values<a class="headerlink" href="#changing-a-path-before-it-has-values" title="Permanent link">&para;</a></h1>
+<p>Beside every chunk of a dataset you want a metadata file: same directory, same name, but <code>.json</code>. With a
+finished path you would write <code>path.with_suffix(".json")</code>, once for each chunk. An expression has the same
+method, and one call covers every chunk:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Param</span><span class="p">,</span> <span class="n">SubPath</span><span class="p">,</span> <span class="n">T</span>
 
-<span class="n">root</span><span class="p">,</span> <span class="n">split</span><span class="p">,</span> <span class="n">rel</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"root"</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"split"</span><span class="p">),</span> <span class="n">SubPath</span><span class="p">(</span><span class="s2">"rel"</span><span class="p">)</span>
+<span class="n">root</span><span class="p">,</span> <span class="n">split</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"root"</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"split"</span><span class="p">)</span>
 <span class="n">idx</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"idx"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
 
 <span class="n">shard</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">split</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"chunk_</span><span class="si">{</span><span class="n">idx</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">)</span>
-<span class="n">source</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">rel</span>
 </code></pre></div>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">parent</span>
-<span class="go">PathExpr('{root}/{split}')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
 <span class="go">PathExpr('{root}/{split}/chunk_{idx:04d}.json')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">parent</span>
-<span class="go">PathExpr('parent({root}/{rel...})')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">parent</span>
+<span class="go">PathExpr('{root}/{split}')</span>
 </code></pre></div>
-<p><code>shard</code>'s last segment is known from its structure, so its parent and its suffix are
-computed with no values bound. <code>source</code> ends in a sub-path of zero or more segments, so
-its parent depends on the value of <code>rel</code>, and the operation waits for it.</p>
-<p>Every operation is one of three kinds: static, deferred or rejected.</p>
-<h2 id="static-operations">Static operations<a class="headerlink" href="#static-operations" title="Permanent link">&para;</a></h2>
-<p>A static operation is computed from the structure, without bindings:</p>
-<ul>
-<li><code>parent</code>, <code>name</code> and <code>with_name</code> of an expression whose last part is a segment;</li>
-<li><code>stem</code>, <code>suffix</code> and <code>with_suffix</code>, when the last dot of that segment is in literal
-  text, no field after it can contain a dot (an integer field cannot), and a character
-  other than a dot comes before it;</li>
-<li><code>relative_to</code> a structural prefix;</li>
-<li><code>bind</code>.</li>
-</ul>
+<p>This works because the answer doesn't depend on the values. Whatever the split and the number are, the
+name ends in <code>.parquet</code> and the directory is <code>{root}/{split}</code>. That isn't always so. The question for
+this chapter is what happens when it isn't.</p>
+<h2 id="static-operations">When the answer is already settled<a class="headerlink" href="#static-operations" title="Permanent link">&para;</a></h2>
+<p>If the fixed parts of an expression decide the answer, wend works it out there and then:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">name</span>
 <span class="go">Text('chunk_{idx:04d}.parquet')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">stem</span>
-<span class="go">Text('chunk_{idx:04d}')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">suffix</span>
 <span class="go">Text('.parquet')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"index.json"</span><span class="p">)</span>
@@ -2053,38 +2038,40 @@ its parent depends on the value of <code>rel</code>, and the operation waits for
 
   
       property
-  " href="../../reference/api/wend/#wend.PathExpr.stem"><code>stem</code></a> and
-<a class="autorefs autorefs-internal" title="            suffix
+  " href="../../reference/api/wend/#wend.PathExpr.stem"><code>stem</code></a> and <a class="autorefs autorefs-internal" title="            suffix
 
 
   
       property
-  " href="../../reference/api/wend/#wend.PathExpr.suffix"><code>suffix</code></a> are strings, so they return a <a class="autorefs autorefs-internal" title="            wend.Text
+  " href="../../reference/api/wend/#wend.PathExpr.suffix"><code>suffix</code></a> are pieces
+of text and not paths, so they come back as <a class="autorefs autorefs-internal" title="            wend.Text
 
 
   
       dataclass
-  " href="../../reference/api/wend/#wend.Text"><code>Text</code></a>: a
-symbolic string with its own <code>render</code>.</p>
-<p>A static operation can remove parameters. <code>shard.parent.parent</code> is <code>{root}</code>: the value of
-<code>split</code> does not change it, so the result has no <code>split</code> and needs no binding for it.</p>
+  " href="../../reference/api/wend/#wend.Text"><code>Text</code></a>, which has gaps and a <code>render</code> of its own.</p>
+<p>A gap can drop out altogether. The grandparent of a chunk is <code>{root}</code>, whichever split it was in, so the
+result no longer asks for one:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span>
 <span class="go">PathExpr('{root}')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
 <span class="go">'data'</span>
 </code></pre></div>
-<h2 id="deferred-operations">Deferred operations<a class="headerlink" href="#deferred-operations" title="Permanent link">&para;</a></h2>
-<p>A deferred operation depends on values that are not bound yet. It is recorded in the
-expression, shown in the pattern as a call, and evaluated with pathlib once its inputs are
-bound:</p>
+<h2 id="deferred-operations">When the answer depends on a value<a class="headerlink" href="#deferred-operations" title="Permanent link">&para;</a></h2>
+<p>Take a path that ends in a <a class="autorefs autorefs-internal" title="            wend.SubPath" href="../../reference/api/wend/#wend.SubPath"><code>SubPath</code></a>, which may be any number of directories:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">source</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">SubPath</span><span class="p">(</span><span class="s2">"rel"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">parent</span>
+<span class="go">PathExpr('parent({root}/{rel...})')</span>
+</code></pre></div>
+<p>What is its parent? If <code>rel</code> is <code>a/b</code>, it is <code>{root}/a</code>. If <code>rel</code> is empty, the path is the root itself, and
+its parent is somewhere <em>above</em> it. There is no single answer yet, so wend writes down the question. You can
+see it in the pattern, as a call. It is answered by <code>pathlib</code> once the values are there:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"/srv"</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="s2">"a/b"</span><span class="p">)</span>
 <span class="go">'/srv/a'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">source</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"/srv"</span><span class="p">,</span> <span class="n">rel</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
 <span class="go">'/'</span>
 </code></pre></div>
-<p>With <code>rel=""</code> the path is <code>/srv</code>, so its parent is <code>/</code>, as pathlib computes it.</p>
-<p>The suffix of a free-form string field is deferred too, since the value can contain a
-dot:</p>
+<p>Suffixes have the same subtlety, and it is easy to miss. A free-text name may bring its own dots:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">name</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">upload</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"uploads"</span> <span class="o">/</span> <span class="n">name</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">upload</span><span class="o">.</span><span class="n">suffix</span>
@@ -2092,72 +2079,67 @@ dot:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">upload</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"photo.tar.gz"</span><span class="p">)</span>
 <span class="go">'.gz'</span>
 </code></pre></div>
-<p>The suffix of <code>{name}.csv</code> is deferred for a similar reason. With <code>name=""</code> the segment
-is <code>.csv</code>, a hidden file whose suffix is <code>""</code>:</p>
+<p>Even <code>{name}.csv</code> has to wait, although it looks settled. If the name is empty the file is called <code>.csv</code>, a
+hidden file with no suffix at all. Put any fixed text in front and the doubt goes:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">))</span><span class="o">.</span><span class="n">suffix</span>
 <span class="go">Text('{suffix({root}/{name}.csv)}')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"report_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">))</span><span class="o">.</span><span class="n">suffix</span>
 <span class="go">Text('.csv')</span>
 </code></pre></div>
-<p>An expression that starts with a deferred operation cannot be matched against a path
-until its parameters are bound (<a href="../matching/#not-invertible">Rendering and matching</a>).</p>
-<h2 id="rejected-operations">Rejected operations<a class="headerlink" href="#rejected-operations" title="Permanent link">&para;</a></h2>
-<p>An operation that is invalid for every binding raises
-<a class="autorefs autorefs-internal" title="            PathOperationError" href="../../reference/api/errors/#wend.errors.PathOperationError"><code>PathOperationError</code></a> when the expression is built. It is a
-<code>ValueError</code>, as pathlib's error for the same operation is.</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">P</span>
+<p>You can usually ignore whether an operation was settled or left for later, since the rendered path is the
+same. It matters when you want to read a path back, because an expression that <em>starts</em> with an unanswered
+question <a href="../matching/#not-invertible">can't be matched</a> until you bind its parameters.</p>
+<h2 id="rejected-operations">When no value could make it right<a class="headerlink" href="#rejected-operations" title="Permanent link">&para;</a></h2>
+<p>Some requests are mistakes whatever the values. Those raise
+<a class="autorefs autorefs-internal" title="            PathOperationError" href="../../reference/api/errors/#wend.errors.PathOperationError"><code>PathOperationError</code></a> on the line that makes them, and not later when the first
+path is rendered:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">"json"</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">wend.errors.PathOperationError</span>: <span class="n">Invalid suffix 'json'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">P</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">P</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.PathOperationError</span>: <span class="n">'/' has an empty name</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">"json"</span><span class="p">)</span>
-<span class="gt">Traceback (most recent call last):</span>
-<span class="w">  </span><span class="c">...</span>
-<span class="gr">wend.errors.PathOperationError</span>: <span class="n">Invalid suffix 'json'</span>
 </code></pre></div>
-<h2 id="bind-is-partial-evaluation"><code>bind</code> is partial evaluation<a class="headerlink" href="#bind-is-partial-evaluation" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            bind" href="../../reference/api/wend/#wend.PathExpr.bind"><code>bind</code></a> substitutes some parameters and folds what becomes static.
-The others stay free.</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
+<p>It is a <code>ValueError</code>, as <code>pathlib</code>'s own error is.</p>
+<h2 id="bind-is-partial-evaluation">Filling in some of the gaps<a class="headerlink" href="#bind-is-partial-evaluation" title="Permanent link">&para;</a></h2>
+<p>A job usually knows some values from the start, such as the root directory, and gets the rest as it goes.
+<a class="autorefs autorefs-internal" title="            bind" href="../../reference/api/wend/#wend.PathExpr.bind"><code>bind</code></a> fills in the ones you have and leaves the others open:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">here</span> <span class="o">=</span> <span class="n">shard</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">here</span>
 <span class="go">PathExpr('data/{split}/chunk_{idx:04d}.parquet')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">is_static</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">here</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">is_static</span>
 <span class="go">True</span>
 </code></pre></div>
-<p>A value can also be an expression, which places the path under another one, or a
-<code>Param</code>, which renames:</p>
+<p>What you put in a gap can itself have gaps. Binding the root to another expression moves the whole layout
+under it, and binding a parameter to a new one renames it:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">P</span><span class="p">(</span><span class="s2">"/mnt"</span><span class="p">)</span> <span class="o">/</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"user"</span><span class="p">))</span>
 <span class="go">PathExpr('/mnt/{user}/{split}/chunk_{idx:04d}.parquet')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">split</span><span class="o">=</span><span class="n">Param</span><span class="p">(</span><span class="s2">"part"</span><span class="p">))</span>
 <span class="go">PathExpr('{root}/{part}/chunk_{idx:04d}.parquet')</span>
 </code></pre></div>
-<p><code>bind</code> does not apply defaults (<a href="../parameters/#type-choices-and-default">Parameters</a>).</p>
-<h2 id="render-equals-the-pathlib-computation"><code>render</code> equals the pathlib computation<a class="headerlink" href="#render-equals-the-pathlib-computation" title="Permanent link">&para;</a></h2>
-<p>For every binding that an expression and its sub-expressions accept, <code>render</code> returns the
-path that the eager pathlib computation of the same operations returns, applied to the
-formatted strings:</p>
+<h2 id="render-equals-the-pathlib-computation">The result is what pathlib would have given<a class="headerlink" href="#render-equals-the-pathlib-computation" title="Permanent link">&para;</a></h2>
+<p>Settled now or left for later, an operation has to give the right path in the end. The standard is
+<code>pathlib</code>: fill in the values first, do the same operations on the finished path, and you must get the same
+result.</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PurePosixPath</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span> <span class="o">=</span> <span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">meta</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="go">'train/chunk_0003.json'</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">eager</span> <span class="o">=</span> <span class="n">PurePosixPath</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"train"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"chunk_</span><span class="si">{</span><span class="mi">3</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">str</span><span class="p">(</span><span class="n">eager</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="s2">"data"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">finished</span> <span class="o">=</span> <span class="n">PurePosixPath</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"train"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"chunk_</span><span class="si">{</span><span class="mi">3</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">str</span><span class="p">(</span><span class="n">finished</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="s2">"data"</span><span class="p">))</span>
 <span class="go">'train/chunk_0003.json'</span>
 </code></pre></div>
-<p>A binding that would make pathlib change the path's structure without an error is
-rejected with <a class="autorefs autorefs-internal" title="            InvalidBindingError" href="../../reference/api/errors/#wend.errors.InvalidBindingError"><code>InvalidBindingError</code></a>:</p>
-<ul>
-<li>a separator inside a segment;</li>
-<li>an empty segment, or a <code>.</code> segment;</li>
-<li>an escaping <code>..</code>;</li>
-<li>a value that violates a declared type or choices.</li>
-</ul>
-<p>Evaluation is non-strict. A part of an expression that an operation discards, such as the
-segment <code>parent</code> drops or everything before an absolute join, need not be evaluated, so a
-value bound only to that part may go unchecked. This is the one case where <code>render</code> can
-return a path for a binding that the eager computation rejects.</p>
-<h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a class="autorefs autorefs-internal" title="            wend.PathExpr
+<p>wend is stricter in one way: it refuses a value that would change the path's <em>structure</em> where <code>pathlib</code>
+would carry on, such as a <code>/</code> inside a name, an empty name, or a <code>..</code> that climbs out.</p>
+<p>And it has one blind spot. If an operation throws part of a path away, a bad value for that part may never be
+looked at. After <code>.parent</code> has dropped the file's name, nobody checks the number that would have gone in it.</p>
+<h2 id="what-this-leaves-open">What this leaves open<a class="headerlink" href="#what-this-leaves-open" title="Permanent link">&para;</a></h2>
+<p><code>shard</code> and its <code>.json</code> neighbour are now two separate expressions. If the dataset moves, both have to be
+changed, unless the second remembers that it came from the first. It does, and <a href="../relations/">Paths that move
+together</a> shows what that is good for.</p>
+<p><em>Reference:</em> <a class="autorefs autorefs-internal" title="            wend.PathExpr
 
 
   
@@ -2168,11 +2150,11 @@ return a path for a binding that the eager computation rejects.</p>
   
       dataclass
   " href="../../reference/api/wend/#wend.Text"><code>Text</code></a>,
-  <a class="autorefs autorefs-internal" title="            PathOperationError" href="../../reference/api/errors/#wend.errors.PathOperationError"><code>PathOperationError</code></a></li>
-<li><a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#5-operations">SEMANTICS.md §5</a>
-  (operations) and <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#6-the-reference-value-and-wends-obligations">§6</a>
-  (the reference value and wend's obligations)</li>
-</ul>
+<a class="autorefs autorefs-internal" title="            PathOperationError" href="../../reference/api/errors/#wend.errors.PathOperationError"><code>PathOperationError</code></a>, and SEMANTICS.md
+<a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#5-operations">§5</a> (operations, with the exact
+rules for when each is settled) and
+<a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#6-the-reference-value-and-wends-obligations">§6</a>
+(what they must agree with).</p>
 
 
 
@@ -2215,7 +2197,7 @@ return a path for a binding that the eager computation rejects.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../parameters/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Parameters">
+          <a href="../matching/" class="md-footer__link md-footer__link--prev" aria-label="Previous: From values to a path, and back">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2225,20 +2207,20 @@ return a path for a binding that the eager computation rejects.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Parameters
+                From values to a path, and back
               </div>
             </div>
           </a>
         
         
           
-          <a href="../matching/" class="md-footer__link md-footer__link--next" aria-label="Next: Rendering and matching">
+          <a href="../relations/" class="md-footer__link md-footer__link--next" aria-label="Next: Paths that move together">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Rendering and matching
+                Paths that move together
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2304,7 +2286,7 @@ return a path for a binding that the eager computation rejects.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

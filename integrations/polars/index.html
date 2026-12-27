@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Render an expression for every row of a Polars DataFrame with resolve_frame: what it validates, what it lowers to Polars, what it refuses, and the fallback with compile().many.">
+        <meta name="description" content="Make a path for every row of a Polars DataFrame, with each row checked as render would check it: what is supported, what is refused, and what to use when it is.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -35,7 +35,7 @@
     
     
       
-        <title>Polars - wend</title>
+        <title>Make a path for every row of a DataFrame - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Polars
+              Make a path for every row of a DataFrame
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -410,24 +486,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -438,29 +496,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../concepts/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
@@ -468,11 +519,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -489,7 +565,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -516,34 +592,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -570,7 +619,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -597,7 +673,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -624,7 +700,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -649,32 +779,20 @@
       
   
   
+    
   
   
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
+  
     
     
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
           <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
@@ -695,7 +813,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_5">
               <span class="md-nav__icon md-icon"></span>
               
@@ -719,7 +837,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -746,7 +891,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -773,34 +918,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -827,7 +945,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -854,7 +999,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -866,68 +1011,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -943,7 +1026,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -979,7 +1062,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -996,7 +1079,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1025,29 +1108,7 @@
   <a href="#render-a-column-of-paths" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Render a column of paths
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#path-columns-are-normalised" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Path columns are normalised
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#missing-columns-take-defaults" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Missing columns take defaults
+        Make the column
       </span>
     </span>
   </a>
@@ -1058,10 +1119,38 @@
   <a href="#every-row-is-checked" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Every row is checked
+        One bad row stops it
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#path-columns-are-normalised" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Untidy roots, and missing columns
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Untidy roots, and missing columns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#missing-columns-take-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A gap with no column
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1069,7 +1158,7 @@
   <a href="#what-it-refuses" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it refuses
+        Columns it refuses, and what to do
       </span>
     </span>
   </a>
@@ -1077,10 +1166,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#inside-a-larger-query" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Inside a larger query
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-this-leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where this leads
       </span>
     </span>
   </a>
@@ -1112,10 +1212,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1123,17 +1219,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1144,12 +1240,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1160,85 +1256,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1256,6 +1292,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1302,14 +1500,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1383,168 +1581,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1599,15 +1635,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1616,12 +1643,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1630,17 +1651,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1651,12 +1672,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1675,7 +1696,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1702,7 +1723,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1731,14 +1752,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1746,17 +1759,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1767,12 +1780,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1910,29 +1923,7 @@
   <a href="#render-a-column-of-paths" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Render a column of paths
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#path-columns-are-normalised" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Path columns are normalised
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#missing-columns-take-defaults" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Missing columns take defaults
+        Make the column
       </span>
     </span>
   </a>
@@ -1943,10 +1934,38 @@
   <a href="#every-row-is-checked" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Every row is checked
+        One bad row stops it
       </span>
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#path-columns-are-normalised" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Untidy roots, and missing columns
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Untidy roots, and missing columns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#missing-columns-take-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A gap with no column
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1954,7 +1973,7 @@
   <a href="#what-it-refuses" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What it refuses
+        Columns it refuses, and what to do
       </span>
     </span>
   </a>
@@ -1962,10 +1981,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#inside-a-larger-query" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Inside a larger query
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-this-leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where this leads
       </span>
     </span>
   </a>
@@ -2002,19 +2032,16 @@
   
 
 
-<h1 id="polars">Polars<a class="headerlink" href="#polars" title="Permanent link">&para;</a></h1>
-<p><a class="autorefs autorefs-internal" title="            resolve_frame" href="../../reference/api/frame/#wend.frame.resolve_frame"><code>wend.frame.resolve_frame</code></a> renders one expression for every
-row of a Polars DataFrame whose columns are named after the expression's parameters. It
-checks every row with the same rules as <a class="autorefs autorefs-internal" title="            render" href="../../reference/api/wend/#wend.PathExpr.render"><code>render</code></a>, then builds
-the paths with Polars' own string operations. This page needs Python 3.14 and the
-<code>polars</code> extra:</p>
+<h1 id="make-a-path-for-every-row-of-a-dataframe">Make a path for every row of a DataFrame<a class="headerlink" href="#make-a-path-for-every-row-of-a-dataframe" title="Permanent link">&para;</a></h1>
+<p>You have a DataFrame with a row for each shard, and want a column with its path. In Polars you could join strings: a slash here, some
+zero-padding there. Then a null turns up, or a split called <code>val</code>, and the column has a plausible path to nowhere.</p>
+<p><a class="autorefs autorefs-internal" title="            resolve_frame" href="../../reference/api/frame/#wend.frame.resolve_frame"><code>resolve_frame</code></a> makes the column from an expression whose gaps have the columns' names. Every row is checked by the rules that
+<a class="autorefs autorefs-internal" title="            render" href="../../reference/api/wend/#wend.PathExpr.render"><code>render</code></a> uses, and the strings are then built by Polars.</p>
+<p>You need Python 3.14 and the <code>polars</code> extra:</p>
 <div class="language-sh highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"wend[polars]"</span>
 </code></pre></div>
-<p><code>resolve_frame</code> is one way to render many paths. A compiled renderer's <code>many</code> method
-renders any expression from rows of bindings, without Polars
-(<a href="../../guides/datasets/#render-every-expected-path">Datasets and shards</a>). The examples
-build on each other: run them in order.</p>
-<h2 id="render-a-column-of-paths">Render a column of paths<a class="headerlink" href="#render-a-column-of-paths" title="Permanent link">&para;</a></h2>
+<p>Run the examples in order.</p>
+<h2 id="render-a-column-of-paths">Make the column<a class="headerlink" href="#render-a-column-of-paths" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Param</span><span class="p">,</span> <span class="n">Segment</span><span class="p">,</span> <span class="n">counter</span>
@@ -2034,7 +2061,6 @@ build on each other: run them in order.</p>
     <span class="p">}</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><code>resolve_frame</code> returns a String Series named <code>path</code>, with one path per row:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">paths</span> <span class="o">=</span> <span class="n">resolve_frame</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">frame</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">paths</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">paths</span><span class="o">.</span><span class="n">dtype</span>
 <span class="go">('path', String)</span>
@@ -2045,37 +2071,15 @@ build on each other: run them in order.</p>
 <span class="go">/mnt/data/test/shard-00000-of-00002.parquet</span>
 <span class="go">/mnt/data/test/shard-00001-of-00002.parquet</span>
 </code></pre></div>
-<p>Each path is the one <code>render</code> returns for that row:</p>
+<p>Each is the path that <code>render</code> would give for the row:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">paths</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span> <span class="o">==</span> <span class="p">[</span><span class="n">shard</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">iter_rows</span><span class="p">(</span><span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">paths</span><span class="p">)</span><span class="o">.</span><span class="n">columns</span>
 <span class="go">['root', 'split', 'idx', 'total', 'path']</span>
 </code></pre></div>
-<p>A <code>LazyFrame</code> is accepted too. The result is collected.</p>
-<h2 id="path-columns-are-normalised">Path columns are normalised<a class="headerlink" href="#path-columns-are-normalised" title="Permanent link">&para;</a></h2>
-<p>A column at a path position, such as <code>root</code> here, is normalised as <code>render</code> normalises
-a path: <code>data/</code>, <code>./data</code> and <code>/mnt//data</code> become <code>data</code>, <code>data</code> and <code>/mnt/data</code>. A
-column whose values are all normalised already skips that work.</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">messy</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="s2">"root"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"data/"</span><span class="p">,</span> <span class="s2">"./data"</span><span class="p">,</span> <span class="s2">"/mnt//data"</span><span class="p">,</span> <span class="s2">"/mnt/./data"</span><span class="p">])</span>
-<span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">messy</span><span class="p">)</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span> <span class="o">==</span> <span class="n">paths</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
-<span class="go">True</span>
-</code></pre></div>
-<h2 id="missing-columns-take-defaults">Missing columns take defaults<a class="headerlink" href="#missing-columns-take-defaults" title="Permanent link">&para;</a></h2>
-<p>A parameter with no column takes its default on every row, as <code>render</code> does for a
-missing binding:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">total</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"total"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">sized_filename</span> <span class="o">=</span> <span class="n">counter</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="s2">"shard"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">of_total</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"-"</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">".parquet"</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span>
-<span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">sized</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">split</span> <span class="o">/</span> <span class="n">sized_filename</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">sized</span><span class="p">,</span> <span class="n">frame</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"total"</span><span class="p">))</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span> <span class="o">==</span> <span class="n">paths</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
-<span class="go">True</span>
-</code></pre></div>
-<h2 id="every-row-is-checked">Every row is checked<a class="headerlink" href="#every-row-is-checked" title="Permanent link">&para;</a></h2>
-<p>A value that <code>render</code> rejects raises the same exception class, with the number of the
-first row that fails. No paths are returned:</p>
+<p>You can pass a <code>LazyFrame</code> too. It is collected, because the rows have to be checked.</p>
+<h2 id="every-row-is-checked">One bad row stops it<a class="headerlink" href="#every-row-is-checked" title="Permanent link">&para;</a></h2>
+<p>If a row wouldn't render, you get the error and the number of the first bad row, and no paths:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">bad</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"train"</span><span class="p">,</span> <span class="s2">"val"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
@@ -2086,7 +2090,7 @@ first row that fails. No paths are returned:</p>
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.InvalidBindingError</span>: <span class="n">split='val': not one of {'test', 'train'}</span>
 </code></pre></div>
-<p>A null is always rejected, also where <code>render</code> would format <code>None</code> as text:</p>
+<p>A null is always refused. <code>render</code> would write the word <code>None</code> into the name, which is rarely what anyone wants from a column:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">P</span><span class="p">,</span> <span class="n">T</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">name</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">note</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"notes"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"note_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.txt"</span><span class="p">)</span>
@@ -2097,10 +2101,27 @@ first row that fails. No paths are returned:</p>
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.InvalidBindingError</span>: <span class="n">Row 1: name is null</span>
 </code></pre></div>
-<h2 id="what-it-refuses">What it refuses<a class="headerlink" href="#what-it-refuses" title="Permanent link">&para;</a></h2>
-<p>A lowering to Polars exists only where Polars reproduces <code>render</code> exactly. For anything
-else, <code>resolve_frame</code> raises <code>NotImplementedError</code>, which names the construct. Float
-columns are refused:</p>
+<h2 id="path-columns-are-normalised">Untidy roots, and missing columns<a class="headerlink" href="#path-columns-are-normalised" title="Permanent link">&para;</a></h2>
+<p>A column of directories is tidied as <code>pathlib</code> would tidy it, so <code>data/</code> and <code>./data</code> become <code>data</code>:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">messy</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="s2">"root"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"data/"</span><span class="p">,</span> <span class="s2">"./data"</span><span class="p">,</span> <span class="s2">"/mnt//data"</span><span class="p">,</span> <span class="s2">"/mnt/./data"</span><span class="p">])</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">messy</span><span class="p">)</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span> <span class="o">==</span> <span class="n">paths</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+<span class="go">True</span>
+</code></pre></div>
+<h3 id="missing-columns-take-defaults">A gap with no column<a class="headerlink" href="#missing-columns-take-defaults" title="Permanent link">&para;</a></h3>
+<p>It takes its default, on every row:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">total</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"total"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sized_filename</span> <span class="o">=</span> <span class="n">counter</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="s2">"shard"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">of_total</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="s2">"-"</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">".parquet"</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sized</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">split</span> <span class="o">/</span> <span class="n">sized_filename</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">sized</span><span class="p">,</span> <span class="n">frame</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"total"</span><span class="p">))</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span> <span class="o">==</span> <span class="n">paths</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+<span class="go">True</span>
+</code></pre></div>
+<h2 id="what-it-refuses">Columns it refuses, and what to do<a class="headerlink" href="#what-it-refuses" title="Permanent link">&para;</a></h2>
+<p>Polars and Python don't always write a value the same way. Dates and floats are two cases. Where wend can't be sure that Polars will give exactly what <code>render</code>
+gives, it raises <code>NotImplementedError</code> and says why:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">score</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"score"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">checkpoint</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"model-</span><span class="si">{</span><span class="n">score</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">.pt"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scores</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"root"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"runs"</span><span class="p">,</span> <span class="s2">"runs"</span><span class="p">],</span> <span class="s2">"score"</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.91234</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">]})</span>
@@ -2109,43 +2130,48 @@ columns are refused:</p>
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">NotImplementedError</span>: <span class="n">Column 'score' of type Float64 cannot be lowered to Polars exactly; use expr.compile().many(rows)</span>
 </code></pre></div>
-<p>So is <code>!r</code> on a string, which renders the value's repr:</p>
+<p>The same goes for a conversion such as <code>!r</code>, which asks for Python's own way of writing the value:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">quoted</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">.txt"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_frame</span><span class="p">(</span><span class="n">quoted</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"root"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"a"</span><span class="p">]}))</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">NotImplementedError</span>: <span class="n">{name!r} (!r on a string) cannot be lowered to Polars exactly; use expr.compile().many(rows)</span>
 </code></pre></div>
-<p>The fallback renders the same rows with the compiled renderer. <code>iter_rows(named=True)</code>
-gives one mapping per row:</p>
+<p>The compiled renderer covers these. It is plain Python, takes one mapping for each row, and gives the same paths as <code>render</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">checkpoint</span><span class="o">.</span><span class="n">compile</span><span class="p">()</span><span class="o">.</span><span class="n">many</span><span class="p">(</span><span class="n">scores</span><span class="o">.</span><span class="n">iter_rows</span><span class="p">(</span><span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
 <span class="go">['runs/model-0.912.pt', 'runs/model-0.800.pt']</span>
 </code></pre></div>
-<p>The <a class="autorefs autorefs-internal" href="../../reference/api/frame/#wend.frame"><code>wend.frame</code></a> docstring lists exactly what is lowered and what is
-refused. In outline:</p>
+<p>It does for dates too, which are written as Python writes them:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">daily</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"daily"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">Param</span><span class="p">(</span><span class="s1">'day'</span><span class="p">)</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">days</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"day"</span><span class="p">:</span> <span class="p">[</span><span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">daily</span><span class="o">.</span><span class="n">compile</span><span class="p">()</span><span class="o">.</span><span class="n">many</span><span class="p">(</span><span class="n">days</span><span class="o">.</span><span class="n">iter_rows</span><span class="p">(</span><span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+<span class="go">['daily/2026-01-01.parquet', 'daily/2026-01-02.parquet']</span>
+</code></pre></div>
+<p>In short:</p>
 <ul>
-<li><strong>Lowered:</strong> String, integer and Boolean columns; integer format specs in bases <code>d</code>,
-  <code>b</code>, <code>o</code>, <code>x</code> and <code>X</code>, with fill, alignment, sign, <code>#</code>, <code>0</code>, width and grouping;
-  string specs with fill, alignment, width and precision; and <code>parent</code>, <code>with_name</code>,
-  <code>with_stem</code>, <code>with_suffix</code> and joins applied to unbound paths.</li>
-<li><strong>Refused:</strong> floats and other column types; <code>!r</code> and <code>!a</code> on strings; format specs
-  that contain a parameter; <code>relative_to</code> on unbound paths; and a declared <code>type=</code> that
-  a column's values are not instances of.</li>
+<li><strong>Supported:</strong> columns of strings, integers and Booleans; the usual integer and string formats; and <code>parent</code>, <code>with_name</code>, <code>with_stem</code>,
+  <code>with_suffix</code> and joins that had to wait for a value.</li>
+<li><strong>Refused:</strong> floats, dates and other types; <code>!r</code> and <code>!a</code> on strings; a format that is itself a gap; <code>relative_to</code> when it has to wait for a
+  value; and a column whose values aren't of the declared <code>type=</code>.</li>
 </ul>
-<p><a class="autorefs autorefs-internal" title="            to_polars" href="../../reference/api/frame/#wend.frame.to_polars"><code>to_polars</code></a> returns the Polars expression itself, for use inside
-a larger query. It does not validate: rows that <code>render</code> would reject get unspecified
-values.</p>
-<p>Both warn as <code>render</code> does of a value that
-<a href="../../concepts/parameters/#values-that-equal-a-choice">renders unlike its declaration</a>:
-here, a Boolean column for a parameter declared <code>type=int</code>. <code>resolve_frame</code> warns if a row
-holds such a value, and <code>to_polars</code>, which sees no rows, if the column's type can.</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<p>The <a class="autorefs autorefs-internal" href="../../reference/api/frame/#wend.frame"><code>wend.frame</code></a> reference has the complete list.</p>
+<h2 id="inside-a-larger-query">Inside a larger query<a class="headerlink" href="#inside-a-larger-query" title="Permanent link">&para;</a></h2>
+<p><a class="autorefs autorefs-internal" title="            to_polars" href="../../reference/api/frame/#wend.frame.to_polars"><code>to_polars</code></a> gives you the Polars expression itself, to use in a query of your own:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend.frame</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_polars</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">to_polars</span><span class="p">(</span><span class="n">shard</span><span class="p">,</span> <span class="n">frame</span><span class="o">.</span><span class="n">schema</span><span class="p">))</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">to_series</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+<span class="go">'data/train/shard-00000-of-00002.parquet'</span>
+</code></pre></div>
+<p>It builds the paths and <strong>checks nothing</strong>, because it can't see the rows. A row that <code>render</code> would refuse gets some path or other, and it can be a
+harmful one: a <code>name</code> of <code>../../etc</code> goes straight in. Use it only on values you have already checked, and never on text from users.</p>
+<p>Both functions may warn you about a value that equals the one you declared and is <a href="../../concepts/parameters/#values-that-equal-a-choice">written differently in the
+name</a>. The usual cause here is a Boolean column where an integer was declared: <code>True</code> equals 1, and is written
+<code>True</code>.</p>
+<h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../guides/datasets/">Datasets and shards</a>: <code>compile</code>, <code>many</code> and <code>compile_many</code>.</li>
-<li><a href="../../concepts/parameters/">Parameters</a>: the checks every row goes through.</li>
-<li>API reference: <a class="autorefs autorefs-internal" href="../../reference/api/frame/#wend.frame"><code>wend.frame</code></a>,
-  <a class="autorefs autorefs-internal" title="            resolve_frame" href="../../reference/api/frame/#wend.frame.resolve_frame"><code>resolve_frame</code></a>, <a class="autorefs autorefs-internal" title="            to_polars" href="../../reference/api/frame/#wend.frame.to_polars"><code>to_polars</code></a>,
-  <a class="autorefs autorefs-internal" title="            compile" href="../../reference/api/wend/#wend.PathExpr.compile"><code>PathExpr.compile</code></a>.</li>
+<li><a href="../../guides/datasets/#render-every-expected-path">Find the missing shards</a>: the same job without Polars, using <code>compile</code> and <code>many</code>.</li>
+<li>API reference: <a class="autorefs autorefs-internal" href="../../reference/api/frame/#wend.frame"><code>wend.frame</code></a>, <a class="autorefs autorefs-internal" title="            resolve_frame" href="../../reference/api/frame/#wend.frame.resolve_frame"><code>resolve_frame</code></a>,
+  <a class="autorefs autorefs-internal" title="            to_polars" href="../../reference/api/frame/#wend.frame.to_polars"><code>to_polars</code></a>, <a class="autorefs autorefs-internal" title="            compile" href="../../reference/api/wend/#wend.PathExpr.compile"><code>PathExpr.compile</code></a>.</li>
 </ul>
 
 
@@ -2189,7 +2215,7 @@ holds such a value, and <code>to_polars</code>, which sees no rows, if the colum
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../pydantic/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Pydantic">
+          <a href="../pydantic/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Check the paths in a Pydantic model">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2199,20 +2225,20 @@ holds such a value, and <code>to_polars</code>, which sees no rows, if the colum
                 Previous
               </span>
               <div class="md-ellipsis">
-                Pydantic
+                Check the paths in a Pydantic model
               </div>
             </div>
           </a>
         
         
           
-          <a href="../../reference/" class="md-footer__link md-footer__link--next" aria-label="Next: API reference">
+          <a href="../../reference/" class="md-footer__link md-footer__link--next" aria-label="Next: By what you want to do">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                API reference
+                By what you want to do
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2278,7 +2304,7 @@ holds such a value, and <code>to_polars</code>, which sees no rows, if the colum
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

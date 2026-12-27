@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and validate the files.">
+        <meta name="description" content="Group New York's taxi trips by pickup month. See two ways the job can silently lose trips, and how wend finds both from the paths before it runs. Then find, copy and check the files.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -24,7 +24,7 @@
         <link rel="prev" href="../../getting-started/quickstart/">
       
       
-        <link rel="next" href="../../concepts/">
+        <link rel="next" href="../wikidata-pq/">
       
       
         
@@ -35,7 +35,7 @@
     
     
       
-        <title>Tutorial - wend</title>
+        <title>Taxi trips, lost and found - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Tutorial
+              Taxi trips, lost and found
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -384,6 +378,54 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
     <li class="md-nav__item md-nav__item--active">
       
       
@@ -399,7 +441,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -416,7 +458,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -541,10 +583,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-the-files-again" class="md-nav__link">
+  <a href="#find-the-files-with-the-same-description" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find the files again
+        Find the files with the same description
       </span>
     </span>
   </a>
@@ -585,10 +627,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-wend-promises-here" class="md-nav__link">
+  <a href="#what-these-answers-rest-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What wend promises here
+        What these answers rest on
       </span>
     </span>
   </a>
@@ -596,7 +638,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-next-gap-outputs-you-only-know-from-the-data" class="md-nav__link">
+  <a href="#outputs-known-only-from-the-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         The next gap: outputs you only know from the data
@@ -607,10 +649,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#next" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Next
+        Where this leads
       </span>
     </span>
   </a>
@@ -624,78 +666,6 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../concepts/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Concepts
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_4">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Concepts
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -705,149 +675,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../concepts/expressions/" class="md-nav__link">
+      <a href="../wikidata-pq/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Expressions
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/parameters/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/matching/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Rendering and matching
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/relations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Relations
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Effects
+  Reading a pipeline that doesn't use wend
 
     
   </span>
@@ -876,19 +711,302 @@
   
     
     
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
       
         
-      
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How it works
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  How it works
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/expressions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What an expression keeps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a value may do to a path
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/matching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/relations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Paths that move together
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
         
       
-        
+    </li>
+  
+
+    
       
-        
       
-        
-      
-        
-      
+  
+  
+  
+  
+    
     
     
     
@@ -942,7 +1060,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -969,7 +1114,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -996,34 +1141,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -1050,7 +1168,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -1077,7 +1222,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -1089,66 +1234,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -1164,7 +1249,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1191,7 +1276,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1220,10 +1305,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1231,17 +1312,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1252,12 +1333,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1268,85 +1349,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1364,6 +1385,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1410,14 +1593,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1491,168 +1674,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1707,15 +1728,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1724,12 +1736,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1738,17 +1744,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1759,12 +1765,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1783,7 +1789,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1810,7 +1816,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1839,14 +1845,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1854,17 +1852,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1875,12 +1873,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -2114,10 +2112,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-the-files-again" class="md-nav__link">
+  <a href="#find-the-files-with-the-same-description" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find the files again
+        Find the files with the same description
       </span>
     </span>
   </a>
@@ -2158,10 +2156,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-wend-promises-here" class="md-nav__link">
+  <a href="#what-these-answers-rest-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What wend promises here
+        What these answers rest on
       </span>
     </span>
   </a>
@@ -2169,7 +2167,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-next-gap-outputs-you-only-know-from-the-data" class="md-nav__link">
+  <a href="#outputs-known-only-from-the-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         The next gap: outputs you only know from the data
@@ -2180,10 +2178,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#next" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Next
+        Where this leads
       </span>
     </span>
   </a>
@@ -2220,7 +2218,7 @@
   
 
 
-<h1 id="tutorial-a-partitioned-dataset">Tutorial: a partitioned dataset<a class="headerlink" href="#tutorial-a-partitioned-dataset" title="Permanent link">&para;</a></h1>
+<h1 id="taxi-trips-lost-and-found">Taxi trips, lost and found<a class="headerlink" href="#taxi-trips-lost-and-found" title="Permanent link">&para;</a></h1>
 <p>You have one file of taxi trips for each month, and you want to group the trips by the month
 they were <em>picked up</em> in. It sounds like the same thing. It isn't, and two reasonable
 ways to write the job lose trips without raising an error.</p>
@@ -2428,8 +2426,10 @@ are different facts:</p>
 
 <span class="n">lake</span> <span class="o">=</span> <span class="n">Lake</span><span class="p">(</span><span class="n">Param</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">))</span>
 </code></pre></div>
-<p><code>T(t"...")</code> looks like an f-string, but keeps the blanks instead of filling them in. <code>many=True</code>
-says there can be more than one. The dataset's own directory, <code>lake</code>, is a blank as well.</p>
+<p><code>T(t"...")</code> looks like an f-string, but keeps the blanks instead of filling them in. <code>File</code> and <code>Dir</code>
+say which of the two each path is. <code>many=True</code> says there can be more than one, and <code>optional=True</code>
+that there may be none, since input files can be deleted once they are used. The dataset's own directory,
+<code>lake</code>, is a blank as well.</p>
 <p>Filling in the blanks gives a path, and matching a path gives the values back, as integers:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"year"</span><span class="p">:</span> <span class="mi">2024</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"file_year"</span><span class="p">:</span> <span class="mi">2024</span><span class="p">,</span> <span class="s2">"file_month"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">lake</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lake</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
@@ -2442,7 +2442,8 @@ says there can be more than one. The dataset's own directory, <code>lake</code>,
 <p>That is the late part: picked up in month 1, published in month 2.</p>
 <h2 id="say-what-each-step-reads-and-writes">Say what each step reads and writes<a class="headerlink" href="#say-what-each-step-reads-and-writes" title="Permanent link">&para;</a></h2>
 <p>A <a class="autorefs autorefs-internal" title="            Step" href="../../reference/api/conditions/#wend.conditions.Step"><code>Step</code></a> lists the paths one step of the job uses. It doesn't contain the code that
-does the work:</p>
+does the work. Splitting and joining are two of the steps. The third deletes each input file afterwards, as
+jobs like this often do to save space, and it adds a way to go wrong: deleting a file too soon.</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Absent</span><span class="p">,</span> <span class="n">Exists</span><span class="p">,</span> <span class="n">Listable</span><span class="p">,</span> <span class="n">Readable</span><span class="p">,</span> <span class="n">Step</span>
 
 <span class="c1"># Split one input file by pickup month</span>
@@ -2459,7 +2460,8 @@ does the work:</p>
 <span class="n">purge</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span><span class="n">old</span><span class="o">=</span><span class="n">lake</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">Absent</span><span class="p">))</span>
 </code></pre></div>
 <p><code>requires</code> says what must be true of a path before the step runs, and <code>ensures</code> what will be true
-after it. From these, wend knows that <code>partition</code> reads <code>src</code> and writes <code>out</code>.</p>
+after it. The words in brackets are conditions: <code>File</code> (which, as well as declaring a file in a <code>Tree</code>, can say that a path must be one), <code>Exists</code>,
+<code>Readable</code>, and <code>Listable</code>, for a directory whose contents can be listed. From these, wend knows that <code>partition</code> reads <code>src</code> and writes <code>out</code>.</p>
 <p>You can't say which pickup months an input file holds until you open it. So <code>partition</code> leaves
 <code>year</code> and <code>month</code> blank, which tells wend that it may write to <em>any</em> month.</p>
 <p>Here is the version that overwrites, with a fixed name for every part:</p>
@@ -2478,7 +2480,9 @@ answers that from the descriptions:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">partition</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="n">partition</span><span class="o">.</span><span class="n">paths</span><span class="p">[</span><span class="s2">"out"</span><span class="p">],</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'never'</span>
 </code></pre></div>
-<p><code>two_files</code> describes the question: the same dataset, and a different published year or month.</p>
+<p><code>two_files</code> describes the question. <code>Same</code> says that both runs use one dataset, and <code>Differ</code> that they
+have a different published year or month, or both. <code>year</code> and <code>month</code> are in neither, so they may be
+the same or not, which is right: two input files can hold trips from the same pickup month.</p>
 <ul>
 <li><strong><code>'sometimes'</code></strong>: with the fixed name, two input files can write one path, so one can overwrite
   the other.</li>
@@ -2499,19 +2503,24 @@ answers that from the descriptions:</p>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"compact </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">compact</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">year</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">month</span><span class="o">=</span><span class="n">m</span><span class="p">)</span>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"purge </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">purge</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="n">runs</span><span class="p">[</span><span class="sa">f</span><span class="s2">"partition </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">partition</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
-    <span class="c1"># shared=False: a blank year in one step need not be the blank year in another.</span>
     <span class="k">return</span> <span class="n">EffectGraph</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">existing</span><span class="o">=</span><span class="p">[</span><span class="n">root</span><span class="p">])</span>
 
 
 <span class="n">graph</span> <span class="o">=</span> <span class="n">plan</span><span class="p">(</span><span class="s2">"planned"</span><span class="p">)</span>
 </code></pre></div>
+<p>The two extra arguments tell wend about this job. <code>partition</code> still has <code>year</code> and <code>month</code> blank, and
+<code>shared=False</code> says that each run fills them in for itself: February's file can write to January while
+March's writes to February. <code>existing=[root]</code> says that the dataset's directory is there already, so no
+step has to wait for another to make it.</p>
 <p>What does joining January have to wait for?</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">needs</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">dependencies</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">needs</span><span class="p">[</span><span class="s2">"compact 2024-01"</span><span class="p">])</span>
 <span class="go">['partition 2024-01', 'partition 2024-02', 'partition 2024-03']</span>
 </code></pre></div>
-<p>All three files, not only January's, because any of them may hold January trips. Compare that with
-the month-by-month loop. These are the steps it would leave until after January is joined:</p>
+<p>All three files, not only January's. <code>compact</code> reads January's <em>directory</em>, each <code>partition</code> may write a
+file inside any month's directory, and so any of the three may add to January.</p>
+<p>Now hold your own plan against that. wend doesn't see the month-by-month loop unless you show it, so
+write down its order and ask which of the needed steps come too late:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="p">[</span>
 <span class="gp">... </span>    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">y</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">y</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">RAW</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"partition"</span><span class="p">,</span> <span class="s2">"compact"</span><span class="p">,</span> <span class="s2">"purge"</span><span class="p">)</span>
 <span class="gp">... </span><span class="p">]</span>
@@ -2519,8 +2528,9 @@ the month-by-month loop. These are the steps it would leave until after January 
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">step</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">loop</span><span class="p">[</span><span class="n">joined</span><span class="p">:]</span> <span class="k">if</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">needs</span><span class="p">[</span><span class="s2">"compact 2024-01"</span><span class="p">]]</span>
 <span class="go">['partition 2024-02', 'partition 2024-03']</span>
 </code></pre></div>
-<p>That is the first mistake, found without running anything. <code>graph.order()</code> gives an order that
-waits for every file:</p>
+<p>February's and March's files would be split after January is joined. That is the first mistake, and nothing
+has run yet. You could go on comparing orders by hand, but it is easier to take one that waits for every file, from
+<code>graph.order()</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">order</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">order</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">max</span><span class="p">(</span><span class="n">order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="sa">f</span><span class="s2">"partition 2024-</span><span class="si">{</span><span class="n">m</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="o">&lt;</span> <span class="n">order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="s2">"compact 2024-01"</span>
@@ -2588,7 +2598,7 @@ the order it is given, then counts the trips in each output:</p>
 </code></pre></div>
 <p>These are the three rows of the nine-trip table. The planned order keeps all nine trips. The loop
 loses two and the fixed name loses five, and neither raises an error.</p>
-<h2 id="find-the-files-again">Find the files again<a class="headerlink" href="#find-the-files-again" title="Permanent link">&para;</a></h2>
+<h2 id="find-the-files-with-the-same-description">Find the files with the same description<a class="headerlink" href="#find-the-files-with-the-same-description" title="Permanent link">&para;</a></h2>
 <p>The descriptions that wrote the files can also find them. <a class="autorefs autorefs-internal" title="            glob" href="../../reference/api/wend/#wend.PathExpr.glob"><code>glob</code></a> looks through
 the directory and gives each file's values, and <a class="autorefs autorefs-internal" title="            where" href="../../reference/api/wend/#wend.PathExpr.where"><code>where</code></a> keeps the ones you
 want. These parts hold the late trips, where the pickup month and the published month differ:</p>
@@ -2692,7 +2702,7 @@ whose tests check that the two write, read and reject the same paths:</p>
   refuses to choose between two rules that can make one file, and has <em>checkpoints</em> for outputs
   that are not known before a job runs. It also runs the jobs, which wend does not.</li>
 </ul>
-<h2 id="what-wend-promises-here">What wend promises here<a class="headerlink" href="#what-wend-promises-here" title="Permanent link">&para;</a></h2>
+<h2 id="what-these-answers-rest-on">What these answers rest on<a class="headerlink" href="#what-these-answers-rest-on" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>It believes what you tell it.</strong> wend compares the paths you declare and never looks at your
   code. Had <code>partition</code> said that a file holds only its own month's trips, wend would have called
@@ -2702,17 +2712,13 @@ whose tests check that the two write, read and reject the same paths:</p>
 <li><strong>It compares paths as text.</strong> A symlink can give one file two names.</li>
 <li><strong><code>validate</code> looks at names, not contents,</strong> at the moment it runs.</li>
 </ul>
-<p><a href="../../concepts/effects/">Effects</a> has the detail.</p>
-<h2 id="the-next-gap-outputs-you-only-know-from-the-data">The next gap: outputs you only know from the data<a class="headerlink" href="#the-next-gap-outputs-you-only-know-from-the-data" title="Permanent link">&para;</a></h2>
+<p><a href="../../concepts/guarantees/">What wend promises</a> sorts these from the answers that hold however you use it.</p>
+<h2 id="outputs-known-only-from-the-data">The next gap: outputs you only know from the data<a class="headerlink" href="#outputs-known-only-from-the-data" title="Permanent link">&para;</a></h2>
 <p>A <code>Step</code> can also check its paths for you: that its inputs are there before it starts, and its
 outputs after it ends. <code>execute</code> uses this for <code>compact</code> and <code>purge</code>, with <code>with step() as p</code>. It
 can't for <code>partition</code>, because a <code>Step</code> has to know all its paths before it starts, and the pickup
-months are only known once the file is open:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">partition</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="s2">"planned"</span><span class="p">,</span> <span class="n">file_year</span><span class="o">=</span><span class="mi">2024</span><span class="p">,</span> <span class="n">file_month</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="gt">Traceback (most recent call last):</span>
-<span class="w">  </span><span class="c">...</span>
-<span class="gr">wend.errors.MissingPathError</span>: <span class="n">'planned/raw/2024-01.csv' does not exist (required: Exists)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">write</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"planned/raw/2024-01.csv"</span><span class="p">),</span> <span class="n">RAW</span><span class="p">[</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+months are only known once the file is open. (The job has deleted January's input, so this puts it back first.)</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">write</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"planned/raw/2024-01.csv"</span><span class="p">),</span> <span class="n">RAW</span><span class="p">[</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">partition</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="s2">"planned"</span><span class="p">,</span> <span class="n">file_year</span><span class="o">=</span><span class="mi">2024</span><span class="p">,</span> <span class="n">file_month</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">  </span><span class="c">...</span>
@@ -2727,12 +2733,13 @@ name each output once it has seen the data. At the end, it lists each file it na
 file was produced, kept or could not be verified. That list lives in memory and is not a saved log.
 The design is <strong>not part of any release</strong>, its names and rules may change, and nothing on this page
 uses it.</p>
-<h2 id="next">Next<a class="headerlink" href="#next" title="Permanent link">&para;</a></h2>
+<h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../concepts/relations/">Relations</a> and <a href="../../concepts/effects/">Effects</a>: how wend compares
-  paths and steps.</li>
-<li><a href="../../guides/pipelines/">Pipeline steps</a>: conditions checked before and after a step.</li>
-<li><a href="../../guides/lenses/">Mapping between trees</a>: more about <code>Lens</code>.</li>
+<li><a href="../wikidata-pq/">Reading a pipeline that doesn't use wend</a> asks the same question of a real program with many threads.</li>
+<li><a href="../../concepts/interference/">What steps do to each other</a> explains the answers you saw here: <code>'never'</code>, <code>'sometimes'</code>,
+  hazards and conflicts.</li>
+<li><a href="../../guides/pipelines/">Run a step safely</a> has more on the checks before and after a step.</li>
+<li><a href="../../guides/lenses/">Know which outputs need rebuilding</a> has more on <code>Lens</code>.</li>
 </ul>
 
 
@@ -2776,7 +2783,7 @@ uses it.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../getting-started/quickstart/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Quickstart">
+          <a href="../../getting-started/quickstart/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Quickstart: one small dataset">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2786,20 +2793,20 @@ uses it.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Quickstart
+                Quickstart: one small dataset
               </div>
             </div>
           </a>
         
         
           
-          <a href="../../concepts/" class="md-footer__link md-footer__link--next" aria-label="Next: How wend works">
+          <a href="../wikidata-pq/" class="md-footer__link md-footer__link--next" aria-label="Next: Reading a pipeline that doesn&#x27;t use wend">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                How wend works
+                Reading a pipeline that doesn't use wend
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2865,7 +2872,7 @@ uses it.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

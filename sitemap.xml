@@ -19,6 +19,12 @@
         <loc>https://lmmx.github.io/wend/concepts/expressions/</loc>
       </url>
       <url>
+        <loc>https://lmmx.github.io/wend/concepts/guarantees/</loc>
+      </url>
+      <url>
+        <loc>https://lmmx.github.io/wend/concepts/interference/</loc>
+      </url>
+      <url>
         <loc>https://lmmx.github.io/wend/concepts/matching/</loc>
       </url>
       <url>
@@ -38,6 +44,9 @@
       </url>
       <url>
         <loc>https://lmmx.github.io/wend/guides/datasets/</loc>
+      </url>
+      <url>
+        <loc>https://lmmx.github.io/wend/guides/existing-trees/</loc>
       </url>
       <url>
         <loc>https://lmmx.github.io/wend/guides/lenses/</loc>
@@ -113,5 +122,8 @@
       </url>
       <url>
         <loc>https://lmmx.github.io/wend/tutorial/taxi-dataset/</loc>
+      </url>
+      <url>
+        <loc>https://lmmx.github.io/wend/tutorial/wikidata-pq/</loc>
       </url>
 </urlset>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="How an expression keeps the paths it was built from: base, base_rel, child, sibling, cousin, rebase and under.">
+        <meta name="description" content="Define a schema and a report by where they sit relative to the data, then move the data and have them follow: how an expression remembers what it was built from.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -21,7 +21,7 @@
         
       
       
-        <link rel="prev" href="../matching/">
+        <link rel="prev" href="../operations/">
       
       
         <link rel="next" href="../effects/">
@@ -35,7 +35,7 @@
     
     
       
-        <title>Relations - wend</title>
+        <title>Paths that move together - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Relations
+              Paths that move together
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -412,24 +488,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -440,29 +498,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
@@ -470,11 +521,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -491,7 +567,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -518,34 +594,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -572,7 +621,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -608,7 +684,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -625,7 +701,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -651,10 +727,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#move-one-and-the-others-follow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Move one, and the others follow
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#derivations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Derivations
+        How it knows
       </span>
     </span>
   </a>
@@ -665,29 +752,7 @@
   <a href="#base-and-relative-part" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Base and relative part
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#siblings-and-cousins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Siblings and cousins
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#rebasing" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Rebasing
+        The base is whatever was on the left
       </span>
     </span>
   </a>
@@ -698,7 +763,7 @@
   <a href="#one-fragment-many-bases" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One fragment, many bases
+        One piece, placed in several homes
       </span>
     </span>
   </a>
@@ -706,10 +771,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reference" class="md-nav__link">
+  <a href="#what-this-leaves-open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reference
+        What this leaves open
       </span>
     </span>
   </a>
@@ -739,7 +804,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -767,20 +886,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -834,7 +939,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -861,7 +993,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -888,34 +1020,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -942,7 +1047,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -969,7 +1101,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -981,66 +1113,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -1056,7 +1128,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1083,7 +1155,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1112,10 +1184,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1123,17 +1191,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1144,12 +1212,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1160,85 +1228,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1256,6 +1264,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1302,14 +1472,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1383,168 +1553,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1599,15 +1607,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1616,12 +1615,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1630,17 +1623,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1651,12 +1644,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1675,7 +1668,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1702,7 +1695,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1731,14 +1724,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1746,17 +1731,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1767,12 +1752,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1907,10 +1892,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#move-one-and-the-others-follow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Move one, and the others follow
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#derivations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Derivations
+        How it knows
       </span>
     </span>
   </a>
@@ -1921,29 +1917,7 @@
   <a href="#base-and-relative-part" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Base and relative part
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#siblings-and-cousins" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Siblings and cousins
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#rebasing" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Rebasing
+        The base is whatever was on the left
       </span>
     </span>
   </a>
@@ -1954,7 +1928,7 @@
   <a href="#one-fragment-many-bases" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One fragment, many bases
+        One piece, placed in several homes
       </span>
     </span>
   </a>
@@ -1962,10 +1936,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#reference" class="md-nav__link">
+  <a href="#what-this-leaves-open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Reference
+        What this leaves open
       </span>
     </span>
   </a>
@@ -2002,10 +1976,22 @@
   
 
 
-<h1 id="relations">Relations<a class="headerlink" href="#relations" title="Permanent link">&para;</a></h1>
+<h1 id="paths-that-move-together">Paths that move together<a class="headerlink" href="#paths-that-move-together" title="Permanent link">&para;</a></h1>
+<p>A project keeps a data file, a schema beside it, and a report in a neighbouring directory:</p>
+<div class="language-text highlight"><pre><span></span><code>project/
+  data/
+    trips.csv
+    schema.json
+  reports/
+    trips.md
+</code></pre></div>
+<p>For a test, you want the data to come from somewhere else, and the schema and report should go with it. If
+the code builds all three from <code>project/</code>, you change three lines and hope that is all of them. What you mean is
+that the schema is <em>beside the data</em>, wherever the data is. You can say that:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">T</span>
 
 <span class="n">root</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"root"</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
+
 <span class="n">data</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">)</span>
 <span class="n">schema</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sibling</span><span class="p">(</span><span class="s2">"schema.json"</span><span class="p">)</span>
 <span class="n">report</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">cousin</span><span class="p">(</span><span class="s2">"../reports"</span><span class="p">,</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.md"</span><span class="p">))</span>
@@ -2014,112 +2000,91 @@
 <span class="go">PathExpr('{root}/data/schema.json')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">report</span>
 <span class="go">PathExpr('{root}/reports/{name}.md')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">moved</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"/archive"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"2026"</span><span class="p">)</span>
+</code></pre></div>
+<p><a class="autorefs autorefs-internal" title="            sibling" href="../../reference/api/wend/#wend.PathExpr.sibling"><code>sibling</code></a> names something in the same directory. <a class="autorefs autorefs-internal" title="            cousin" href="../../reference/api/wend/#wend.PathExpr.cousin"><code>cousin</code></a>
+takes a relative route from that directory first, here up one and into <code>reports</code>, and then a name.</p>
+<h2 id="move-one-and-the-others-follow">Move one, and the others follow<a class="headerlink" href="#move-one-and-the-others-follow" title="Permanent link">&para;</a></h2>
+<p>Put the data in an archive:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">moved</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"/archive"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"2026"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">moved</span>
 <span class="go">PathExpr('/archive/2026/{name}.csv')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">moved</span><span class="p">)</span>
+</code></pre></div>
+<p>The schema was defined from <code>data</code>. <a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a> makes it again, from <code>moved</code> this time:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">moved</span><span class="p">)</span>
 <span class="go">PathExpr('/archive/2026/schema.json')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">moved</span><span class="p">)</span>
 <span class="go">PathExpr('/archive/reports/{name}.md')</span>
 </code></pre></div>
-<p><code>schema</code> and <code>report</code> are defined by <code>data</code>. Moving <code>data</code> to <code>/archive/2026</code> and
-rebasing them onto the moved path recomputes them from it: the sibling stays next to the
-data file, and the cousin stays one directory up.</p>
-<h2 id="derivations">Derivations<a class="headerlink" href="#derivations" title="Permanent link">&para;</a></h2>
-<p>Each expression records the public operation that built it and the arguments it was
-given: its derivation. The derivation is not part of the path. Equality, hashing,
-rendering and matching ignore it:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span> <span class="o">==</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"schema.json"</span>
+<p>The schema is beside the data, and the report is one directory up and across, as they were before. You never
+wrote either of these paths.</p>
+<h2 id="derivations">How it knows<a class="headerlink" href="#derivations" title="Permanent link">&para;</a></h2>
+<p><code>{root}/data/schema.json</code> could have been written directly. The text of the path would be the same, and
+nothing would connect it with <code>data</code>. So the connection has to be stored somewhere other than the path.</p>
+<p>Each expression remembers the operation that made it and what that operation was given. This is its
+<strong>derivation</strong>. It is a note about history, and has no effect on the path. Two expressions with different
+histories are still equal if they describe the same paths:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">by_hand</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"schema.json"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span> <span class="o">==</span> <span class="n">by_hand</span>
 <span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span><span class="o">.</span><span class="n">derived_from</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-<span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"data"</span> <span class="o">/</span> <span class="s2">"schema.json"</span><span class="p">)</span><span class="o">.</span><span class="n">derived_from</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span><span class="o">.</span><span class="n">derived_from</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">by_hand</span><span class="o">.</span><span class="n">derived_from</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="go">(True, False)</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            derived_from" href="../../reference/api/wend/#wend.PathExpr.derived_from"><code>derived_from</code></a> reports whether an expression was built from
-another one.</p>
-<h2 id="base-and-relative-part">Base and relative part<a class="headerlink" href="#base-and-relative-part" title="Permanent link">&para;</a></h2>
-<p>A join records its left operand as its <a class="autorefs autorefs-internal" title="            base
+<p><code>schema.rebase(data, moved)</code> replays that history with <code>moved</code> in place of <code>data</code>. It gives what you would have
+got by building the schema from <code>moved</code> to begin with. When the path you name isn't in the history, <code>rebase</code>
+falls back on the text: it must be the beginning of the expression, and is swapped for the new one. That is how
+<code>data</code> itself moved above, and this does the same for the root:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"/srv"</span><span class="p">))</span>
+<span class="go">PathExpr('/srv/reports/{name}.md')</span>
+</code></pre></div>
+<h2 id="base-and-relative-part">The base is whatever was on the left<a class="headerlink" href="#base-and-relative-part" title="Permanent link">&para;</a></h2>
+<p>The commonest piece of history is a join. An expression made by <code>x / y</code> remembers <code>x</code> as its
+<a class="autorefs autorefs-internal" title="            base
 
 
   
       property
-  " href="../../reference/api/wend/#wend.PathExpr.base"><code>base</code></a> and its right
-operand as its <a class="autorefs autorefs-internal" title="            base_rel
+  " href="../../reference/api/wend/#wend.PathExpr.base"><code>base</code></a> and <code>y</code> as its <a class="autorefs autorefs-internal" title="            base_rel
 
 
   
       property
-  " href="../../reference/api/wend/#wend.PathExpr.base_rel"><code>base_rel</code></a>. <code>x / y</code>, <code>x.child(y)</code> and
-<code>y.under(x)</code> are all joins. Bases chain, one per join:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">config</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">child</span><span class="p">(</span><span class="s2">"config.yaml"</span><span class="p">)</span>
+  " href="../../reference/api/wend/#wend.PathExpr.base_rel"><code>base_rel</code></a>:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">config</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"config.yaml"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">config</span><span class="o">.</span><span class="n">base</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">base_rel</span>
 <span class="go">(PathExpr('{root}'), PathExpr('config.yaml'))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">base</span>
 <span class="go">PathExpr('{root}/data')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">base</span><span class="o">.</span><span class="n">base</span>
-<span class="go">PathExpr('{root}')</span>
 </code></pre></div>
-<h2 id="siblings-and-cousins">Siblings and cousins<a class="headerlink" href="#siblings-and-cousins" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a class="autorefs autorefs-internal" title="            sibling" href="../../reference/api/wend/#wend.PathExpr.sibling"><code>sibling(n)</code></a> is <code>parent / n</code>.</li>
-<li><a class="autorefs autorefs-internal" title="            cousin" href="../../reference/api/wend/#wend.PathExpr.cousin"><code>cousin(p, *names)</code></a> starts at <code>parent</code>. Each component of the
-  relative path <code>p</code> is either <code>..</code>, which takes the parent, or a name, which is joined.
-  Then each of <code>names</code> is joined.</li>
-</ul>
-<p>Both are computed from the structure, so they need no bindings. A cousin with an absolute
-<code>p</code> raises <a class="autorefs autorefs-internal" title="            PathOperationError" href="../../reference/api/errors/#wend.errors.PathOperationError"><code>PathOperationError</code></a>.</p>
-<h2 id="rebasing">Rebasing<a class="headerlink" href="#rebasing" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a> takes one or two arguments:</p>
-<ul>
-<li><code>rebase(new)</code> replaces the base of a join: <code>config.rebase(P("/etc/app"))</code> is
-  <code>/etc/app/config.yaml</code>.</li>
-<li><code>rebase(old, new)</code> rebuilds the expression with <code>new</code> in place of every expression in
-  its derivation that equals <code>old</code>, and applies each recorded operation again. The result
-  equals building the expression from scratch with <code>new</code> in place of <code>old</code>.</li>
-</ul>
+<p>With one argument, <code>rebase</code> replaces just that:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">config</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="s2">"/etc/app"</span><span class="p">))</span>
 <span class="go">PathExpr('/etc/app/config.yaml')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="o">.</span><span class="n">rebase</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"/srv"</span><span class="p">))</span>
-<span class="go">PathExpr('/srv/reports/{name}.md')</span>
 </code></pre></div>
-<p>If <code>old</code> is not in the derivation, it must be a structural prefix of the expression, and
-the result is <code>new</code> joined with the rest of the path.
-<a class="autorefs autorefs-internal" title="            relative_to" href="../../reference/api/wend/#wend.PathExpr.relative_to"><code>relative_to</code></a> gives that rest:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-<span class="go">PathExpr('data/{name}.csv')</span>
-</code></pre></div>
-<h2 id="one-fragment-many-bases">One fragment, many bases<a class="headerlink" href="#one-fragment-many-bases" title="Permanent link">&para;</a></h2>
-<p><a class="autorefs autorefs-internal" title="            under" href="../../reference/api/wend/#wend.PathExpr.under"><code>under</code></a> places a relative expression below a base. One fragment
-can be placed under several bases, and each result keeps the base it was given:</p>
+<h2 id="one-fragment-many-bases">One piece, placed in several homes<a class="headerlink" href="#one-fragment-many-bases" title="Permanent link">&para;</a></h2>
+<p>Sometimes the common part is at the <em>end</em>. Every user's cache has the same shape, below a different home
+directory. Write the shared piece as a relative path, and place it <a class="autorefs autorefs-internal" title="            under" href="../../reference/api/wend/#wend.PathExpr.under"><code>under</code></a> each:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">cache</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"cache"</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"models"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">cache</span><span class="o">.</span><span class="n">under</span><span class="p">(</span><span class="n">home</span><span class="p">)</span> <span class="k">for</span> <span class="n">home</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"/home/a/.app"</span><span class="p">,</span> <span class="s2">"/home/b/.app"</span><span class="p">)]</span>
 <span class="go">[PathExpr('/home/a/.app/cache/models'), PathExpr('/home/b/.app/cache/models')]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">cache</span><span class="o">.</span><span class="n">under</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-<span class="go">PathExpr('{root}/cache/models')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cache</span><span class="o">.</span><span class="n">under</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">base</span>
 <span class="go">PathExpr('{root}')</span>
 </code></pre></div>
-<h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a class="autorefs autorefs-internal" title="            base
+<p><code>y.under(x)</code> and <a class="autorefs autorefs-internal" title="            child" href="../../reference/api/wend/#wend.PathExpr.child"><code>x.child(y)</code></a> are both the join <code>x / y</code>, for when it reads better that
+way round.</p>
+<h2 id="what-this-leaves-open">What this leaves open<a class="headerlink" href="#what-this-leaves-open" title="Permanent link">&para;</a></h2>
+<p>This completes the account of what can be done with descriptions alone. Everything up to here would give the
+same answers on a machine with an empty disk. But programs read files that must exist and write files that
+mustn't be overwritten. <a href="../effects/">What must be true on the disk</a> is where the disk comes in.</p>
+<p><em>Reference:</em> <a class="autorefs autorefs-internal" title="            sibling" href="../../reference/api/wend/#wend.PathExpr.sibling"><code>PathExpr.sibling</code></a>, <a class="autorefs autorefs-internal" title="            cousin" href="../../reference/api/wend/#wend.PathExpr.cousin"><code>PathExpr.cousin</code></a>,
+<a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>PathExpr.rebase</code></a>, <a class="autorefs autorefs-internal" title="            derived_from" href="../../reference/api/wend/#wend.PathExpr.derived_from"><code>PathExpr.derived_from</code></a>,
+<a class="autorefs autorefs-internal" title="            base
 
 
   
       property
-  " href="../../reference/api/wend/#wend.PathExpr.base"><code>PathExpr.base</code></a>, <a class="autorefs autorefs-internal" title="            base_rel
-
-
-  
-      property
-  " href="../../reference/api/wend/#wend.PathExpr.base_rel"><code>PathExpr.base_rel</code></a>,
-  <a class="autorefs autorefs-internal" title="            child" href="../../reference/api/wend/#wend.PathExpr.child"><code>PathExpr.child</code></a>, <a class="autorefs autorefs-internal" title="            under" href="../../reference/api/wend/#wend.PathExpr.under"><code>PathExpr.under</code></a>,
-  <a class="autorefs autorefs-internal" title="            sibling" href="../../reference/api/wend/#wend.PathExpr.sibling"><code>PathExpr.sibling</code></a>, <a class="autorefs autorefs-internal" title="            cousin" href="../../reference/api/wend/#wend.PathExpr.cousin"><code>PathExpr.cousin</code></a>,
-  <a class="autorefs autorefs-internal" title="            rebase" href="../../reference/api/wend/#wend.PathExpr.rebase"><code>PathExpr.rebase</code></a>,
-  <a class="autorefs autorefs-internal" title="            derived_from" href="../../reference/api/wend/#wend.PathExpr.derived_from"><code>PathExpr.derived_from</code></a></li>
-<li><a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#9-connectivity">SEMANTICS.md §9</a>
-  (connectivity)</li>
-</ul>
+  " href="../../reference/api/wend/#wend.PathExpr.base"><code>PathExpr.base</code></a>, <a class="autorefs autorefs-internal" title="            under" href="../../reference/api/wend/#wend.PathExpr.under"><code>PathExpr.under</code></a>,
+<a class="autorefs autorefs-internal" title="            child" href="../../reference/api/wend/#wend.PathExpr.child"><code>PathExpr.child</code></a>, and <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#9-connectivity">SEMANTICS.md
+§9</a>. To print an expression's
+history, see <a href="../../guides/lineage/">Know what a file was made from</a>.</p>
 
 
 
@@ -2162,7 +2127,7 @@ can be placed under several bases, and each result keeps the base it was given:<
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../matching/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Rendering and matching">
+          <a href="../operations/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Changing a path before it has values">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2172,20 +2137,20 @@ can be placed under several bases, and each result keeps the base it was given:<
                 Previous
               </span>
               <div class="md-ellipsis">
-                Rendering and matching
+                Changing a path before it has values
               </div>
             </div>
           </a>
         
         
           
-          <a href="../effects/" class="md-footer__link md-footer__link--next" aria-label="Next: Effects">
+          <a href="../effects/" class="md-footer__link md-footer__link--next" aria-label="Next: What must be true on the disk">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Effects
+                What must be true on the disk
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2251,7 +2216,7 @@ can be placed under several bases, and each result keeps the base it was given:<
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

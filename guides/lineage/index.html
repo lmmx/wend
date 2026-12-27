@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Explain how a path expression was derived, record which files each pipeline step made from which with a Ledger, find what is stale, and name cache entries after their inputs with content_key.">
+        <meta name="description" content="An upload is corrected and you need to know which reports are now wrong. Record what each step makes from what, find what depends on a changed file, and name cached results after their inputs.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -21,10 +21,10 @@
         
       
       
-        <link rel="prev" href="../untrusted-input/">
+        <link rel="prev" href="../lenses/">
       
       
-        <link rel="next" href="../settings/">
+        <link rel="next" href="../untrusted-input/">
       
       
         
@@ -35,7 +35,7 @@
     
     
       
-        <title>Lineage and caching - wend</title>
+        <title>Know what a file was made from - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Lineage and caching
+              Know what a file was made from
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -410,24 +486,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -438,29 +496,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../concepts/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
@@ -468,11 +519,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -489,7 +565,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -516,34 +592,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -570,7 +619,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -597,7 +673,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -624,7 +700,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -654,20 +784,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -721,7 +837,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -748,7 +891,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -775,34 +918,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -838,7 +954,7 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
 
     
   </span>
@@ -855,7 +971,7 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
 
     
   </span>
@@ -881,10 +997,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-an-expression-was-built" class="md-nav__link">
+  <a href="#two-steps-and-a-ledger" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How an expression was built
+        Two steps, and a ledger
       </span>
     </span>
   </a>
@@ -892,10 +1008,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#record-what-each-step-made" class="md-nav__link">
+  <a href="#record-each-step-as-it-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Record what each step made
+        Record each step as it runs
       </span>
     </span>
   </a>
@@ -903,10 +1019,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ask-where-a-file-came-from" class="md-nav__link">
+  <a href="#ask-what-the-correction-affects" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Ask where a file came from
+        Ask what the correction affects
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ask what the correction affects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recording-after-a-swap" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If the step swaps its output into place
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#look-up-how-one-file-was-made" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Look up how one file was made
       </span>
     </span>
   </a>
@@ -914,10 +1058,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-what-is-stale" class="md-nav__link">
+  <a href="#see-which-path-was-defined-from-which" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find what is stale
+        See which path was defined from which
       </span>
     </span>
   </a>
@@ -925,10 +1069,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#name-a-cache-entry-after-its-input" class="md-nav__link">
+  <a href="#name-a-cached-result-after-its-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Name a cache entry after its input
+        Name a cached result after its input
       </span>
     </span>
   </a>
@@ -936,10 +1080,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Where this leads
       </span>
     </span>
   </a>
@@ -962,14 +1106,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../settings/" class="md-nav__link">
+      <a href="../untrusted-input/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Accept file names from users
 
     
   </span>
@@ -982,65 +1126,32 @@
 
                 
               
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
+                
+                  
   
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../settings/" class="md-nav__link">
         
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
     
   
-  Integrations
+  Configure an application's paths
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  Integrations
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
+                
               
                 
                   
@@ -1056,7 +1167,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1083,7 +1194,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1112,10 +1223,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1123,17 +1230,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1144,12 +1251,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1160,85 +1267,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1256,6 +1303,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1302,14 +1511,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1383,168 +1592,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1599,15 +1646,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1616,12 +1654,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1630,17 +1662,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1651,12 +1683,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1675,7 +1707,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1702,7 +1734,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1731,14 +1763,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1746,17 +1770,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1767,12 +1791,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1907,10 +1931,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-an-expression-was-built" class="md-nav__link">
+  <a href="#two-steps-and-a-ledger" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How an expression was built
+        Two steps, and a ledger
       </span>
     </span>
   </a>
@@ -1918,10 +1942,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#record-what-each-step-made" class="md-nav__link">
+  <a href="#record-each-step-as-it-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Record what each step made
+        Record each step as it runs
       </span>
     </span>
   </a>
@@ -1929,10 +1953,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ask-where-a-file-came-from" class="md-nav__link">
+  <a href="#ask-what-the-correction-affects" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Ask where a file came from
+        Ask what the correction affects
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ask what the correction affects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recording-after-a-swap" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        If the step swaps its output into place
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#look-up-how-one-file-was-made" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Look up how one file was made
       </span>
     </span>
   </a>
@@ -1940,10 +1992,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-what-is-stale" class="md-nav__link">
+  <a href="#see-which-path-was-defined-from-which" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find what is stale
+        See which path was defined from which
       </span>
     </span>
   </a>
@@ -1951,10 +2003,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#name-a-cache-entry-after-its-input" class="md-nav__link">
+  <a href="#name-a-cached-result-after-its-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Name a cache entry after its input
+        Name a cached result after its input
       </span>
     </span>
   </a>
@@ -1962,10 +2014,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Where this leads
       </span>
     </span>
   </a>
@@ -2002,17 +2054,20 @@
   
 
 
-<h1 id="lineage-and-caching">Lineage and caching<a class="headerlink" href="#lineage-and-caching" title="Permanent link">&para;</a></h1>
-<p>A path has two histories. The expression records how the path was built from other
-paths, and the files record which ones were made from which. This guide reads the first
-with <a class="autorefs autorefs-internal" title="            explain" href="../../reference/api/lineage/#wend.lineage.explain"><code>explain</code></a> and <a class="autorefs autorefs-internal" title="            tags" href="../../reference/api/lineage/#wend.lineage.tags"><code>tags</code></a>, records the
-second with a <a class="autorefs autorefs-internal" title="            Ledger" href="../../reference/api/lineage/#wend.lineage.Ledger"><code>Ledger</code></a>, uses it to find what is out of date, and
-names cache entries after the contents of their inputs. It needs Python 3.14 and wend,
-with no extras. The examples build on each other: run them in order, in an empty
-directory.</p>
-<h2 id="how-an-expression-was-built">How an expression was built<a class="headerlink" href="#how-an-expression-was-built" title="Permanent link">&para;</a></h2>
-<p>A pipeline cleans a day's raw upload and writes a report from the clean copy. Each path
-is defined from the one before it:</p>
+<h1 id="know-what-a-file-was-made-from">Know what a file was made from<a class="headerlink" href="#know-what-a-file-was-made-from" title="Permanent link">&para;</a></h1>
+<p>On Monday an upload arrives, a step cleans it, and another writes a report. On Wednesday the upload is corrected. Which files are
+wrong now?</p>
+<p>If the names are regular you might guess. But a name says what a file is <em>for</em>, and not which contents it was made from. That has to
+be written down when the file is made. A <a class="autorefs autorefs-internal" title="            Ledger" href="../../reference/api/lineage/#wend.lineage.Ledger"><code>Ledger</code></a> does this: each time a step runs, it adds a line saying
+what was made from what, with a digest of each file's contents.</p>
+<p>If every output has one source and its name says which, you may not need this: a <a href="../lenses/">lens</a> works from the names alone. A ledger is
+for outputs with several inputs, and for knowing whether the <em>contents</em> are still what they were. It only knows about work that was run through it.</p>
+<p>This guide records two steps, finds what a correction affects, and then uses the same digests to name cached results. It needs Python
+3.14 and wend, with no extras. Run the examples in order, in an empty directory. If <code>Param</code> and <code>T</code> are new to you, the
+<a href="../../getting-started/quickstart/">quickstart</a> introduces them.</p>
+<h2 id="two-steps-and-a-ledger">Two steps, and a ledger<a class="headerlink" href="#two-steps-and-a-ledger" title="Permanent link">&para;</a></h2>
+<p>Each path is defined from the one before. <a class="autorefs autorefs-internal" title="            cousin" href="../../reference/api/wend/#wend.PathExpr.cousin"><code>cousin</code></a> goes from a file to a neighbouring directory, here up one and into
+<code>clean</code>, and names a file there. The <code>tag</code>s are notes to yourself, which will turn up again later:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">T</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">explain</span><span class="p">,</span> <span class="n">tags</span>
 
@@ -2022,38 +2077,7 @@ is defined from the one before it:</p>
 <span class="n">clean</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">cousin</span><span class="p">(</span><span class="s2">"../clean"</span><span class="p">,</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">day</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="n">stage</span><span class="o">=</span><span class="s2">"clean"</span><span class="p">)</span>
 <span class="n">report</span> <span class="o">=</span> <span class="n">clean</span><span class="o">.</span><span class="n">cousin</span><span class="p">(</span><span class="s2">"../reports"</span><span class="p">,</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">day</span><span class="si">}</span><span class="s2">.md"</span><span class="p">))</span>
 </code></pre></div>
-<p>Each expression records the operation that built it and its arguments: its derivation
-(<a href="../../concepts/relations/#derivations">Relations</a>). <code>explain</code> writes the derivation
-out, one operation per line, sources first:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">explain</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
-<span class="go">{root}/raw = join({root}, 'raw')</span>
-<span class="go">{root}/raw/{day}.csv = join({root}/raw, {day}.csv)</span>
-<span class="go">{root}/clean/{day}.csv = cousin({root}/raw/{day}.csv, '../clean', {day}.csv)</span>
-<span class="go">{root}/reports/{day}.md = cousin({root}/clean/{day}.csv, '../reports', {day}.md)</span>
-</code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            tag" href="../../reference/api/wend/#wend.PathExpr.tag"><code>tag</code></a> attaches metadata to one expression, which keeps it in
-<a class="autorefs autorefs-internal" title="            tags
-
-
-  
-      class-attribute
-  " href="../../reference/api/wend/#wend.PathExpr.tags"><code>PathExpr.tags</code></a>. <code>tags</code> collects the tags of an expression and of
-every expression it was built from. Where two set the same name, the nearer one wins.</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">dict</span><span class="p">(</span><span class="n">clean</span><span class="o">.</span><span class="n">tags</span><span class="p">),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">tags</span><span class="p">)</span>
-<span class="go">({'stage': 'clean'}, {})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tags</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
-<span class="go">{'source': 'upload', 'stage': 'clean'}</span>
-</code></pre></div>
-<p>Like conditions, the derivation and the tags are not part of the path. <code>report</code> equals
-the same path built directly, and <code>bind</code> keeps the tags:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">==</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"reports"</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">day</span><span class="si">}</span><span class="s2">.md"</span><span class="p">)</span>
-<span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tags</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">))</span>
-<span class="go">{'source': 'upload', 'stage': 'clean'}</span>
-</code></pre></div>
-<h2 id="record-what-each-step-made">Record what each step made<a class="headerlink" href="#record-what-each-step-made" title="Permanent link">&para;</a></h2>
-<p>Each step is a <a class="autorefs autorefs-internal" title="            Step" href="../../reference/api/conditions/#wend.conditions.Step"><code>Step</code></a> whose conditions say which paths it reads and which
-it creates (<a href="../pipelines/">Pipeline steps</a>):</p>
+<p>The steps say what they read and what they create, as in <a href="../pipelines/">Run a step safely</a>:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Absent</span><span class="p">,</span> <span class="n">Creatable</span><span class="p">,</span> <span class="n">Exists</span><span class="p">,</span> <span class="n">File</span><span class="p">,</span> <span class="n">Readable</span><span class="p">,</span> <span class="n">Step</span>
@@ -2072,10 +2096,9 @@ it creates (<a href="../pipelines/">Pipeline steps</a>):</p>
 <span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"id,value</span><span class="se">\n</span><span class="s2">1,3</span><span class="se">\n</span><span class="s2">2,4</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 <span class="n">ledger</span> <span class="o">=</span> <span class="n">Ledger</span><span class="p">(</span><span class="s2">"data/lineage.jsonl"</span><span class="p">)</span>
 </code></pre></div>
-<p>A <code>Ledger</code> is an append-only file of JSON lines. <a class="autorefs autorefs-internal" title="            run" href="../../reference/api/lineage/#wend.lineage.Ledger.run"><code>run</code></a> runs a
-step as <code>with step(...)</code> does. When the step succeeds, it records each path the step
-declares it creates, writes or deletes as made from the paths it declares it reads, with
-a digest of each file's contents:</p>
+<h2 id="record-each-step-as-it-runs">Record each step as it runs<a class="headerlink" href="#record-each-step-as-it-runs" title="Permanent link">&para;</a></h2>
+<p><a class="autorefs autorefs-internal" title="            run" href="../../reference/api/lineage/#wend.lineage.Ledger.run"><code>Ledger.run</code></a> runs a step just as <code>with step(...)</code> does. If it succeeds, a line is added to the file. What
+goes in the line is what the step <em>declared</em>, so a file it read without saying so isn't recorded:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="k">with</span> <span class="n">ledger</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">clean_step</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">day</span><span class="o">=</span><span class="s2">"mon"</span><span class="p">)</span> <span class="k">as</span> <span class="n">p</span><span class="p">:</span>
     <span class="n">p</span><span class="p">[</span><span class="s2">"clean"</span><span class="p">]</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">p</span><span class="p">[</span><span class="s2">"clean"</span><span class="p">]</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"raw"</span><span class="p">]</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">))</span>
@@ -2088,22 +2111,79 @@ a digest of each file's contents:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">records</span><span class="p">())</span>
 <span class="go">2</span>
 </code></pre></div>
-<h2 id="ask-where-a-file-came-from">Ask where a file came from<a class="headerlink" href="#ask-where-a-file-came-from" title="Permanent link">&para;</a></h2>
-<p>The ledger stores absolute paths. <code>rel</code> shortens them for display:</p>
+<p>The ledger stores absolute paths. This shortens them for the page:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">rel</span><span class="p">(</span><span class="n">paths</span><span class="p">):</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">relpath</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">]</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            provenance" href="../../reference/api/lineage/#wend.lineage.Ledger.provenance"><code>provenance</code></a> gives a file's latest
-<a class="autorefs autorefs-internal" title="            Record
+<h2 id="ask-what-the-correction-affects">Ask what the correction affects<a class="headerlink" href="#ask-what-the-correction-affects" title="Permanent link">&para;</a></h2>
+<p>First, where did the report come from? <a class="autorefs autorefs-internal" title="            upstream" href="../../reference/api/lineage/#wend.lineage.Ledger.upstream"><code>upstream</code></a> goes back through everything that led to it, and
+<a class="autorefs autorefs-internal" title="            downstream" href="../../reference/api/lineage/#wend.lineage.Ledger.downstream"><code>downstream</code></a> forward to everything that follows from a file:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">upstream</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">))</span>
+<span class="go">['data/clean/mon.csv', 'data/raw/mon.csv']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">downstream</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">))</span>
+<span class="go">['data/clean/mon.csv', 'data/reports/mon.md']</span>
+</code></pre></div>
+<p>Now the correction arrives:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"id,value</span><span class="se">\n</span><span class="s2">1,3</span><span class="se">\n</span><span class="s2">2,5</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+<p><a class="autorefs autorefs-internal" title="            stale" href="../../reference/api/lineage/#wend.lineage.Ledger.stale"><code>stale</code></a> reads a file's inputs again and lists those that are no longer what they were:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/clean/mon.csv"</span><span class="p">))</span>
+<span class="go">['data/raw/mon.csv']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">)</span>
+<span class="go">[]</span>
+</code></pre></div>
+<p>The clean file is out of date, because the upload it was made from has changed. But the report's list is empty. That is right, and could
+mislead you. The report was made from the <em>clean</em> file, and nobody has remade that yet. <code>stale</code> looks one step back, and only at inputs.</p>
+<p>So an empty list doesn't mean that a file is good. You also get one for a file that was never recorded, or was deleted, or was edited by hand after it was
+made. To find what has to be made again, ask of each output whether it is missing, was never recorded, or has inputs that changed. Then
+look forward from those:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">to_rebuild</span><span class="p">(</span><span class="n">outputs</span><span class="p">):</span>
+    <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">p</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">outputs</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ledger</span><span class="o">.</span><span class="n">provenance</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">todo</span><span class="p">):</span>
+        <span class="n">todo</span> <span class="o">+=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">ledger</span><span class="o">.</span><span class="n">downstream</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">todo</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">todo</span>
+</code></pre></div>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">to_rebuild</span><span class="p">([</span><span class="s2">"data/clean/mon.csv"</span><span class="p">,</span> <span class="s2">"data/reports/mon.md"</span><span class="p">]))</span>
+<span class="go">['data/clean/mon.csv', 'data/reports/mon.md']</span>
+</code></pre></div>
+<p>The list of outputs is yours to supply, from what you <em>meant</em> to make. (<a href="../datasets/">Find the missing shards</a> shows how to list
+that.) This still doesn't notice an output that someone edited by hand, or an input that changed <em>while</em> the step was reading it, since the
+ledger takes its digests when the step has finished.</p>
+<p>wend tells you what is affected. Making the files again, and in what order, is for your code or a workflow tool. The two steps on this
+page would refuse, because each requires its output to be <code>Absent</code>: delete the old file first, or <a href="../pipelines/#you-do-want-to-overwrite">declare that the step may
+replace it</a>.</p>
+<h3 id="recording-after-a-swap">If the step swaps its output into place<a class="headerlink" href="#recording-after-a-swap" title="Permanent link">&para;</a></h3>
+<p><code>Ledger.run</code> records the output as the step ends. The safe way to replace a file writes a temporary one, and moves it into place <em>after</em> the step. The
+ledger would then store a digest of the old file. In that case, run the step with a plain <code>with</code>, and record the result yourself once it is in place:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Writable</span>
 
+<span class="n">part</span> <span class="o">=</span> <span class="n">clean</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".csv.part"</span><span class="p">)</span>
+<span class="n">again</span> <span class="o">=</span> <span class="n">Step</span><span class="p">(</span>
+    <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">,</span> <span class="n">Readable</span><span class="p">),</span>
+    <span class="n">part</span><span class="o">=</span><span class="n">part</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">Absent</span><span class="p">,</span> <span class="n">Creatable</span><span class="p">)</span><span class="o">.</span><span class="n">ensures</span><span class="p">(</span><span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">),</span>
+    <span class="n">clean</span><span class="o">=</span><span class="n">clean</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">Writable</span><span class="p">),</span>
+<span class="p">)</span>
 
-  
-      dataclass
-  " href="../../reference/api/lineage/#wend.lineage.Record"><code>Record</code></a>: its inputs, the step, the bindings it used, and the
-tags of the expression it was rendered from.</p>
+<span class="k">with</span> <span class="n">again</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">day</span><span class="o">=</span><span class="s2">"mon"</span><span class="p">)</span> <span class="k">as</span> <span class="n">p</span><span class="p">:</span>
+    <span class="n">p</span><span class="p">[</span><span class="s2">"part"</span><span class="p">]</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"raw"</span><span class="p">]</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">))</span>
+<span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"part"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="s2">"clean"</span><span class="p">])</span>
+<span class="n">ledger</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"clean"</span><span class="p">],</span> <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">p</span><span class="p">[</span><span class="s2">"raw"</span><span class="p">]])</span>
+</code></pre></div>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/clean/mon.csv"</span><span class="p">)</span>
+<span class="go">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">))</span>
+<span class="go">['data/clean/mon.csv']</span>
+</code></pre></div>
+<p>The clean file is up to date, and now it is the report's turn.</p>
+<h2 id="look-up-how-one-file-was-made">Look up how one file was made<a class="headerlink" href="#look-up-how-one-file-was-made" title="Permanent link">&para;</a></h2>
+<p>When a file looks wrong, its record says where to look. Each record also says which step made a file, with which values, and what tags its description carried:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">record</span> <span class="o">=</span> <span class="n">ledger</span><span class="o">.</span><span class="n">provenance</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">path</span> <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">digest</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">inputs</span><span class="p">)</span>
 <span class="go">['data/clean/mon.csv']</span>
@@ -2114,37 +2194,33 @@ tags of the expression it was rendered from.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">record</span><span class="o">.</span><span class="n">tags</span>
 <span class="go">{'source': 'upload', 'stage': 'clean'}</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            upstream" href="../../reference/api/lineage/#wend.lineage.Ledger.upstream"><code>upstream</code></a> follows the records back to every file a
-file was made from, nearest first. <a class="autorefs autorefs-internal" title="            downstream" href="../../reference/api/lineage/#wend.lineage.Ledger.downstream"><code>downstream</code></a>
-follows them forward to every file made from a file:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">upstream</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">))</span>
-<span class="go">['data/clean/mon.csv', 'data/raw/mon.csv']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">downstream</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">))</span>
-<span class="go">['data/clean/mon.csv', 'data/reports/mon.md']</span>
+<h2 id="see-which-path-was-defined-from-which">See which path was defined from which<a class="headerlink" href="#see-which-path-was-defined-from-which" title="Permanent link">&para;</a></h2>
+<p>There are two histories here. The ledger has the history of the <em>files</em>. The <em>description</em> of the report has one too, since it was
+defined from the clean file's, and that from the raw one's (<a href="../../concepts/relations/#derivations">Paths that move
+together</a>). <a class="autorefs autorefs-internal" title="            explain" href="../../reference/api/lineage/#wend.lineage.explain"><code>explain</code></a> prints it, and needs no files at all:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">explain</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
+<span class="go">{root}/raw = join({root}, 'raw')</span>
+<span class="go">{root}/raw/{day}.csv = join({root}/raw, {day}.csv)</span>
+<span class="go">{root}/clean/{day}.csv = cousin({root}/raw/{day}.csv, '../clean', {day}.csv)</span>
+<span class="go">{root}/reports/{day}.md = cousin({root}/clean/{day}.csv, '../reports', {day}.md)</span>
 </code></pre></div>
-<h2 id="find-what-is-stale">Find what is stale<a class="headerlink" href="#find-what-is-stale" title="Permanent link">&para;</a></h2>
-<p>The upload is corrected:</p>
-<div class="language-python highlight"><pre><span></span><code><span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"id,value</span><span class="se">\n</span><span class="s2">1,3</span><span class="se">\n</span><span class="s2">2,5</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<p>Tags follow the same chain. The report has none of its own, and <a class="autorefs autorefs-internal" title="            tags" href="../../reference/api/lineage/#wend.lineage.tags"><code>tags</code></a> collects those of everything it was built
+from. If two share a name, the nearer one wins:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">dict</span><span class="p">(</span><span class="n">clean</span><span class="o">.</span><span class="n">tags</span><span class="p">),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">tags</span><span class="p">)</span>
+<span class="go">({'stage': 'clean'}, {})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tags</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+<span class="go">{'source': 'upload', 'stage': 'clean'}</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            stale" href="../../reference/api/lineage/#wend.lineage.Ledger.stale"><code>stale</code></a> reads the inputs of a file's latest record now,
-and lists those whose contents no longer match the recorded digests, or that are gone:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/clean/mon.csv"</span><span class="p">))</span>
-<span class="go">['data/raw/mon.csv']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ledger</span><span class="o">.</span><span class="n">stale</span><span class="p">(</span><span class="s2">"data/reports/mon.md"</span><span class="p">)</span>
-<span class="go">[]</span>
+<p>Neither the history nor the tags are part of the path. They survive <code>bind</code>, and don't affect whether two expressions are equal:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">==</span> <span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"reports"</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">day</span><span class="si">}</span><span class="s2">.md"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tags</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">))</span>
+<span class="go">{'source': 'upload', 'stage': 'clean'}</span>
 </code></pre></div>
-<p>The report is not stale by itself: its one input, the clean file, has not changed yet.
-<code>stale</code> looks at direct inputs only. <code>downstream</code> gives everything that depends on the
-changed file, which is what to build again:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">rel</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">downstream</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">))</span>
-<span class="go">['data/clean/mon.csv', 'data/reports/mon.md']</span>
-</code></pre></div>
-<p>wend records the relations. The order to build in, and the building, are left to the
-caller or to a workflow tool.</p>
-<h2 id="name-a-cache-entry-after-its-input">Name a cache entry after its input<a class="headerlink" href="#name-a-cache-entry-after-its-input" title="Permanent link">&para;</a></h2>
-<p>A content-addressed path is named after what it was computed from.
-<a class="autorefs autorefs-internal" title="            content_key" href="../../reference/api/lineage/#wend.lineage.content_key"><code>content_key</code></a> reads files and returns a short digest of
-their contents. The key is bound to an ordinary parameter, so <code>render</code> stays pure:</p>
+<h2 id="name-a-cached-result-after-its-input">Name a cached result after its input<a class="headerlink" href="#name-a-cached-result-after-its-input" title="Permanent link">&para;</a></h2>
+<p>A summary takes a while to compute, so you keep it. How do you know, later, that it still belongs to the upload? One way is to put a digest
+of the input in its name. If the input changes, so does the name, and the old result is no longer found.</p>
+<p><a class="autorefs autorefs-internal" title="            content_key" href="../../reference/api/lineage/#wend.lineage.content_key"><code>content_key</code></a> reads a file and gives a short digest. It goes into the path like any other value:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wend.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">content_key</span>
@@ -2158,23 +2234,25 @@ their contents. The key is bound to an ordinary parameter, so <code>render</code
     <span class="k">if</span> <span class="ow">not</span> <span class="n">out</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"computing"</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">src</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="mi">1</span><span class="p">:]</span>
-        <span class="n">out</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">out</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)}))</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">part</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".part"</span><span class="p">)</span>
+        <span class="n">part</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)}))</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span>
 </code></pre></div>
-<p>The first call computes the summary. The second call, with the same input, finds it:</p>
+<p>The summary is written under another name and then moved, because a cache trusts any file it finds. Half a file left by a crash would be served
+from then on.</p>
+<p>The first call does the work. The second finds it done:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">first</span> <span class="o">=</span> <span class="n">cached_summary</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span>
 <span class="go">computing data/cache/28c614b91d6d0aec/summary.json</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cached_summary</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span> <span class="o">==</span> <span class="n">first</span>
 <span class="go">True</span>
 </code></pre></div>
-<p><code>match</code> reads the key back out of a cached path. Whether the entry still names its input
-is a check made now, by computing the key again:</p>
+<p>The key can be read back out of the path, and compared with the file as it is now:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">summary</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">first</span><span class="p">)[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">==</span> <span class="n">content_key</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span>
 <span class="go">True</span>
 </code></pre></div>
-<p>After another change to the upload, the key differs, and the next call computes a new
-entry:</p>
+<p>Change the upload, and the two no longer agree. The summary is computed again, under another name:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"id,value</span><span class="se">\n</span><span class="s2">1,3</span><span class="se">\n</span><span class="s2">2,5</span><span class="se">\n</span><span class="s2">3,8</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">summary</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">first</span><span class="p">)[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">==</span> <span class="n">content_key</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span>
@@ -2183,23 +2261,21 @@ entry:</p>
 <span class="go">computing data/cache/df0124d58739da13/summary.json</span>
 <span class="go">PosixPath('data/cache/df0124d58739da13/summary.json')</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            values_key" href="../../reference/api/lineage/#wend.lineage.values_key"><code>values_key</code></a> gives a key for values, such as the settings a
-result depends on. It reads no files, and the order of the keywords does not change it:</p>
+<p>A result often depends on settings as well as files. <a class="autorefs autorefs-internal" title="            values_key" href="../../reference/api/lineage/#wend.lineage.values_key"><code>values_key</code></a> makes a key from values, whatever order you
+give them in:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">values_key</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">values_key</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"tiny"</span><span class="p">,</span> <span class="n">epochs</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="go">'74341c5f7f50e110'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">values_key</span><span class="p">(</span><span class="n">epochs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"tiny"</span><span class="p">)</span>
 <span class="go">'74341c5f7f50e110'</span>
 </code></pre></div>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../concepts/relations/">Relations</a>: derivations, and how <code>rebase</code> uses them.</li>
-<li><a href="../pipelines/">Pipeline steps</a>: conditions and <code>Step</code>.</li>
-<li><a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#13-lineage">SEMANTICS.md §13</a>
-  (lineage).</li>
+<li><a href="../lenses/">Know which outputs need rebuilding</a>: when each output has one input, and its name says which.</li>
 <li>API reference: <a class="autorefs autorefs-internal" href="../../reference/api/lineage/#wend.lineage"><code>wend.lineage</code></a>, <a class="autorefs autorefs-internal" title="            Ledger" href="../../reference/api/lineage/#wend.lineage.Ledger"><code>Ledger</code></a>,
-  <a class="autorefs autorefs-internal" title="            explain" href="../../reference/api/lineage/#wend.lineage.explain"><code>explain</code></a>, <a class="autorefs autorefs-internal" title="            tags" href="../../reference/api/lineage/#wend.lineage.tags"><code>tags</code></a>,
-  <a class="autorefs autorefs-internal" title="            content_key" href="../../reference/api/lineage/#wend.lineage.content_key"><code>content_key</code></a>, <a class="autorefs autorefs-internal" title="            values_key" href="../../reference/api/lineage/#wend.lineage.values_key"><code>values_key</code></a>.</li>
+  <a class="autorefs autorefs-internal" title="            content_key" href="../../reference/api/lineage/#wend.lineage.content_key"><code>content_key</code></a>, <a class="autorefs autorefs-internal" title="            values_key" href="../../reference/api/lineage/#wend.lineage.values_key"><code>values_key</code></a>,
+  <a class="autorefs autorefs-internal" title="            explain" href="../../reference/api/lineage/#wend.lineage.explain"><code>explain</code></a>, <a class="autorefs autorefs-internal" title="            tags" href="../../reference/api/lineage/#wend.lineage.tags"><code>tags</code></a>. The rules are in <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#13-lineage">SEMANTICS.md
+  §13</a>.</li>
 </ul>
 
 
@@ -2243,7 +2319,7 @@ result depends on. It reads no files, and the order of the keywords does not cha
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../untrusted-input/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Untrusted input">
+          <a href="../lenses/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Know which outputs need rebuilding">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2253,20 +2329,20 @@ result depends on. It reads no files, and the order of the keywords does not cha
                 Previous
               </span>
               <div class="md-ellipsis">
-                Untrusted input
+                Know which outputs need rebuilding
               </div>
             </div>
           </a>
         
         
           
-          <a href="../settings/" class="md-footer__link md-footer__link--next" aria-label="Next: Settings and anchors">
+          <a href="../untrusted-input/" class="md-footer__link md-footer__link--next" aria-label="Next: Accept file names from users">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Settings and anchors
+                Accept file names from users
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2332,7 +2408,7 @@ result depends on. It reads no files, and the order of the keywords does not cha
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

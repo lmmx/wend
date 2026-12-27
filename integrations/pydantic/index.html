@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Validate the path fields of a Pydantic model against a wend expression with PathOf: accept a path or its bindings, get a Match back, use conditions as validators, and read the errors.">
+        <meta name="description" content="A job's settings name an input, an output and a config file. Have Pydantic reject a path that doesn't fit your layout, or a file that isn't there, while the settings are being read.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -35,7 +35,7 @@
     
     
       
-        <title>Pydantic - wend</title>
+        <title>Check the paths in a Pydantic model - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Pydantic
+              Check the paths in a Pydantic model
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -410,24 +486,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -438,29 +496,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../concepts/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
@@ -468,11 +519,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -489,7 +565,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -516,34 +592,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -570,7 +619,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -597,7 +673,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -624,7 +700,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -649,32 +779,20 @@
       
   
   
+    
   
   
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
+  
     
     
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
           <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
@@ -695,7 +813,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_5">
               <span class="md-nav__icon md-icon"></span>
               
@@ -719,7 +837,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -746,7 +891,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -773,34 +918,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -827,7 +945,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -854,7 +999,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -866,68 +1011,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -952,7 +1035,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -969,7 +1052,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -998,7 +1081,7 @@
   <a href="#a-model-with-path-fields" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A model with path fields
+        Give each field its layout
       </span>
     </span>
   </a>
@@ -1009,7 +1092,7 @@
   <a href="#a-path-as-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A path as input
+        Give a path, and get its values
       </span>
     </span>
   </a>
@@ -1020,7 +1103,7 @@
   <a href="#bindings-as-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Bindings as input
+        Or give the values, and get a path
       </span>
     </span>
   </a>
@@ -1031,18 +1114,7 @@
   <a href="#the-fields-type" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The field's type
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#conditions-as-validators" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Conditions as validators
+        What goes in the JSON
       </span>
     </span>
   </a>
@@ -1053,7 +1125,7 @@
   <a href="#invalid-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Invalid input
+        Read the errors
       </span>
     </span>
   </a>
@@ -1061,10 +1133,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#conditions-as-validators" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Keep a path inside a directory
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-this-leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where this leads
       </span>
     </span>
   </a>
@@ -1094,7 +1177,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1123,10 +1206,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1134,17 +1213,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1155,12 +1234,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1171,85 +1250,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1267,6 +1286,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1313,14 +1494,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1394,168 +1575,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1610,15 +1629,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1627,12 +1637,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1641,17 +1645,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1662,12 +1666,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1686,7 +1690,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1713,7 +1717,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1742,14 +1746,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1757,17 +1753,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1778,12 +1774,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1921,7 +1917,7 @@
   <a href="#a-model-with-path-fields" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A model with path fields
+        Give each field its layout
       </span>
     </span>
   </a>
@@ -1932,7 +1928,7 @@
   <a href="#a-path-as-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        A path as input
+        Give a path, and get its values
       </span>
     </span>
   </a>
@@ -1943,7 +1939,7 @@
   <a href="#bindings-as-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Bindings as input
+        Or give the values, and get a path
       </span>
     </span>
   </a>
@@ -1954,18 +1950,7 @@
   <a href="#the-fields-type" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The field's type
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#conditions-as-validators" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Conditions as validators
+        What goes in the JSON
       </span>
     </span>
   </a>
@@ -1976,7 +1961,7 @@
   <a href="#invalid-input" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Invalid input
+        Read the errors
       </span>
     </span>
   </a>
@@ -1984,10 +1969,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#conditions-as-validators" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Keep a path inside a directory
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-this-leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where this leads
       </span>
     </span>
   </a>
@@ -2024,24 +2020,26 @@
   
 
 
-<h1 id="pydantic">Pydantic<a class="headerlink" href="#pydantic" title="Permanent link">&para;</a></h1>
-<p><a class="autorefs autorefs-internal" href="../../reference/api/pydantic/#wend.pydantic"><code>wend.pydantic</code></a> validates the path fields of a Pydantic model against
-an expression. A field accepts either a path, which must match the expression, or the
-bindings to render one. This page needs Python 3.14 and the <code>pydantic</code> extra:</p>
+<h1 id="check-the-paths-in-a-pydantic-model">Check the paths in a Pydantic model<a class="headerlink" href="#check-the-paths-in-a-pydantic-model" title="Permanent link">&para;</a></h1>
+<p>A job is described by a small config: which file to read, which to write. Pydantic can tell you that both are paths. It can't tell you that
+the output has the wrong name for your dataset, or which split and number that name stands for. You find that out later, from the
+job.</p>
+<p><a class="autorefs autorefs-internal" title="            PathOf" href="../../reference/api/pydantic/#wend.pydantic.PathOf"><code>PathOf</code></a> gives a field a layout to fit. A path that doesn't fit is a validation error like any other, reported with the
+rest before the job begins.</p>
+<p>You need Python 3.14 and the <code>pydantic</code> extra:</p>
 <div class="language-sh highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"wend[pydantic]"</span>
 </code></pre></div>
-<p>The examples build on each other: run them in order, in an empty directory.</p>
-<h2 id="a-model-with-path-fields">A model with path fields<a class="headerlink" href="#a-model-with-path-fields" title="Permanent link">&para;</a></h2>
-<p>A job reads one day's raw file, writes one shard, and reads a configuration file. Create
-the files it reads:</p>
+<p>Run the examples in order, in an empty directory. If <code>Param</code> and <code>T</code> are new to you, the <a href="../../getting-started/quickstart/">quickstart</a>
+introduces them. <a class="autorefs autorefs-internal" title="            wend.Segment" href="../../reference/api/wend/#wend.Segment"><code>Segment</code></a> is a gap for one name, here with a list of the names allowed, and
+<a class="autorefs autorefs-internal" title="            counter" href="../../reference/api/templates/#wend.templates.counter"><code>counter</code></a> writes numbered names such as <code>shard_003.parquet</code>.</p>
+<h2 id="a-model-with-path-fields">Give each field its layout<a class="headerlink" href="#a-model-with-path-fields" title="Permanent link">&para;</a></h2>
+<p>Start with the files the job will read:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">Path</span><span class="p">(</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"id,value</span><span class="se">\n</span><span class="s2">1,3</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 <span class="n">Path</span><span class="p">(</span><span class="s2">"job.toml"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"workers = 4</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
-<p>Declare the layouts, then annotate each field with <a class="autorefs autorefs-internal" title="            PathOf" href="../../reference/api/pydantic/#wend.pydantic.PathOf"><code>PathOf</code></a> and
-the expression it must fit:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span>
@@ -2062,13 +2060,11 @@ the expression it must fit:</p>
     <span class="n">config</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">File</span><span class="p">,</span> <span class="n">Exists</span><span class="p">]</span>
 </code></pre></div>
 <ul>
-<li><code>src</code> must match <code>raw</code>, and then be an existing file, because the expression requires
-  <code>File</code> and <code>Exists</code>.</li>
-<li><code>dst</code> must match <code>shard</code>. Its type is <a class="autorefs autorefs-internal" title="            wend.Match" href="../../reference/api/wend/#wend.Match"><code>Match</code></a>, so the validated value
-  is the path together with its bindings.</li>
-<li><code>config</code> has no layout. The conditions <code>File</code> and <code>Exists</code> are validators on their own.</li>
+<li><code>src</code> has to fit the layout <code>raw</code>. Since that also requires <code>File</code> and <code>Exists</code>, it has to be there.</li>
+<li><code>dst</code> has to fit <code>shard</code>. Its type is <a class="autorefs autorefs-internal" title="            wend.Match" href="../../reference/api/wend/#wend.Match"><code>Match</code></a>, so you will get the values as well as the path.</li>
+<li><code>config</code> can be called anything, and must be an existing file. Conditions work on their own.</li>
 </ul>
-<h2 id="a-path-as-input">A path as input<a class="headerlink" href="#a-path-as-input" title="Permanent link">&para;</a></h2>
+<h2 id="a-path-as-input">Give a path, and get its values<a class="headerlink" href="#a-path-as-input" title="Permanent link">&para;</a></h2>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">job</span> <span class="o">=</span> <span class="n">Job</span><span class="p">(</span><span class="n">src</span><span class="o">=</span><span class="s2">"data/raw/mon.csv"</span><span class="p">,</span> <span class="n">dst</span><span class="o">=</span><span class="s2">"data/test/shard_007.parquet"</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="s2">"job.toml"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">job</span><span class="o">.</span><span class="n">src</span>
 <span class="go">PosixPath('data/raw/mon.csv')</span>
@@ -2077,14 +2073,11 @@ the expression it must fit:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">job</span><span class="o">.</span><span class="n">dst</span><span class="p">[</span><span class="s2">"idx"</span><span class="p">]</span>
 <span class="go">7</span>
 </code></pre></div>
-<p>A path given as input must have exactly one reading by the expression. After it
-matches, the expression's preconditions (its <code>requires</code>) are checked against the
-filesystem with the bindings read from the path.</p>
-<h2 id="bindings-as-input">Bindings as input<a class="headerlink" href="#bindings-as-input" title="Permanent link">&para;</a></h2>
-<p>Anything that is not a path is taken as bindings: a mapping, or an object such as
-another model or a dataclass (<a class="autorefs autorefs-internal" title="            wend.bindings" href="../../reference/api/wend/#wend.bindings"><code>wend.bindings</code></a>). The path is rendered
-through the expression when the model is validated, and defaults apply as they do in
-<code>render</code>:</p>
+<p><code>dst</code> arrived as text, and the split and number were read out of it. The path must have <a href="../../concepts/matching/#ambiguity-is-an-error">exactly one
+reading</a>.</p>
+<h2 id="bindings-as-input">Or give the values, and get a path<a class="headerlink" href="#bindings-as-input" title="Permanent link">&para;</a></h2>
+<p>People would often rather write the split and number, and leave the name to the layout. The same fields accept that. Anything that isn't a path
+is taken as values: a mapping, a dataclass or another model.</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">job</span> <span class="o">=</span> <span class="n">Job</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">src</span><span class="o">=</span><span class="p">{</span><span class="s2">"root"</span><span class="p">:</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"day"</span><span class="p">:</span> <span class="s2">"mon"</span><span class="p">},</span>
 <span class="gp">... </span>    <span class="n">dst</span><span class="o">=</span><span class="p">{</span><span class="s2">"root"</span><span class="p">:</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">:</span> <span class="s2">"train"</span><span class="p">,</span> <span class="s2">"idx"</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span>
@@ -2095,43 +2088,17 @@ through the expression when the model is validated, and defaults apply as they d
 <span class="gp">&gt;&gt;&gt; </span><span class="n">job</span><span class="o">.</span><span class="n">dst</span>
 <span class="go">Match('data/train/shard_003.parquet', {'root': 'data', 'split': 'train', 'idx': 3})</span>
 </code></pre></div>
-<h2 id="the-fields-type">The field's type<a class="headerlink" href="#the-fields-type" title="Permanent link">&para;</a></h2>
-<p>The field's type decides the validated value: <code>Path</code> (or another <code>PurePath</code> class),
-<code>str</code>, or <code>Match</code>. In JSON every one of them is the path string, and the JSON schema
-records the expression's pattern:</p>
+<p>Defaults apply here, as they do in <code>render</code>.</p>
+<h2 id="the-fields-type">What goes in the JSON<a class="headerlink" href="#the-fields-type" title="Permanent link">&para;</a></h2>
+<p>You choose what a field holds with its type: a <code>Path</code>, a <code>str</code> or a <code>Match</code>. In JSON they are all written as the path. The schema records the
+layout, for whoever has to write the config:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">job</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">()</span>
 <span class="go">'{"src":"data/raw/mon.csv","dst":"data/train/shard_003.parquet","config":"job.toml"}'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">Job</span><span class="o">.</span><span class="n">model_json_schema</span><span class="p">()[</span><span class="s2">"properties"</span><span class="p">][</span><span class="s2">"dst"</span><span class="p">]</span>
 <span class="go">{'format': 'path', 'title': 'Dst', 'type': 'string', 'x-wend-pattern': '{root}/{split}/shard_{idx:03d}.parquet'}</span>
 </code></pre></div>
-<h2 id="conditions-as-validators">Conditions as validators<a class="headerlink" href="#conditions-as-validators" title="Permanent link">&para;</a></h2>
-<p>wend's conditions validate a path field without <code>PathOf</code>, and without importing
-<code>wend.pydantic</code>: <code>Annotated[Path, File, Exists]</code> accepts what Pydantic's <code>FilePath</code>
-accepts. <a class="autorefs autorefs-internal" title="            Under
-
-
-  
-      dataclass
-  " href="../../reference/api/conditions/#wend.conditions.Under"><code>Under</code></a> works with a base that has no parameters:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Under</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Export</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
-<span class="gp">... </span>    <span class="n">out</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Under</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="s2">"/data/exports"</span><span class="p">))]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">Export</span><span class="p">(</span><span class="n">out</span><span class="o">=</span><span class="s2">"/data/exports/2026-10"</span><span class="p">)</span>
-<span class="go">Export(out=PosixPath('/data/exports/2026-10'))</span>
-</code></pre></div>
-<p>A base with parameters needs bindings, so it is declared on an expression, and the field
-is annotated with <code>PathOf(expr)</code>. Annotating the field with it directly raises
-<code>TypeError</code> when the class is defined:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Upload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
-<span class="gp">... </span>    <span class="n">path</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Under</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">))]</span>
-<span class="gt">Traceback (most recent call last):</span>
-<span class="w">  </span><span class="c">...</span>
-<span class="gr">TypeError</span>: <span class="n">Under('{root}') needs bindings for ['root']: declare it on an expression and annotate the field with PathOf(expr)</span>
-</code></pre></div>
-<h2 id="invalid-input">Invalid input<a class="headerlink" href="#invalid-input" title="Permanent link">&para;</a></h2>
-<p>Invalid input raises a Pydantic <code>ValidationError</code>, with one error for each field that
-fails. The error type says what failed: <code>wend_no_match</code>, <code>wend_ambiguous</code>,
-<code>wend_render</code> (bindings that do not render) or <code>wend_condition</code>.</p>
+<h2 id="invalid-input">Read the errors<a class="headerlink" href="#invalid-input" title="Permanent link">&para;</a></h2>
+<p>Three things are wrong with this one, and all three are reported:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">Job</span><span class="p">(</span><span class="n">src</span><span class="o">=</span><span class="s2">"data/raw/tue.csv"</span><span class="p">,</span> <span class="n">dst</span><span class="o">=</span><span class="s2">"data/val/shard_001.parquet"</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span>
@@ -2145,7 +2112,8 @@ fails. The error type says what failed: <code>wend_no_match</code>, <code>wend_a
 <span class="go">config</span>
 <span class="go">  'data' is not a regular file (required: File) [type=wend_condition, input_value='data', input_type=str]</span>
 </code></pre></div>
-<p>Bindings that do not render report the same error as <code>render</code>:</p>
+<p>The <code>type</code> tells them apart: <code>wend_no_match</code> for a path that doesn't fit, <code>wend_ambiguous</code> for one that fits in more than one way,
+<code>wend_condition</code> for a condition that failed, and <code>wend_render</code> for values that don't make a path:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">Job</span><span class="p">(</span>
 <span class="gp">... </span>        <span class="n">src</span><span class="o">=</span><span class="s2">"data/raw/mon.csv"</span><span class="p">,</span>
@@ -2156,8 +2124,7 @@ fails. The error type says what failed: <code>wend_no_match</code>, <code>wend_a
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">errors</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"type"</span><span class="p">],</span> <span class="n">e</span><span class="o">.</span><span class="n">errors</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"msg"</span><span class="p">])</span>
 <span class="go">wend_render Missing bindings: ['idx']</span>
 </code></pre></div>
-<p>A path that the expression reads in more than one way is rejected, and the message
-lists the readings:</p>
+<p>A name is ambiguous when the layout doesn't say where one value ends and the next begins. In <code>tool-1.0.tar.gz</code>, the last part could be <code>gz</code> or <code>tar.gz</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">stem</span><span class="p">,</span> <span class="n">ext</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"stem"</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"ext"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Package</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">file</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PathOf</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="s2">"dist"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">ext</span><span class="si">}</span><span class="s2">"</span><span class="p">))]</span>
@@ -2167,18 +2134,41 @@ lists the readings:</p>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">errors</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"type"</span><span class="p">])</span>
 <span class="go">wend_ambiguous</span>
 </code></pre></div>
-<p>Checking conditions reads the filesystem, so validating a model with conditions is an
-effect. The checks describe the filesystem at the moment of validation
-(<a href="../../concepts/effects/#checks-are-point-in-time">Effects</a>).</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<p>Checking <code>Exists</code> reads the disk. So creating such a model can fail on one machine and work on another, and it tells you
+about <a href="../../concepts/effects/#checks-are-point-in-time">the moment it was created</a>.</p>
+<h2 id="conditions-as-validators">Keep a path inside a directory<a class="headerlink" href="#conditions-as-validators" title="Permanent link">&para;</a></h2>
+<p>Fitting a layout is not the same as being in the right place. <code>raw</code> begins with an open <code>root</code>, so <code>../../etc/raw/x.csv</code> fits it. If the config
+comes from someone you don't trust, also say where the path must be. <a class="autorefs autorefs-internal" title="            Under
+
+
+  
+      dataclass
+  " href="../../reference/api/conditions/#wend.conditions.Under"><code>Under</code></a> does that, and works on its own when its base is fixed:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Under</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Export</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">out</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Under</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="s2">"/data/exports"</span><span class="p">))]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">Export</span><span class="p">(</span><span class="n">out</span><span class="o">=</span><span class="s2">"/data/exports/2026-10"</span><span class="p">)</span>
+<span class="go">Export(out=PosixPath('/data/exports/2026-10'))</span>
+</code></pre></div>
+<p>If the base has a gap in it, such as <code>root</code>, a bare field has no value to put there. <code>PathOf</code> has, because it reads <code>root</code> from the path it is given. So
+declare <code>Under</code> on the expression and use that:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Upload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">path</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">PathOf</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)</span><span class="o">.</span><span class="n">requires</span><span class="p">(</span><span class="n">Under</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)))]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">Upload</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">"data/raw/mon.csv"</span><span class="p">)</span>
+<span class="go">Upload(path=PosixPath('data/raw/mon.csv'))</span>
+</code></pre></div>
+<p>Put it on the field alone, and you are told when the class is defined:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Upload</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">path</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Under</span><span class="p">(</span><span class="n">P</span><span class="p">(</span><span class="n">root</span><span class="p">))]</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">TypeError</span>: <span class="n">Under('{root}') needs bindings for ['root']: declare it on an expression and annotate the field with PathOf(expr)</span>
+</code></pre></div>
+<h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../guides/settings/">Settings and anchors</a>: a Pydantic model as a source of
-  bindings.</li>
-<li><a href="../../concepts/matching/">Rendering and matching</a>: what a reading is, and when a path
-  has more than one.</li>
-<li><a href="../../concepts/effects/">Effects</a>: the conditions.</li>
-<li>API reference: <a class="autorefs autorefs-internal" href="../../reference/api/pydantic/#wend.pydantic"><code>wend.pydantic</code></a>, <a class="autorefs autorefs-internal" title="            PathOf" href="../../reference/api/pydantic/#wend.pydantic.PathOf"><code>PathOf</code></a>,
-  <a class="autorefs autorefs-internal" title="            wend.Match" href="../../reference/api/wend/#wend.Match"><code>Match</code></a>.</li>
+<li><a href="../../guides/settings/">Configure an application's paths</a> goes the other way, and fills in paths <em>from</em> a model.</li>
+<li>API reference: <a class="autorefs autorefs-internal" href="../../reference/api/pydantic/#wend.pydantic"><code>wend.pydantic</code></a>, <a class="autorefs autorefs-internal" title="            PathOf" href="../../reference/api/pydantic/#wend.pydantic.PathOf"><code>PathOf</code></a>, <a class="autorefs autorefs-internal" title="            wend.Match" href="../../reference/api/wend/#wend.Match"><code>Match</code></a>,
+  <a class="autorefs autorefs-internal" title="            wend.bindings" href="../../reference/api/wend/#wend.bindings"><code>wend.bindings</code></a>.</li>
 </ul>
 
 
@@ -2222,7 +2212,7 @@ effect. The checks describe the filesystem at the moment of validation
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../guides/settings/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Settings and anchors">
+          <a href="../../guides/settings/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Configure an application&#x27;s paths">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2232,20 +2222,20 @@ effect. The checks describe the filesystem at the moment of validation
                 Previous
               </span>
               <div class="md-ellipsis">
-                Settings and anchors
+                Configure an application's paths
               </div>
             </div>
           </a>
         
         
           
-          <a href="../polars/" class="md-footer__link md-footer__link--next" aria-label="Next: Polars">
+          <a href="../polars/" class="md-footer__link md-footer__link--next" aria-label="Next: Make a path for every row of a DataFrame">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Polars
+                Make a path for every row of a DataFrame
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2311,7 +2301,7 @@ effect. The checks describe the filesystem at the moment of validation
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

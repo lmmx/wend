@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Map source paths to output paths and back with a Lens, find the outputs that are stale or orphaned, and see why a lossless lens refuses two sources for one target.">
+        <meta name="description" content="A site generator turns each Markdown file into a page. Describe that relation once, then use it both ways: which pages need rebuilding, and which pages have lost their source?">
       
       
         <meta name="author" content="Louis Maddox">
@@ -24,7 +24,7 @@
         <link rel="prev" href="../pipelines/">
       
       
-        <link rel="next" href="../untrusted-input/">
+        <link rel="next" href="../lineage/">
       
       
         
@@ -35,7 +35,7 @@
     
     
       
-        <title>Mapping between trees - wend</title>
+        <title>Know which outputs need rebuilding - wend</title>
       
     
     
@@ -125,7 +125,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Mapping between trees
+              Know which outputs need rebuilding
             
           </span>
         </div>
@@ -270,12 +270,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -293,7 +287,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -309,7 +303,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -355,7 +349,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -382,6 +376,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -390,7 +430,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -398,6 +438,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -410,24 +486,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -438,29 +496,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../concepts/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
@@ -468,11 +519,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -489,7 +565,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -516,34 +592,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -570,7 +619,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -597,7 +673,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -624,7 +700,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -654,20 +784,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -721,7 +837,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -748,7 +891,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -784,7 +927,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
+  Know which outputs need rebuilding
 
     
   </span>
@@ -801,7 +944,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
+  Know which outputs need rebuilding
 
     
   </span>
@@ -827,10 +970,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#declare-the-lens" class="md-nav__link">
+  <a href="#describe-both-sides" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declare the lens
+        Describe both sides
       </span>
     </span>
   </a>
@@ -838,10 +981,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#map-many-paths" class="md-nav__link">
+  <a href="#find-the-pages-that-are-out-of-date" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Map many paths
+        Find the pages that are out of date
       </span>
     </span>
   </a>
@@ -849,32 +992,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-stale-outputs" class="md-nav__link">
+  <a href="#find-the-pages-with-no-source" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find stale outputs
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#find-outputs-with-no-source" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Find outputs with no source
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#parameters-only-the-output-has" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Parameters only the output has
+        Find the pages with no source
       </span>
     </span>
   </a>
@@ -885,7 +1006,35 @@
   <a href="#two-sources-for-one-target" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Two sources for one target
+        When two sources would make one page
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When two sources would make one page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-pages-name-leaves-something-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the page's name leaves something out
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-pages-path-has-something-extra" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the page's path has something extra
       </span>
     </span>
   </a>
@@ -893,10 +1042,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Where this leads
       </span>
     </span>
   </a>
@@ -919,14 +1068,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../untrusted-input/" class="md-nav__link">
+      <a href="../lineage/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Untrusted input
+  Know what a file was made from
 
     
   </span>
@@ -946,14 +1095,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../lineage/" class="md-nav__link">
+      <a href="../untrusted-input/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Accept file names from users
 
     
   </span>
@@ -980,7 +1129,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -992,66 +1141,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -1067,7 +1156,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1094,7 +1183,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1123,10 +1212,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1134,17 +1219,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1155,12 +1240,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1171,85 +1256,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1267,6 +1292,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1313,14 +1500,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/conditions/" class="md-nav__link">
+      <a href="../../reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1394,168 +1581,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../reference/api/frame/" class="md-nav__link">
         
   
@@ -1610,15 +1635,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1627,12 +1643,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1641,17 +1651,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1662,12 +1672,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1686,7 +1696,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1713,7 +1723,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1742,14 +1752,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1757,17 +1759,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1778,12 +1780,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1918,10 +1920,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#declare-the-lens" class="md-nav__link">
+  <a href="#describe-both-sides" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Declare the lens
+        Describe both sides
       </span>
     </span>
   </a>
@@ -1929,10 +1931,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#map-many-paths" class="md-nav__link">
+  <a href="#find-the-pages-that-are-out-of-date" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Map many paths
+        Find the pages that are out of date
       </span>
     </span>
   </a>
@@ -1940,32 +1942,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#find-stale-outputs" class="md-nav__link">
+  <a href="#find-the-pages-with-no-source" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find stale outputs
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#find-outputs-with-no-source" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Find outputs with no source
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#parameters-only-the-output-has" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Parameters only the output has
+        Find the pages with no source
       </span>
     </span>
   </a>
@@ -1976,7 +1956,35 @@
   <a href="#two-sources-for-one-target" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Two sources for one target
+        When two sources would make one page
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When two sources would make one page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-pages-name-leaves-something-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the page's name leaves something out
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-pages-path-has-something-extra" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the page's path has something extra
       </span>
     </span>
   </a>
@@ -1984,10 +1992,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#see-also" class="md-nav__link">
+  <a href="#where-this-leads" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        See also
+        Where this leads
       </span>
     </span>
   </a>
@@ -2024,13 +2032,18 @@
   
 
 
-<h1 id="mapping-between-trees">Mapping between trees<a class="headerlink" href="#mapping-between-trees" title="Permanent link">&para;</a></h1>
-<p>A site generator turns each Markdown file under <code>src/</code> into an HTML file at the same
-place under <code>site/</code>. This guide declares that relation once as a <a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a>,
-maps paths in both directions, and finds the pages that need building again. It needs
-Python 3.14 and wend, with no extras. The examples build on each other: run them in
-order, in an empty directory.</p>
-<h2 id="declare-the-lens">Declare the lens<a class="headerlink" href="#declare-the-lens" title="Permanent link">&para;</a></h2>
+<h1 id="know-which-outputs-need-rebuilding">Know which outputs need rebuilding<a class="headerlink" href="#know-which-outputs-need-rebuilding" title="Permanent link">&para;</a></h1>
+<p>A site generator turns every Markdown file under <code>src/</code> into a page at the same place under <code>site/</code>. Two questions come up every
+time it runs. Which pages are out of date? And which are left over from a source file that has since been deleted?</p>
+<p>The first needs the way from a source to its page. The second needs the way <em>back</em>. People usually write two functions, and
+the day one is changed without the other, the second answer is wrong. A <a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a> is made from a description of each side,
+and goes in both directions.</p>
+<p>This is for outputs that each come from <em>one</em> source, whose name says which. If an output is made from several files, or you need to know
+whether their contents changed, use a <a href="../lineage/">ledger</a>. The two go together: a lens says what a page should be called, and a ledger records what
+was in the files when it was made.</p>
+<p>This guide needs Python 3.14 and wend, with no extras. Run the examples in order, in an empty directory. If
+<code>Param</code> and <code>T</code> are new to you, the <a href="../../getting-started/quickstart/">quickstart</a> introduces them.</p>
+<h2 id="describe-both-sides">Describe both sides<a class="headerlink" href="#describe-both-sides" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lens</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">SubPath</span><span class="p">,</span> <span class="n">T</span>
 
 <span class="n">rel</span><span class="p">,</span> <span class="n">stem</span> <span class="o">=</span> <span class="n">SubPath</span><span class="p">(</span><span class="s2">"rel"</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"stem"</span><span class="p">)</span>
@@ -2039,9 +2052,8 @@ order, in an empty directory.</p>
 
 <span class="n">build</span> <span class="o">=</span> <span class="n">Lens</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">output</span><span class="p">)</span>
 </code></pre></div>
-<p>The two expressions share the parameters <code>rel</code> and <code>stem</code>. <code>rel</code> is a
-<a class="autorefs autorefs-internal" title="            wend.SubPath" href="../../reference/api/wend/#wend.SubPath"><code>SubPath</code></a>: zero or more directory names. Calling the lens matches a
-path against the source and renders the bindings through the output:</p>
+<p>The two share their gaps. <code>rel</code> is some number of directories, perhaps none, and <code>stem</code> is the name without its ending. To
+go from a source to its page, the lens reads the values from one path and puts them in the other:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">build</span>
 <span class="go">Lens('src/{rel...}/{stem}.md' -&gt; 'site/{rel...}/{stem}.html')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">build</span><span class="p">(</span><span class="s2">"src/guide/install.md"</span><span class="p">)</span>
@@ -2051,9 +2063,8 @@ path against the source and renders the bindings through the output:</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">build</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="s2">"site/guide/install.html"</span><span class="p">)</span>
 <span class="go">PosixPath('src/guide/install.md')</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            backward" href="../../reference/api/wend/#wend.Lens.backward"><code>backward</code></a> maps the other way, from an output to its source.
-<a class="autorefs autorefs-internal" title="            render" href="../../reference/api/wend/#wend.Lens.render"><code>render</code></a> returns the output as a <code>str</code>. A path that the source does
-not describe raises <a class="autorefs autorefs-internal" title="            wend.NoMatchError" href="../../reference/api/wend/#wend.NoMatchError"><code>NoMatchError</code></a>, a <code>ValueError</code>:</p>
+<p><a class="autorefs autorefs-internal" title="            backward" href="../../reference/api/wend/#wend.Lens.backward"><code>backward</code></a> does the same from the other side. A file that isn't a source is refused, with a
+<code>ValueError</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoMatchError</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">build</span><span class="p">(</span><span class="s2">"src/notes/todo.txt"</span><span class="p">)</span>
@@ -2061,8 +2072,8 @@ not describe raises <a class="autorefs autorefs-internal" title="            wen
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
 <span class="go">'src/notes/todo.txt' does not match 'src/{rel...}/{stem}.md'</span>
 </code></pre></div>
-<h2 id="map-many-paths">Map many paths<a class="headerlink" href="#map-many-paths" title="Permanent link">&para;</a></h2>
-<p>Create a source tree with three pages and a file that is not a page:</p>
+<h2 id="find-the-pages-that-are-out-of-date">Find the pages that are out of date<a class="headerlink" href="#find-the-pages-that-are-out-of-date" title="Permanent link">&para;</a></h2>
+<p>Make three sources, and a text file that isn't one:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"index.md"</span><span class="p">,</span> <span class="s2">"guide/install.md"</span><span class="p">,</span> <span class="s2">"guide/usage.md"</span><span class="p">,</span> <span class="s2">"notes/todo.txt"</span><span class="p">]:</span>
@@ -2070,8 +2081,7 @@ not describe raises <a class="autorefs autorefs-internal" title="            wen
     <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
-<p><a class="autorefs autorefs-internal" title="            map" href="../../reference/api/wend/#wend.Lens.map"><code>map</code></a> yields a pair <code>(path, output)</code> for each path that the source
-describes, in the order given, and skips the others:</p>
+<p>Given a list of files, <a class="autorefs autorefs-internal" title="            map" href="../../reference/api/wend/#wend.Lens.map"><code>map</code></a> pairs each source with its page and skips the rest:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">files</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"src"</span><span class="p">)</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">())</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">src</span><span class="p">,</span> <span class="n">out</span> <span class="ow">in</span> <span class="n">build</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">files</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"-&gt;"</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
@@ -2079,14 +2089,12 @@ describes, in the order given, and skips the others:</p>
 <span class="go">src/guide/usage.md -&gt; site/guide/usage.html</span>
 <span class="go">src/index.md -&gt; site/index.html</span>
 </code></pre></div>
-<p><code>source.glob()</code> finds the same pages directly, with their bindings:</p>
+<p>If you don't have a list, the source's own description can find them:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">source</span><span class="o">.</span><span class="n">glob</span><span class="p">()]</span>
 <span class="go">['src/guide/install.md', 'src/guide/usage.md', 'src/index.md']</span>
 </code></pre></div>
-<h2 id="find-stale-outputs">Find stale outputs<a class="headerlink" href="#find-stale-outputs" title="Permanent link">&para;</a></h2>
-<p>An output is stale when it does not exist, or when its source was modified after it.
-Build two of the pages, then edit one of their sources. The example sets the
-modification times with <code>os.utime</code>, so its result does not depend on how fast it runs.</p>
+<p>A page is out of date if it isn't there, or is older than its source. Build two of the three, then edit one. (The example sets the
+times by hand, so that it comes out the same however fast it runs.)</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
 <span class="k">for</span> <span class="n">src</span><span class="p">,</span> <span class="n">out</span> <span class="ow">in</span> <span class="n">build</span><span class="o">.</span><span class="n">map</span><span class="p">([</span><span class="s2">"src/guide/install.md"</span><span class="p">,</span> <span class="s2">"src/guide/usage.md"</span><span class="p">]):</span>
@@ -2104,47 +2112,28 @@ modification times with <code>os.utime</code>, so its result does not depend on 
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">src</span> <span class="k">for</span> <span class="n">src</span><span class="p">,</span> <span class="n">out</span> <span class="ow">in</span> <span class="n">build</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">source</span><span class="o">.</span><span class="n">glob</span><span class="p">())</span> <span class="k">if</span> <span class="n">stale</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">out</span><span class="p">)]</span>
 <span class="go">['src/guide/usage.md', 'src/index.md']</span>
 </code></pre></div>
-<p><code>index.md</code> has never been built, and <code>usage.md</code> changed after its page was built.</p>
-<h2 id="find-outputs-with-no-source">Find outputs with no source<a class="headerlink" href="#find-outputs-with-no-source" title="Permanent link">&para;</a></h2>
-<p>An output whose source was deleted is left behind. <a class="autorefs autorefs-internal" title="            inverse" href="../../reference/api/wend/#wend.Lens.inverse"><code>inverse</code></a> is the
-lens in the other direction, so mapping every output through it gives each one's source:</p>
+<p><code>index.md</code> was never built, and <code>usage.md</code> was changed after its page was made. The lens said which file goes with which. Deciding
+what "out of date" means was up to you, and here it is a comparison of two times. That misses anything else a page depends on: edit the
+template that all pages share, and this finds nothing to do. Compare with the template's time as well, or keep a <a href="../lineage/">ledger</a>,
+which records every input you declare and compares contents.</p>
+<h2 id="find-the-pages-with-no-source">Find the pages with no source<a class="headerlink" href="#find-the-pages-with-no-source" title="Permanent link">&para;</a></h2>
+<p>Someone deleted <code>old.md</code>, and its page is still being served:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">Path</span><span class="p">(</span><span class="s2">"site/old.html"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"&lt;h1&gt;old&lt;/h1&gt;</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
+<p>Turn the lens around with <a class="autorefs autorefs-internal" title="            inverse" href="../../reference/api/wend/#wend.Lens.inverse"><code>inverse</code></a>, and ask of each page whether its source is there:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">pages</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">path</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">output</span><span class="o">.</span><span class="n">glob</span><span class="p">()]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">pages</span>
 <span class="go">['site/guide/install.html', 'site/guide/usage.html', 'site/old.html']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">out</span> <span class="k">for</span> <span class="n">out</span><span class="p">,</span> <span class="n">src</span> <span class="ow">in</span> <span class="n">build</span><span class="o">.</span><span class="n">inverse</span><span class="p">()</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">pages</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">src</span><span class="o">.</span><span class="n">exists</span><span class="p">()]</span>
 <span class="go">['site/old.html']</span>
 </code></pre></div>
-<h2 id="parameters-only-the-output-has">Parameters only the output has<a class="headerlink" href="#parameters-only-the-output-has" title="Permanent link">&para;</a></h2>
-<p>An output can have parameters that the source does not. They are bound in each call, by
-keyword or in a mapping after the path:</p>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span> <span class="o">=</span> <span class="n">Lens</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"site"</span><span class="p">)</span> <span class="o">/</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">/</span> <span class="n">rel</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.html"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="p">(</span><span class="s2">"src/index.md"</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">"1.2"</span><span class="p">)</span>
-<span class="go">PosixPath('site/1.2/index.html')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="s2">"site/1.2/guide/install.html"</span><span class="p">)</span>
-<span class="go">PosixPath('src/guide/install.md')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="p">(</span><span class="s2">"src/index.md"</span><span class="p">)</span>
-<span class="gt">Traceback (most recent call last):</span>
-<span class="w">  </span><span class="c">...</span>
-<span class="gr">wend.errors.MissingBindingError</span>: <span class="n">Missing bindings: ['version']</span>
-</code></pre></div>
-<h2 id="two-sources-for-one-target">Two sources for one target<a class="headerlink" href="#two-sources-for-one-target" title="Permanent link">&para;</a></h2>
-<p>A lens whose two sides have the same parameters is lossless
-(<a class="autorefs autorefs-internal" title="            lossless
-
-
-  
-      property
-  " href="../../reference/api/wend/#wend.Lens.lossless"><code>lossless</code></a>): each side gives all the bindings the other needs. A
-lossless lens checks that each output it renders reads back in exactly one way, so that
-it maps back to a single source. This lens flattens each section into the file name:</p>
+<h2 id="two-sources-for-one-target">When two sources would make one page<a class="headerlink" href="#two-sources-for-one-target" title="Permanent link">&para;</a></h2>
+<p>You decide to flatten the site: <code>src/api/read.md</code> should become <code>flat/api-read.html</code>. It works for that file, and then fails on
+another:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">section</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"section"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"src"</span><span class="p">)</span> <span class="o">/</span> <span class="n">section</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.md"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flat</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"flat"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">section</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.html"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flatten</span> <span class="o">=</span> <span class="n">Lens</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">flat</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">flatten</span><span class="o">.</span><span class="n">lossless</span>
-<span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flatten</span><span class="p">(</span><span class="s2">"src/api/read.md"</span><span class="p">)</span>
 <span class="go">PosixPath('flat/api-read.html')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flatten</span><span class="p">(</span><span class="s2">"src/api/io-read.md"</span><span class="p">)</span>
@@ -2152,11 +2141,11 @@ it maps back to a single source. This lens flattens each section into the file n
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.AmbiguousMatchError</span>: <span class="n">'flat/api-io-read.html' matches ambiguously: {'section': 'api', 'stem': 'io-read'}, {'section': 'api-io', 'stem': 'read'}. ...</span>
 </code></pre></div>
-<p><code>src/api/io-read.md</code> and <code>src/api-io/read.md</code> would both map to <code>flat/api-io-read.html</code>,
-so the lens raises <a class="autorefs autorefs-internal" title="            AmbiguousMatchError" href="../../reference/api/errors/#wend.errors.AmbiguousMatchError"><code>AmbiguousMatchError</code></a> for either of them.
-It raises whether or not the other source exists, because the output path alone cannot
-say which source it came from.</p>
-<p>Declaring the sections with <code>choices=</code> leaves one reading:</p>
+<p>Think about what else could make <code>flat/api-io-read.html</code>. The file <code>io-read.md</code> in <code>api/</code> could, and so could <code>read.md</code> in <code>api-io/</code>.
+If both existed, one page would overwrite the other. The lens refuses whether or not the second one is there today, since the page's
+name alone could never tell you where it came from.</p>
+<p>This is what wend calls <a href="../../concepts/matching/#ambiguity-is-an-error">a name with two readings</a>. Saying which sections exist
+leaves one:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Segment</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">section</span> <span class="o">=</span> <span class="n">Segment</span><span class="p">(</span><span class="s2">"section"</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="p">{</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"guide"</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">page</span> <span class="o">=</span> <span class="n">P</span><span class="p">(</span><span class="s2">"src"</span><span class="p">)</span> <span class="o">/</span> <span class="n">section</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.md"</span><span class="p">)</span>
@@ -2167,15 +2156,49 @@ say which source it came from.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flatten</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="s2">"flat/api-io-read.html"</span><span class="p">)</span>
 <span class="go">PosixPath('src/api/io-read.md')</span>
 </code></pre></div>
-<p><code>map</code> takes <code>ambiguous=</code> with the same values as <a class="autorefs autorefs-internal" title="            wend.glob" href="../../reference/api/wend/#wend.glob"><code>glob</code></a>: <code>"raise"</code> (the
-default), <code>"skip"</code>, or a callable that receives each error, such as <code>report.append</code>.</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h3 id="when-the-pages-name-leaves-something-out">When the page's name leaves something out<a class="headerlink" href="#when-the-pages-name-leaves-something-out" title="Permanent link">&para;</a></h3>
+<p>The lens can make that check because both sides have the same gaps, so it should be possible to go back. It calls such a pair
+<a class="autorefs autorefs-internal" title="            lossless
+
+
+  
+      property
+  " href="../../reference/api/wend/#wend.Lens.lossless"><code>lossless</code></a>. If you drop the section from the page's name, there is no way back, and it doesn't check:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">dropped</span> <span class="o">=</span> <span class="n">Lens</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"flat"</span><span class="p">)</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.html"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dropped</span><span class="o">.</span><span class="n">lossless</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dropped</span><span class="p">(</span><span class="s2">"src/api/read.md"</span><span class="p">)</span> <span class="o">==</span> <span class="n">dropped</span><span class="p">(</span><span class="s2">"src/guide/read.md"</span><span class="p">)</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>Two sources, one page, and no error. When <code>lossless</code> is <code>False</code>, look for repeats before you write anything:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">targets</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">out</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">out</span> <span class="ow">in</span> <span class="n">dropped</span><span class="o">.</span><span class="n">map</span><span class="p">([</span><span class="s2">"src/api/read.md"</span><span class="p">,</span> <span class="s2">"src/guide/read.md"</span><span class="p">])</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">for</span> <span class="n">out</span><span class="p">,</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">times</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span>
+<span class="go">['flat/read.html']</span>
+</code></pre></div>
+<h2 id="when-the-pages-path-has-something-extra">When the page's path has something extra<a class="headerlink" href="#when-the-pages-path-has-something-extra" title="Permanent link">&para;</a></h2>
+<p>The published site keeps a copy for each version. No source says which version it is, so you give that value when you use the
+lens:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span> <span class="o">=</span> <span class="n">Lens</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">P</span><span class="p">(</span><span class="s2">"site"</span><span class="p">)</span> <span class="o">/</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span> <span class="o">/</span> <span class="n">rel</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.html"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="p">(</span><span class="s2">"src/index.md"</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">"1.2"</span><span class="p">)</span>
+<span class="go">PosixPath('site/1.2/index.html')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="s2">"site/1.2/guide/install.html"</span><span class="p">)</span>
+<span class="go">PosixPath('src/guide/install.md')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">versioned</span><span class="p">(</span><span class="s2">"src/index.md"</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">wend.errors.MissingBindingError</span>: <span class="n">Missing bindings: ['version']</span>
+</code></pre></div>
+<h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../concepts/matching/">Rendering and matching</a>: why a path that reads more than
-  one way is an error.</li>
-<li><a href="../../concepts/parameters/">Parameters</a>: <code>SubPath</code> and <code>choices=</code>.</li>
-<li>API reference: <a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a>, <a class="autorefs autorefs-internal" title="            map" href="../../reference/api/wend/#wend.Lens.map"><code>Lens.map</code></a>,
-  <a class="autorefs autorefs-internal" title="            wend.NoMatchError" href="../../reference/api/wend/#wend.NoMatchError"><code>NoMatchError</code></a>, <a class="autorefs autorefs-internal" title="            AmbiguousMatchError" href="../../reference/api/errors/#wend.errors.AmbiguousMatchError"><code>AmbiguousMatchError</code></a>.</li>
+<li><a href="../../tutorial/taxi-dataset/#copy-the-dataset-to-another-root">Copying a dataset to another root</a> uses a lens to
+  move files between two directories.</li>
+<li><a href="../lineage/">Know what a file was made from</a> is for outputs with several inputs, or whose names don't say what they
+  came from.</li>
+<li>API reference: <a class="autorefs autorefs-internal" title="            wend.Lens" href="../../reference/api/wend/#wend.Lens"><code>Lens</code></a>, <a class="autorefs autorefs-internal" title="            map" href="../../reference/api/wend/#wend.Lens.map"><code>Lens.map</code></a>, <a class="autorefs autorefs-internal" title="            wend.NoMatchError" href="../../reference/api/wend/#wend.NoMatchError"><code>NoMatchError</code></a>,
+  <a class="autorefs autorefs-internal" title="            AmbiguousMatchError" href="../../reference/api/errors/#wend.errors.AmbiguousMatchError"><code>AmbiguousMatchError</code></a>.</li>
 </ul>
 
 
@@ -2219,7 +2242,7 @@ default), <code>"skip"</code>, or a callable that receives each error, such as <
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../pipelines/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Pipeline steps">
+          <a href="../pipelines/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Run a step safely">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2229,20 +2252,20 @@ default), <code>"skip"</code>, or a callable that receives each error, such as <
                 Previous
               </span>
               <div class="md-ellipsis">
-                Pipeline steps
+                Run a step safely
               </div>
             </div>
           </a>
         
         
           
-          <a href="../untrusted-input/" class="md-footer__link md-footer__link--next" aria-label="Next: Untrusted input">
+          <a href="../lineage/" class="md-footer__link md-footer__link--next" aria-label="Next: Know what a file was made from">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Untrusted input
+                Know what a file was made from
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -2308,7 +2331,7 @@ default), <code>"skip"</code>, or a callable that receives each error, such as <
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a2388154.min.js"></script>

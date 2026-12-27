@@ -1,42 +1,32 @@
-# Operations
+# Changing a path before it has values
+
+Beside every chunk of a dataset you want a metadata file: same directory, same name, but `.json`. With a finished path you would write `path.with_suffix(".json")`, once for each chunk. An expression has the same method, and one call covers every chunk:
 
 ```python
 from wend import Param, SubPath, T
 
-root, split, rel = Param("root"), Param("split"), SubPath("rel")
+root, split = Param("root"), Param("split")
 idx = Param("idx", type=int)
 
 shard = root / split / T(t"chunk_{idx:04d}.parquet")
-source = root / rel
 ```
 
 ```pycon
->>> shard.parent
-PathExpr('{root}/{split}')
 >>> shard.with_suffix(".json")
 PathExpr('{root}/{split}/chunk_{idx:04d}.json')
->>> source.parent
-PathExpr('parent({root}/{rel...})')
+>>> shard.parent
+PathExpr('{root}/{split}')
 ```
 
-`shard`'s last segment is known from its structure, so its parent and its suffix are computed with no values bound. `source` ends in a sub-path of zero or more segments, so its parent depends on the value of `rel`, and the operation waits for it.
+This works because the answer doesn't depend on the values. Whatever the split and the number are, the name ends in `.parquet` and the directory is `{root}/{split}`. That isn't always so. The question for this chapter is what happens when it isn't.
 
-Every operation is one of three kinds: static, deferred or rejected.
+## When the answer is already settled
 
-## Static operations
-
-A static operation is computed from the structure, without bindings:
-
-- `parent`, `name` and `with_name` of an expression whose last part is a segment;
-- `stem`, `suffix` and `with_suffix`, when the last dot of that segment is in literal text, no field after it can contain a dot (an integer field cannot), and a character other than a dot comes before it;
-- `relative_to` a structural prefix;
-- `bind`.
+If the fixed parts of an expression decide the answer, wend works it out there and then:
 
 ```pycon
 >>> shard.name
 Text('chunk_{idx:04d}.parquet')
->>> shard.stem
-Text('chunk_{idx:04d}')
 >>> shard.suffix
 Text('.parquet')
 >>> shard.with_name("index.json")
@@ -45,9 +35,9 @@ PathExpr('{root}/{split}/index.json')
 PathExpr('{split}/chunk_{idx:04d}.parquet')
 ```
 
-`name`, `stem` and `suffix` are strings, so they return a `Text`: a symbolic string with its own `render`.
+`name`, `stem` and `suffix` are pieces of text and not paths, so they come back as `Text`, which has gaps and a `render` of its own.
 
-A static operation can remove parameters. `shard.parent.parent` is `{root}`: the value of `split` does not change it, so the result has no `split` and needs no binding for it.
+A gap can drop out altogether. The grandparent of a chunk is `{root}`, whichever split it was in, so the result no longer asks for one:
 
 ```pycon
 >>> shard.parent.parent
@@ -56,9 +46,17 @@ PathExpr('{root}')
 'data'
 ```
 
-## Deferred operations
+## When the answer depends on a value
 
-A deferred operation depends on values that are not bound yet. It is recorded in the expression, shown in the pattern as a call, and evaluated with pathlib once its inputs are bound:
+Take a path that ends in a `SubPath`, which may be any number of directories:
+
+```pycon
+>>> source = root / SubPath("rel")
+>>> source.parent
+PathExpr('parent({root}/{rel...})')
+```
+
+What is its parent? If `rel` is `a/b`, it is `{root}/a`. If `rel` is empty, the path is the root itself, and its parent is somewhere *above* it. There is no single answer yet, so wend writes down the question. You can see it in the pattern, as a call. It is answered by `pathlib` once the values are there:
 
 ```pycon
 >>> source.parent.render(root="/srv", rel="a/b")
@@ -67,9 +65,7 @@ A deferred operation depends on values that are not bound yet. It is recorded in
 '/'
 ```
 
-With `rel=""` the path is `/srv`, so its parent is `/`, as pathlib computes it.
-
-The suffix of a free-form string field is deferred too, since the value can contain a dot:
+Suffixes have the same subtlety, and it is easy to miss. A free-text name may bring its own dots:
 
 ```pycon
 >>> name = Param("name")
@@ -80,7 +76,7 @@ Text('{suffix({root}/uploads/{name})}')
 '.gz'
 ```
 
-The suffix of `{name}.csv` is deferred for a similar reason. With `name=""` the segment is `.csv`, a hidden file whose suffix is `""`:
+Even `{name}.csv` has to wait, although it looks settled. If the name is empty the file is called `.csv`, a hidden file with no suffix at all. Put any fixed text in front and the doubt goes:
 
 ```pycon
 >>> (root / T(t"{name}.csv")).suffix
@@ -89,36 +85,39 @@ Text('{suffix({root}/{name}.csv)}')
 Text('.csv')
 ```
 
-An expression that starts with a deferred operation cannot be matched against a path until its parameters are bound ([Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/#not-invertible>)).
+You can usually ignore whether an operation was settled or left for later, since the rendered path is the same. It matters when you want to read a path back, because an expression that *starts* with an unanswered question [can't be matched](<https://lmmx.github.io/wend/concepts/matching/#not-invertible>) until you bind its parameters.
 
-## Rejected operations
+## When no value could make it right
 
-An operation that is invalid for every binding raises `PathOperationError` when the expression is built. It is a `ValueError`, as pathlib's error for the same operation is.
+Some requests are mistakes whatever the values. Those raise `PathOperationError` on the line that makes them, and not later when the first path is rendered:
 
 ```pycon
+>>> shard.with_suffix("json")
+Traceback (most recent call last):
+  ...
+wend.errors.PathOperationError: Invalid suffix 'json'
 >>> from wend import P
 >>> P("/").with_name("x")
 Traceback (most recent call last):
   ...
 wend.errors.PathOperationError: '/' has an empty name
->>> shard.with_suffix("json")
-Traceback (most recent call last):
-  ...
-wend.errors.PathOperationError: Invalid suffix 'json'
 ```
 
-## `bind` is partial evaluation
+It is a `ValueError`, as `pathlib`'s own error is.
 
-`bind` substitutes some parameters and folds what becomes static. The others stay free.
+## Filling in some of the gaps
+
+A job usually knows some values from the start, such as the root directory, and gets the rest as it goes. `bind` fills in the ones you have and leaves the others open:
 
 ```pycon
->>> shard.bind(root="data")
+>>> here = shard.bind(root="data")
+>>> here
 PathExpr('data/{split}/chunk_{idx:04d}.parquet')
->>> shard.bind(root="data", split="train", idx=3).is_static
+>>> here.bind(split="train", idx=3).is_static
 True
 ```
 
-A value can also be an expression, which places the path under another one, or a `Param`, which renames:
+What you put in a gap can itself have gaps. Binding the root to another expression moves the whole layout under it, and binding a parameter to a new one renames it:
 
 ```pycon
 >>> shard.bind(root=P("/mnt") / Param("user"))
@@ -127,32 +126,25 @@ PathExpr('/mnt/{user}/{split}/chunk_{idx:04d}.parquet')
 PathExpr('{root}/{part}/chunk_{idx:04d}.parquet')
 ```
 
-`bind` does not apply defaults ([Parameters](<https://lmmx.github.io/wend/concepts/parameters/#type-choices-and-default>)).
+## The result is what pathlib would have given
 
-## `render` equals the pathlib computation
-
-For every binding that an expression and its sub-expressions accept, `render` returns the path that the eager pathlib computation of the same operations returns, applied to the formatted strings:
+Settled now or left for later, an operation has to give the right path in the end. The standard is `pathlib`: fill in the values first, do the same operations on the finished path, and you must get the same result.
 
 ```pycon
 >>> from pathlib import PurePosixPath
->>> meta = shard.with_suffix(".json").relative_to(root)
->>> meta.render(root="data", split="train", idx=3)
+>>> shard.with_suffix(".json").relative_to(root).render(root="data", split="train", idx=3)
 'train/chunk_0003.json'
->>> eager = PurePosixPath("data") / "train" / f"chunk_{3:04d}.parquet"
->>> str(eager.with_suffix(".json").relative_to("data"))
+>>> finished = PurePosixPath("data") / "train" / f"chunk_{3:04d}.parquet"
+>>> str(finished.with_suffix(".json").relative_to("data"))
 'train/chunk_0003.json'
 ```
 
-A binding that would make pathlib change the path's structure without an error is rejected with `InvalidBindingError`:
+wend is stricter in one way: it refuses a value that would change the path's *structure* where `pathlib` would carry on, such as a `/` inside a name, an empty name, or a `..` that climbs out.
 
-- a separator inside a segment;
-- an empty segment, or a `.` segment;
-- an escaping `..`;
-- a value that violates a declared type or choices.
+And it has one blind spot. If an operation throws part of a path away, a bad value for that part may never be looked at. After `.parent` has dropped the file's name, nobody checks the number that would have gone in it.
 
-Evaluation is non-strict. A part of an expression that an operation discards, such as the segment `parent` drops or everything before an absolute join, need not be evaluated, so a value bound only to that part may go unchecked. This is the one case where `render` can return a path for a binding that the eager computation rejects.
+## What this leaves open
 
-## Reference
+`shard` and its `.json` neighbour are now two separate expressions. If the dataset moves, both have to be changed, unless the second remembers that it came from the first. It does, and [Paths that move together](<https://lmmx.github.io/wend/concepts/relations/index.md>) shows what that is good for.
 
-- `PathExpr`, `Text`, `PathOperationError`
-- [SEMANTICS.md §5](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#5-operations>) (operations) and [§6](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#6-the-reference-value-and-wends-obligations>) (the reference value and wend's obligations)
+*Reference:* `PathExpr`, `Text`, `PathOperationError`, and SEMANTICS.md [§5](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#5-operations>) (operations, with the exact rules for when each is settled) and [§6](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#6-the-reference-value-and-wends-obligations>) (what they must agree with).

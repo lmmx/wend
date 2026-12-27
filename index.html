@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Symbolic, typed, invertible filesystem paths built from Python t-strings (3.14+).">
+        <meta name="description" content="wend describes a file path once, as a t-string with named gaps, then uses the description to name files, find them, read values back out of their names, and compare the jobs that write them.">
       
       
         <meta name="author" content="Louis Maddox">
@@ -300,10 +300,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#find-lost-data-before-a-job-runs" class="md-nav__link">
+  <a href="#one-layout-written-down-three-times" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find lost data before a job runs
+        One layout, written down three times
       </span>
     </span>
   </a>
@@ -311,10 +311,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#one-expression-both-ways" class="md-nav__link">
+  <a href="#written-once-and-read-in-both-directions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One expression, both ways
+        Written once, and read in both directions
       </span>
     </span>
   </a>
@@ -322,10 +322,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-go" class="md-nav__link">
+  <a href="#two-jobs-compared-before-either-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Where to go
+        Two jobs, compared before either runs
       </span>
     </span>
   </a>
@@ -333,10 +333,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install" class="md-nav__link">
+  <a href="#what-wend-knows-and-what-it-takes-your-word-for" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install
+        What wend knows, and what it takes your word for
       </span>
     </span>
   </a>
@@ -344,10 +344,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-an-expression-is-for" class="md-nav__link">
+  <a href="#when-an-f-string-is-enough" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What an expression is for
+        When an f-string is enough
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -370,12 +381,6 @@
   
     
     
-      
-        
-      
-        
-      
-    
     
     
     
@@ -393,7 +398,7 @@
   <span class="md-ellipsis">
     
   
-  Get started
+  Start here
 
     
   </span>
@@ -409,7 +414,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Get started
+  Start here
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -455,7 +460,7 @@
   <span class="md-ellipsis">
     
   
-  Quickstart
+  Quickstart: one small dataset
 
     
   </span>
@@ -482,6 +487,52 @@
   
   
   
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Real jobs, worked through
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Real jobs, worked through
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="./tutorial/taxi-dataset/" class="md-nav__link">
         
@@ -490,7 +541,7 @@
   <span class="md-ellipsis">
     
   
-  Tutorial
+  Taxi trips, lost and found
 
     
   </span>
@@ -498,6 +549,42 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tutorial/wikidata-pq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading a pipeline that doesn't use wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
     </li>
   
 
@@ -510,24 +597,6 @@
   
     
     
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -538,29 +607,22 @@
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="./concepts/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-  Concepts
+  How it works
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
         
           <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
@@ -568,11 +630,36 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Concepts
+  How it works
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why describe a path?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -589,7 +676,7 @@
   <span class="md-ellipsis">
     
   
-  Expressions
+  What an expression keeps
 
     
   </span>
@@ -616,34 +703,7 @@
   <span class="md-ellipsis">
     
   
-  Parameters
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./concepts/operations/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Operations
+  What a value may do to a path
 
     
   </span>
@@ -670,7 +730,34 @@
   <span class="md-ellipsis">
     
   
-  Rendering and matching
+  From values to a path, and back
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./concepts/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changing a path before it has values
 
     
   </span>
@@ -697,7 +784,7 @@
   <span class="md-ellipsis">
     
   
-  Relations
+  Paths that move together
 
     
   </span>
@@ -724,7 +811,61 @@
   <span class="md-ellipsis">
     
   
-  Effects
+  What must be true on the disk
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./concepts/interference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What steps do to each other
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./concepts/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What wend promises
 
     
   </span>
@@ -752,20 +893,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -819,7 +946,34 @@
   <span class="md-ellipsis">
     
   
-  Datasets and shards
+  Find the missing shards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./guides/existing-trees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Describe a directory you already have
 
     
   </span>
@@ -846,7 +1000,7 @@
   <span class="md-ellipsis">
     
   
-  Pipeline steps
+  Run a step safely
 
     
   </span>
@@ -873,34 +1027,7 @@
   <span class="md-ellipsis">
     
   
-  Mapping between trees
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./guides/untrusted-input/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Untrusted input
+  Know which outputs need rebuilding
 
     
   </span>
@@ -927,7 +1054,34 @@
   <span class="md-ellipsis">
     
   
-  Lineage and caching
+  Know what a file was made from
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./guides/untrusted-input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accept file names from users
 
     
   </span>
@@ -954,7 +1108,7 @@
   <span class="md-ellipsis">
     
   
-  Settings and anchors
+  Configure an application's paths
 
     
   </span>
@@ -966,66 +1120,6 @@
   
 
                 
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Integrations
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_6">
-              <span class="md-nav__icon md-icon"></span>
-              
-  
-  Integrations
-
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
               
                 
                   
@@ -1041,7 +1135,7 @@
   <span class="md-ellipsis">
     
   
-  Pydantic
+  Check the paths in a Pydantic model
 
     
   </span>
@@ -1068,7 +1162,7 @@
   <span class="md-ellipsis">
     
   
-  Polars
+  Make a path for every row of a DataFrame
 
     
   </span>
@@ -1097,10 +1191,6 @@
   
     
     
-      
-        
-      
-    
     
     
     
@@ -1108,17 +1198,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Reference
+  API reference
 
     
   </span>
@@ -1129,12 +1219,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Reference
+  API reference
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1145,85 +1235,25 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="./reference/" class="md-nav__link">
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="./reference/" class="md-nav__link ">
-              
   
   
   <span class="md-ellipsis">
     
   
-  API reference
+  By what you want to do
 
     
   </span>
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_7_1">
-              <span class="md-nav__icon md-icon"></span>
-              
+      </a>
+    </li>
   
-  API reference
 
-            </label>
-            <ul class="md-nav__list" data-md-scrollfix>
-              
                 
               
                 
@@ -1241,6 +1271,168 @@
     
   
   wend
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.conditions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/effects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.effects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.schema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/query/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.query
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reference/api/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  wend.lineage
 
     
   </span>
@@ -1287,14 +1479,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./reference/api/conditions/" class="md-nav__link">
+      <a href="./reference/api/templates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  wend.conditions
+  wend.templates
 
     
   </span>
@@ -1368,168 +1560,6 @@
   
   
     <li class="md-nav__item">
-      <a href="./reference/api/infer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.infer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./reference/api/schema/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.schema
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./reference/api/lineage/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.lineage
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./reference/api/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.effects
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./reference/api/query/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.query
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="./reference/api/templates/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  wend.templates
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="./reference/api/frame/" class="md-nav__link">
         
   
@@ -1584,15 +1614,6 @@
     </li>
   
 
-                
-              
-            </ul>
-          </nav>
-        
-      
-    </li>
-  
-
     
       
       
@@ -1601,12 +1622,6 @@
   
   
     
-    
-      
-        
-      
-        
-      
     
     
     
@@ -1615,17 +1630,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Background
+  Where it came from
 
     
   </span>
@@ -1636,12 +1651,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_8">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Background
+  Where it came from
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1660,7 +1675,7 @@
   <span class="md-ellipsis">
     
   
-  Future Paths and wend
+  From the Future Paths essays
 
     
   </span>
@@ -1687,7 +1702,7 @@
   <span class="md-ellipsis">
     
   
-  Project history
+  How the design was worked out
 
     
   </span>
@@ -1716,14 +1731,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
-      
-    
     
     
     
@@ -1731,17 +1738,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-  Maintainers
+  Working on wend
 
     
   </span>
@@ -1752,12 +1759,12 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_9">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
-  Maintainers
+  Working on wend
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1892,10 +1899,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#find-lost-data-before-a-job-runs" class="md-nav__link">
+  <a href="#one-layout-written-down-three-times" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find lost data before a job runs
+        One layout, written down three times
       </span>
     </span>
   </a>
@@ -1903,10 +1910,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#one-expression-both-ways" class="md-nav__link">
+  <a href="#written-once-and-read-in-both-directions" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        One expression, both ways
+        Written once, and read in both directions
       </span>
     </span>
   </a>
@@ -1914,10 +1921,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-go" class="md-nav__link">
+  <a href="#two-jobs-compared-before-either-runs" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Where to go
+        Two jobs, compared before either runs
       </span>
     </span>
   </a>
@@ -1925,10 +1932,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install" class="md-nav__link">
+  <a href="#what-wend-knows-and-what-it-takes-your-word-for" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install
+        What wend knows, and what it takes your word for
       </span>
     </span>
   </a>
@@ -1936,10 +1943,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-an-expression-is-for" class="md-nav__link">
+  <a href="#when-an-f-string-is-enough" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        What an expression is for
+        When an f-string is enough
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where to go next
       </span>
     </span>
   </a>
@@ -1980,20 +1998,76 @@
 <p><img alt="The wend logo: two snakes, one blue and one yellow, twisted into a W" class="home-hero-logo" src="assets/logo.png" width="180" /></p>
 <div class="home-hero-text">
 <h1 id="wend">wend<a class="headerlink" href="#wend" title="Permanent link">&para;</a></h1>
-<p class="home-hero-tagline">Symbolic, typed, invertible filesystem paths built from Python t&#8209;strings (3.14+).</p>
+<p class="home-hero-tagline">Describe a path once. Use it to name files, find them, read them back, and see which jobs would collide.</p>
 </div>
 </div>
-<p>A wend expression records <em>how</em> a path is built — which parts are literal, which are
-parameters, how values are formatted — instead of collapsing it to a string. The same
-expression can be resolved, partially bound, transformed structurally, matched against
-concrete paths, used to discover files on disk, compiled for batch resolution, and
-inferred from an existing directory tree.</p>
-<h2 id="find-lost-data-before-a-job-runs">Find lost data before a job runs<a class="headerlink" href="#find-lost-data-before-a-job-runs" title="Permanent link">&para;</a></h2>
-<p>New York's taxi commission publishes a file of trips for each month. A few trips in each file
-were <em>picked up</em> in another month: February 2024's file of green taxi trips has six from
-January, and March's has seven from February. Suppose you want one output file for each
-<strong>pickup</strong> month. You split each input file into parts by pickup month, then join the parts
-for each month.</p>
+<p>wend is a Python library for programs that keep many files in a regular layout: a dataset in
+numbered chunks, a folder for each day, an output beside each input. It needs Python 3.14 or later.</p>
+<h2 id="one-layout-written-down-three-times">One layout, written down three times<a class="headerlink" href="#one-layout-written-down-three-times" title="Permanent link">&para;</a></h2>
+<p>Suppose a program saves a dataset in chunks. When it saves one, an f-string gives the file its name:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">split</span><span class="p">,</span> <span class="n">idx</span> <span class="o">=</span> <span class="s2">"train"</span><span class="p">,</span> <span class="mi">7</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="sa">f</span><span class="s2">"data/</span><span class="si">{</span><span class="n">split</span><span class="si">}</span><span class="s2">/chunk_</span><span class="si">{</span><span class="n">idx</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span>
+<span class="go">'data/train/chunk_0007.parquet'</span>
+</code></pre></div>
+<p>Later, something has to find the chunks again and learn which is which. For that you write a glob
+pattern, and then a regular expression to get the <code>7</code> back out of the name. Now the layout is written
+down in three places, in three notations, and nothing checks that they agree.</p>
+<p>They can disagree without anyone changing a line. Here is a careful-looking regular expression for the
+names above:</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">chunk_name</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"chunk_(\d</span><span class="si">{4}</span><span class="s2">)\.parquet"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">chunk_name</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">f</span><span class="s2">"chunk_</span><span class="si">{</span><span class="mi">9999</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">))</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">chunk_name</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">f</span><span class="s2">"chunk_</span><span class="si">{</span><span class="mi">10000</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">))</span>
+<span class="go">False</span>
+</code></pre></div>
+<p>In the f-string, <code>04d</code> means <em>at least</em> four digits. In the regular expression, <code>\d{4}</code> means <em>exactly</em>
+four. The day the dataset reaches chunk 10,000, the writer carries on and the reader stops seeing new
+chunks. There is no error.</p>
+<h2 id="written-once-and-read-in-both-directions">Written once, and read in both directions<a class="headerlink" href="#written-once-and-read-in-both-directions" title="Permanent link">&para;</a></h2>
+<p>With wend you write the layout down once, and leave a named gap for each value that changes:</p>
+<!--
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span>
+    <span class="s2">"train/chunk_0000"</span><span class="p">,</span>
+    <span class="s2">"train/chunk_0001"</span><span class="p">,</span>
+    <span class="s2">"train/chunk_10000"</span><span class="p">,</span>
+    <span class="s2">"test/chunk_0000"</span><span class="p">,</span>
+<span class="p">]:</span>
+    <span class="n">Path</span><span class="p">(</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">name</span> <span class="o">+</span> <span class="s2">".parquet"</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">Path</span><span class="p">(</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">name</span> <span class="o">+</span> <span class="s2">".parquet"</span><span class="p">)</span><span class="o">.</span><span class="n">touch</span><span class="p">()</span>
+</code></pre></div>
+-->
+
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Param</span><span class="p">,</span> <span class="n">Segment</span><span class="p">,</span> <span class="n">T</span>
+
+<span class="n">split</span> <span class="o">=</span> <span class="n">Segment</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="p">{</span><span class="s2">"train"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">})</span>
+<span class="n">idx</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"idx"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+
+<span class="n">chunk</span> <span class="o">=</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"data/</span><span class="si">{</span><span class="n">split</span><span class="si">}</span><span class="s2">/chunk_</span><span class="si">{</span><span class="n">idx</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">)</span>
+</code></pre></div>
+<p>The <code>t"..."</code> is a <a href="https://peps.python.org/pep-0750/">template string</a>, new in Python 3.14. It looks
+like an f-string, but the gaps stay open. So the same line can be filled in to name a file, held
+against a name to get the values back, or used to search the disk. (The search is shown with four chunks already saved.)</p>
+<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">chunk</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
+<span class="go">'data/train/chunk_0007.parquet'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">chunk</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s2">"data/train/chunk_10000.parquet"</span><span class="p">)[</span><span class="s2">"idx"</span><span class="p">]</span>
+<span class="go">10000</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">m</span><span class="p">[</span><span class="s2">"split"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"idx"</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">chunk</span><span class="o">.</span><span class="n">glob</span><span class="p">()]</span>
+<span class="go">[('test', 0), ('train', 0), ('train', 1), ('train', 10000)]</span>
+</code></pre></div>
+<p>Chunk 10,000 is read back as the integer it was written from. Every reading is checked by rendering it
+again, so what <code>match</code> and <code>glob</code> accept is what <code>render</code> could have written.</p>
+<p>The <a href="getting-started/quickstart/">quickstart</a> builds on this example, in about ten minutes.</p>
+<h2 id="two-jobs-compared-before-either-runs">Two jobs, compared before either runs<a class="headerlink" href="#two-jobs-compared-before-either-runs" title="Permanent link">&para;</a></h2>
+<p>A description with open gaps can also answer a question that a finished path cannot: could two jobs
+ever write the <em>same</em> file?</p>
+<p>That question comes from real data. New York's taxi commission publishes a file of trips for each
+month, and a few trips in each were <em>picked up</em> in a different month: February 2024's file of green
+taxi trips has six from January, and March's has seven from February. Suppose you want one output file
+for each <strong>pickup</strong> month. You split each input file by pickup month, then join the parts for each
+month.</p>
 <p>Two reasonable ways to write that lose trips, without an error:</p>
 <ul>
 <li><strong>Joining too early.</strong> Handle one month at a time, and January's output is written before
@@ -2001,7 +2075,7 @@ for each month.</p>
 <li><strong>Overwriting.</strong> Give every part the same name, <code>part-0.parquet</code>, and February's six January trips
   replace the ones January's file wrote.</li>
 </ul>
-<p>This is how many trips each output file keeps:</p>
+<p>This is how many trips each output file keeps. The first row is right, so compare the others with it:</p>
 <table>
 <thead>
 <tr>
@@ -2032,10 +2106,12 @@ for each month.</p>
 </tr>
 </tbody>
 </table>
-<p>You can write the correct job without wend. What wend does is find both mistakes from a description
-of the paths, before the job runs. Here <code>year</code> and <code>month</code> are when a trip was picked up, and
+<p>The second row is short by six and seven trips, few enough to go unnoticed. The third has lost nearly
+everything but March.</p>
+<p>You can write the correct job without wend. The hard part is noticing that the others are wrong, and
+that is what the descriptions are for. Here <code>year</code> and <code>month</code> are when a trip was picked up, and
 <code>file_year</code> and <code>file_month</code> are the month in the input file's name:</p>
-<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Differ</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">Param</span><span class="p">,</span> <span class="n">Same</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">relate_runs</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Differ</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">Same</span><span class="p">,</span> <span class="n">relate_runs</span>
 
 <span class="n">lake</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">)</span>
 <span class="n">year</span><span class="p">,</span> <span class="n">month</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"year"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"month"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
@@ -2047,142 +2123,66 @@ of the paths, before the job runs. Here <code>year</code> and <code>month</code>
 
 <span class="n">two_files</span> <span class="o">=</span> <span class="n">Same</span><span class="p">(</span><span class="s2">"lake"</span><span class="p">),</span> <span class="n">Differ</span><span class="p">(</span><span class="s2">"file_year"</span><span class="p">,</span> <span class="s2">"file_month"</span><span class="p">)</span>
 </code></pre></div>
-<p>Can two different input files write the same part?</p>
+<p>The last line sets up the comparison: one dataset, and two runs whose input files are from a different year or month. The
+pickup month isn't mentioned, so it may be the same or not. Can two such runs write the same part?</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">fixed</span><span class="p">,</span> <span class="n">fixed</span><span class="p">,</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'sometimes'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">relate_runs</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">named</span><span class="p">,</span> <span class="o">*</span><span class="n">two_files</span><span class="p">)</span><span class="o">.</span><span class="n">same</span>
 <span class="go">'never'</span>
 </code></pre></div>
-<p>With the fixed name they sometimes can, so one may overwrite the other. With the input's month
-in the name they never can, for any month and values of builtin types.</p>
-<p>The <a href="tutorial/taxi-dataset/">tutorial</a> builds this job with nine trips. It also has wend
-work out that January's output must wait for all three input files, and uses the same
-description to find, copy and check the files. wend compares the paths you declare. It does
-not check what your code does.</p>
-<h2 id="one-expression-both-ways">One expression, both ways<a class="headerlink" href="#one-expression-both-ways" title="Permanent link">&para;</a></h2>
-<!--
-<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-
-<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span>
-    <span class="s2">"train/chunk_0000"</span><span class="p">,</span>
-    <span class="s2">"train/chunk_0001"</span><span class="p">,</span>
-    <span class="s2">"train/chunk_0003"</span><span class="p">,</span>
-    <span class="s2">"test/chunk_0000"</span><span class="p">,</span>
-<span class="p">]:</span>
-    <span class="n">Path</span><span class="p">(</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">name</span> <span class="o">+</span> <span class="s2">".parquet"</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">Path</span><span class="p">(</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">name</span> <span class="o">+</span> <span class="s2">".parquet"</span><span class="p">)</span><span class="o">.</span><span class="n">touch</span><span class="p">()</span>
-</code></pre></div>
--->
-
-<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">wend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Param</span><span class="p">,</span> <span class="n">Segment</span><span class="p">,</span> <span class="n">T</span>
-
-<span class="n">root</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"root"</span><span class="p">)</span>
-<span class="n">split</span> <span class="o">=</span> <span class="n">Segment</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="p">{</span><span class="s2">"train"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">})</span>
-<span class="n">idx</span> <span class="o">=</span> <span class="n">Param</span><span class="p">(</span><span class="s2">"idx"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-
-<span class="n">shard</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">split</span> <span class="o">/</span> <span class="n">T</span><span class="p">(</span><span class="sa">t</span><span class="s2">"chunk_</span><span class="si">{</span><span class="n">idx</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">.parquet"</span><span class="p">)</span>
-</code></pre></div>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span>
-<span class="go">PathExpr('{root}/{split}/chunk_{idx:04d}.parquet')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span> <span class="n">idx</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
-<span class="go">'data/train/chunk_0007.parquet'</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">shard</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s2">"data/test/chunk_0042.parquet"</span><span class="p">)</span>
-<span class="go">Match('data/test/chunk_0042.parquet', {'root': 'data', 'split': 'test', 'idx': 42})</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">m</span><span class="p">[</span><span class="s2">"split"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"idx"</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">shard</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="s2">"data"</span><span class="p">)]</span>
-<span class="go">[('test', 0), ('train', 0), ('train', 1), ('train', 3)]</span>
-</code></pre></div>
-<ul>
-<li><code>render</code> substitutes the values and applies the formatting: <code>idx=7</code> becomes <code>0007</code>.</li>
-<li><code>match</code> goes the other way and returns typed values: <code>idx</code> is the integer <code>42</code>. It
-  returns <code>None</code> for a path the expression does not describe, such as
-  <code>data/val/chunk_0001.parquet</code> (<code>val</code> is not a declared split) or
-  <code>data/test/chunk_42.parquet</code> (not four digits).</li>
-<li><code>glob</code> lists only the directories the expression can reach, and yields the same
-  <code>Match</code> objects for the files it finds.</li>
-</ul>
-<div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">shard</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s2">"data/val/chunk_0001.parquet"</span><span class="p">))</span>
-<span class="go">None</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">shard</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="s2">"data/test/chunk_42.parquet"</span><span class="p">))</span>
-<span class="go">None</span>
-</code></pre></div>
-<h2 id="where-to-go">Where to go<a class="headerlink" href="#where-to-go" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a href="getting-started/quickstart/">Quickstart</a>: build, render, match and glob one
-  expression, in about ten minutes.</li>
-<li><a href="tutorial/taxi-dataset/">Tutorial</a>: plan, write, copy and validate a partitioned dataset.</li>
-<li><a href="concepts/">How wend works</a>: the idea behind the library, and a map of the
-  concept pages.</li>
-</ul>
-<h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<p>wend needs Python 3.14 or later.</p>
-<div class="language-sh highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>wend
-</code></pre></div>
-<p>The optional integrations are extras: <code>wend[pydantic]</code> for path fields on Pydantic
-models, <code>wend[fsspec]</code> for object stores, and <code>wend[polars]</code> for resolving whole columns
-of a DataFrame.</p>
-<h2 id="what-an-expression-is-for">What an expression is for<a class="headerlink" href="#what-an-expression-is-for" title="Permanent link">&para;</a></h2>
+<p>With the fixed name they sometimes can, so one may overwrite the other. With the input's month in the
+name they never can, whatever the months. No file was opened to find this out.</p>
+<p>The <a href="tutorial/taxi-dataset/">taxi tutorial</a> builds the job with nine trips, and deals with the other mistake too: wend
+works out that January's output must wait for all three input files, which the month-by-month job doesn't do.</p>
+<h2 id="what-wend-knows-and-what-it-takes-your-word-for">What wend knows, and what it takes your word for<a class="headerlink" href="#what-wend-knows-and-what-it-takes-your-word-for" title="Permanent link">&para;</a></h2>
+<p><code>'never'</code> is a statement about the two descriptions, for values of Python's builtin types. It is
+worth as much as what you told wend. If a job also writes a file that you didn't declare, wend can't
+tell you, because it never reads the job's code. Other answers come from looking at the disk, and are
+true at the moment of looking.</p>
+<p>It is worth knowing which kind you have. <a href="concepts/guarantees/">What wend promises</a> sets them side
+by side.</p>
+<h2 id="when-an-f-string-is-enough">When an f-string is enough<a class="headerlink" href="#when-an-f-string-is-enough" title="Permanent link">&para;</a></h2>
+<p>If a path is built in one place and nothing ever has to read it back, keep the f-string. wend starts to
+pay when the same layout appears in a second place: a reader, a cleanup job, a test, another
+machine's root directory, or a step that must not run too soon.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>with one expression you can</th>
-<th>using</th>
+<th>You want to</th>
+<th>Go to</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>render it with values</td>
-<td><a class="autorefs autorefs-internal" title="            render" href="reference/api/wend/#wend.PathExpr.render"><code>render</code></a>, <a class="autorefs autorefs-internal" title="            resolve" href="reference/api/wend/#wend.PathExpr.resolve"><code>resolve</code></a>, <a class="autorefs autorefs-internal" title="            bind" href="reference/api/wend/#wend.PathExpr.bind"><code>bind</code></a></td>
+<td>try it on a small dataset</td>
+<td><a href="getting-started/quickstart/">Quickstart</a></td>
 </tr>
 <tr>
-<td>read the values back out of a path</td>
-<td><a class="autorefs autorefs-internal" title="            match" href="reference/api/wend/#wend.PathExpr.match"><code>match</code></a></td>
+<td>see it find two mistakes in a real job</td>
+<td><a href="tutorial/taxi-dataset/">Taxi trips, lost and found</a></td>
 </tr>
 <tr>
-<td>find the paths that exist</td>
-<td><a class="autorefs autorefs-internal" title="            glob" href="reference/api/wend/#wend.PathExpr.glob"><code>glob</code></a>, <a class="autorefs autorefs-internal" title="            wend.PathUnion
-
-
-  
-      dataclass
-  " href="reference/api/wend/#wend.PathUnion">unions</a>, <a class="autorefs autorefs-internal" title="            Query" href="reference/api/query/#wend.query.Query">queries</a></td>
+<td>understand the idea before using it</td>
+<td><a href="concepts/">Why describe a path?</a>, the first of nine short chapters</td>
 </tr>
 <tr>
-<td>keep its relation to other paths</td>
-<td><a class="autorefs autorefs-internal" title="            rebase" href="reference/api/wend/#wend.PathExpr.rebase"><code>rebase</code></a>, <a class="autorefs autorefs-internal" title="            sibling" href="reference/api/wend/#wend.PathExpr.sibling"><code>sibling</code></a>, <a class="autorefs autorefs-internal" title="            cousin" href="reference/api/wend/#wend.PathExpr.cousin"><code>cousin</code></a></td>
+<td>do one particular job</td>
+<td>the guides, such as <a href="guides/datasets/">finding missing shards</a>, <a href="guides/pipelines/">running a step safely</a> or <a href="guides/untrusted-input/">accepting file names from users</a></td>
 </tr>
 <tr>
-<td>say what must be true when it is used</td>
-<td><a class="autorefs autorefs-internal" href="reference/api/conditions/#wend.conditions">conditions</a>, <a class="autorefs autorefs-internal" title="            Step" href="reference/api/conditions/#wend.conditions.Step"><code>Step</code></a></td>
-</tr>
-<tr>
-<td>find which runs collide or must wait</td>
-<td><a class="autorefs autorefs-internal" title="            wend.relate_runs" href="reference/api/wend/#wend.relate_runs"><code>relate_runs</code></a>, <a class="autorefs autorefs-internal" title="            EffectGraph" href="reference/api/effects/#wend.effects.EffectGraph"><code>EffectGraph</code></a></td>
-</tr>
-<tr>
-<td>map one tree onto another</td>
-<td><a class="autorefs autorefs-internal" title="            wend.Lens" href="reference/api/wend/#wend.Lens"><code>Lens</code></a></td>
-</tr>
-<tr>
-<td>describe a whole project</td>
-<td><a class="autorefs autorefs-internal" title="            Tree" href="reference/api/schema/#wend.schema.Tree"><code>Tree</code></a></td>
-</tr>
-<tr>
-<td>recover it from an existing tree</td>
-<td><a class="autorefs autorefs-internal" title="            infer" href="reference/api/infer/#wend.infer.infer"><code>infer</code></a></td>
-</tr>
-<tr>
-<td>render it in bulk</td>
-<td><a class="autorefs autorefs-internal" title="            compile" href="reference/api/wend/#wend.PathExpr.compile"><code>compile</code></a>, <a class="autorefs autorefs-internal" title="            wend.compile_many" href="reference/api/wend/#wend.compile_many"><code>compile_many</code></a></td>
-</tr>
-<tr>
-<td>record where a file came from</td>
-<td><a class="autorefs autorefs-internal" href="reference/api/lineage/#wend.lineage"><code>wend.lineage</code></a></td>
+<td>look up a name</td>
+<td><a href="reference/">API reference</a></td>
 </tr>
 </tbody>
 </table>
-<p>The <a href="reference/">API reference</a> documents each of these.</p>
-<p>wend grew out of the <a href="https://cog.spin.systems/future-paths">Future Paths</a> essays, which
-set out what Python paths could keep track of beyond a concrete value.</p>
+<div class="language-sh highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>wend
+</code></pre></div>
+<p>The core has no dependencies. <a href="getting-started/installation/">Installation</a> lists the optional
+extras for Pydantic, Polars and object stores.</p>
+<p>wend grew out of the <a href="https://cog.spin.systems/future-paths">Future Paths</a> essays, which asked what
+Python's paths forget and what they might remember. <a href="background/future-paths/">From the essays to the
+library</a> follows each idea to where it ended up.</p>
 
 
 
@@ -2298,7 +2298,7 @@ set out what Python paths could keep track of beyond a concrete value.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":".","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.indexes","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"./assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":".","features":["content.action.copy","content.action.edit","content.code.copy","content.tabs.link","navigation.footer","navigation.instant","navigation.instant.prefetch","navigation.top","search.highlight","search.suggest","toc.follow"],"redirect":null,"search":"./assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
       <script src="./assets/javascripts/bundle.a2388154.min.js"></script>

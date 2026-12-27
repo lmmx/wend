@@ -1,14 +1,16 @@
-# Future Paths and wend
+# From the Future Paths essays to wend
 
-wend grew out of [Future Paths](<https://cog.spin.systems/future-paths>), five essays written in January 2026 on what Python paths could keep track of beyond a concrete value. This page maps each essay to the library as it is now. Using wend does not require reading them.
+wend began as a complaint. In January 2026 its author wrote that [Python never got better path types](<https://cog.spin.systems/future-paths>): a path that must exist and one that must not are the same type, and once you have joined a file name to a directory, nothing remembers that you did. Five essays followed, each taking the idea further, and the last two asked how to make it fast.
 
-The essays share one distinction, stated in the first: describing a path is different from realising it as a concrete value. Most of what they propose, and most of what wend does, follows from keeping the description.
+This page follows the ideas from the essays into the library. It is for readers who came from the essays and want to know what became of them, and for anyone curious about why wend is the way it is. You don't need it to use wend.
 
-## Part 1: Semantic types
+One distinction runs through all five: *describing* a path is different from *having* one. The library is built on it. Several of the details had to change, and the sections below say which and why.
 
-[The essay](<https://cog.spin.systems/future-paths-types>) asks for paths that carry what the programmer means by them: that a path must exist or must not, is a file or a directory, is a fragment to be placed under a root, or must stay inside a directory. It then sketches lenses, lineage, content addressing, directory schemas, schema inference, an algebra of path sets, late binding and virtual filesystems.
+## Part 1: could a path say what it is for?
 
-Its fragment and late-binding sketches work as written, with wend's names:
+[Semantic Types](<https://cog.spin.systems/future-paths-types>) begins with Pydantic's `FilePath` and `NewPath`, which say that a file must exist, or must not. It asks why Python's own paths can't. From there it goes on to permissions, paths that work in both directions, schemas for directories, and paths named after their contents.
+
+Two of its sketches work as written, with wend's names:
 
 ```pycon
 >>> from wend import P, Param
@@ -21,34 +23,45 @@ Its fragment and late-binding sketches work as written, with wend's names:
 PosixPath('/actual/root/config.yaml')
 ```
 
+Most of the rest is there too, under some name:
+
 | the essay's sketch | in wend |
 | --- | --- |
 | `Path.fragment(...)`, `leaf.under(parent)` | an expression and `under` |
-| `PathVar("root")`, `CONFIG.collect(paths)` | `Param`, `resolve`, and bindings from objects |
+| `PathVar("root")`, `CONFIG.collect(paths)` | `Param`, `resolve`, and values from objects |
 | `FilePath`, `DirectoryPath`, `NewPath` | the conditions `File`, `Dir`, `Exists` and `Absent` |
 | `Path[Readable]`, `Path[Writable, MayCreate]` | `Readable`, `Writable`, `Creatable` and `Listable` |
-| `Path[Under[STATIC_ROOT]]` | `Under`, and segment parameters, which cannot traverse |
+| `Path[Under[STATIC_ROOT]]` | `Under`, and names that can't leave their directory |
 | pre- and postconditions on pipeline steps | `requires`, `ensures` and `Step` |
 | `PathLens(forward=..., backward=...)` | `Lens`, built from two expressions instead of two functions |
 | `.tag(...)`, `provenance`, `trace_lineage()` | `tag`, `explain` and `Ledger` |
 | content-addressed paths, as in Nix | `content_key` |
 | `@directory_schema class MLProject` | `wend.schema.Tree`, with `validate` and `scaffold` |
 | schema inference, after genson | `wend.infer.infer` and `from_inferred` |
-| a union of `UserConfig`, `SystemConfig` and `DefaultConfig`, tried in order; `&`, `-` and `PathQ` | unions with `first`, and queries |
+| `UserConfig`, `SystemConfig` and `DefaultConfig`, tried in order; `&`, `-` and `PathQ` | unions with `first`, and queries |
 | `XDG.CACHE_HOME` | `wend.anchors` |
-| fsspec and other filesystems | `wend.fs.FsspecFS`, for `glob` and `infer` |
+| fsspec and other filesystems | `wend.fs.FsspecFS`, for searches, inference and checks |
 
-**What changed on the way.**
+Two ideas changed on the way.
 
-- **The capabilities are runtime checks, not types.** `Path[Readable]` in a signature is something a type checker could verify. wend's conditions are declared on an expression and checked by `check` and `Step` when the program runs; a type checker sees a `PathExpr`. The [conditions journal entry](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-conditions-49.md>) records what static checking could add.
-- **The lens is derived, not written.** The essay's lens takes a forward and a backward function. wend's takes two expressions, and derives both directions by matching one and rendering the other, so the two directions cannot disagree.
-- **The schema is a class of entries,** with cardinality per directory and a report of every difference at once, rather than typed attribute access alone.
+**A type can't promise that a file is readable.** The essay hoped that `Path[Readable]` in a signature would be something a type checker could verify. But a file can stop being readable while the program runs, and a type can't change with it. In wend a condition is [checked when the program runs](<https://lmmx.github.io/wend/concepts/effects/index.md>). What a type *can* say is something about the past: that somebody did check, and what they found. That is what `Checked` is for. A function that asks for one can't be called with a path nobody has looked at, and must still be ready for the file to have gone.
 
-## Part 2: Connectivity
+**A lens doesn't need two functions.** The essay's takes one for each direction. If you write both, they can disagree. wend's takes two *descriptions* and derives both directions, by reading one and filling in the other.
 
-[The essay](<https://cog.spin.systems/future-paths-connectivity>) observes that after `config = project_root / "config.yaml"`, the fact that `config` was built from `project_root` is gone. It asks for a relation type, base tracking, rebasing, sibling and cousin relations, composition rules, and some integration with types.
+## Part 2: could it remember where it came from?
 
-All but the last are in wend ([Relations](<https://lmmx.github.io/wend/concepts/relations/index.md>)):
+[Connectivity](<https://cog.spin.systems/future-paths-connectivity>) begins with one line:
+
+```python
+from pathlib import Path
+
+project_root = Path("/home/me/myproject")
+config = project_root / "config.yaml"
+```
+
+After it runs, `config` is a path that happens to begin with the same letters as `project_root`. That one was built from the other is gone. The essay asks for the relation to be kept, so that you could move the root and have the config follow.
+
+That is what [Paths that move together](<https://lmmx.github.io/wend/concepts/relations/index.md>) describes:
 
 ```pycon
 >>> Root = Param("Root")
@@ -61,11 +74,13 @@ All but the last are in wend ([Relations](<https://lmmx.github.io/wend/concepts/
 '/archive/schema.json'
 ```
 
-Composition preserves the chain: a path derived from a derived path keeps both steps, so rebasing any path in the chain moves everything derived from it. Type-level connectivity (`config: Path[Under[root]]`) needs dependent types, which Python does not have; `Under` is checked at runtime instead, lexically by `render` and with symlinks resolved by `check`.
+A path made from a path that was itself made from another keeps the whole chain, so moving any of them moves what follows.
 
-## Part 3: Deferred path-ification
+The essay also wondered about putting this in the types, as `Path[Under[root]]` for one particular `root`. Python's types can't refer to a value like that. `Under` is checked as the program runs.
 
-[The essay](<https://cog.spin.systems/future-paths-template-strings>) builds a proof of concept on Python 3.14's t-strings: parameters stay symbolic inside a template, joins build a tree, and `resolve` substitutes values, with `parent`, `with_suffix` and `with_name` working before any value is known. wend keeps all of it, and the essay's examples run as written:
+## Part 3: could it wait for its values?
+
+[Deferred Path-ification](<https://cog.spin.systems/future-paths-template-strings>) has the first working code. Python 3.14's t-strings keep their pieces apart, so a gap can be put in one and filled later. The essay's examples still run:
 
 ```pycon
 >>> from pathlib import Path
@@ -82,17 +97,21 @@ PosixPath('/data/chunks')
 PosixPath('/data/chunks/chunk_005-of-010.json')
 ```
 
-What changed is the structure underneath. The proof of concept was a tree of join nodes. wend keeps every expression in a normal form, a head followed by segments, so the number of segments is known before binding. That one change is what makes the rest sound:
+The proof of concept kept a tree of joins: this, joined to that, joined to the other. wend cuts every path at its slashes instead, and keeps a list of pieces. It is a small change on paper, and it is what everything since has rested on. When you know how many pieces a path has before its values arrive:
 
-- an operation is computed from the structure only when the structure decides it, and is deferred to pathlib otherwise ([Operations](<https://lmmx.github.io/wend/concepts/operations/index.md>));
-- a value bound to a segment parameter cannot add segments, so it cannot traverse ([Parameters](<https://lmmx.github.io/wend/concepts/parameters/index.md>));
-- an expression can be matched back against a path ([Rendering and matching](<https://lmmx.github.io/wend/concepts/matching/index.md>)). None of the essays has matching; it came with the normal form.
+- you know when `.parent` can be answered now, and [when it has to wait](<https://lmmx.github.io/wend/concepts/operations/index.md>);
+- a value for one piece [can't bring others with it](<https://lmmx.github.io/wend/concepts/parameters/index.md>);
+- a finished path can be lined up with its description and [read back](<https://lmmx.github.io/wend/concepts/matching/index.md>). None of the essays has this. It came with the list.
 
-## Part 4: Compilation theory
+## Part 4: is it a kind of compiler?
 
-[The essay](<https://cog.spin.systems/future-paths-compilation-theory>) frames path expressions as term rewriting, with three rules: parent–join cancellation, constant folding and suffix-chain collapse. It then sketches a register machine for executing them, and concludes that Python, not a parser, should build the expression tree.
+[Compilation Theory](<https://cog.spin.systems/future-paths-compilation-theory>) looks at path operations as terms to be simplified. One of its rules is that the parent of a join is what was on the left:
 
-The conclusion holds: the expression tree is built by Python's own operators. The three rules hold too, with the condition the essay did not state. Parent–join cancellation is valid only when the right operand is exactly one segment, so wend applies it only then:
+```text
+Parent(Join(a, b)) → a
+```
+
+It looks obvious, and it is wrong as it stands. If `b` is two directories, `x/y`, the parent is `a/x` and not `a`. wend applies the rule only where it holds, and leaves the question open where it can't know:
 
 ```pycon
 >>> from wend import SubPath
@@ -102,26 +121,30 @@ PathExpr('{Root}/a')
 PathExpr('parent({Root}/{rel...})')
 ```
 
-wend 0.1 applied the rule by the type of a node rather than its number of segments, and gave `/x` for `(root / "a/b").parent` where pathlib gives `/x/a`. The [retrospective](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-retrospective-17.md>) records this. The current rules are not a rewrite system applied afterwards: they are what the normal form computes when an expression is built, and the [contract](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md>) states the result they must agree with, which the tests check against an eager pathlib oracle.
+The rule holds when the right-hand side is exactly *one* piece, a condition that the essay didn't state. The first release, wend 0.1, didn't have it either, and gave `/x` for `(root / "a/b").parent` where `pathlib` gives `/x/a`. The [retrospective](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-retrospective-17.md>) tells how that was found. It is the reason that wend now has [a written contract](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md>), and tests that compare it with `pathlib` on random expressions.
 
-The register machine was not built. Its main benefit, computing a shared sub-path once, appears as `compile_many`, which looks up, checks and formats each parameter once for a whole set of expressions.
+The essay's main conclusion held: Python's own operators build the expression, and no parser is needed. The machine it sketched for running expressions wasn't built. Its chief benefit was to compute a shared part once, and `compile_many` does that.
 
-## Part 5: Lazy execution
+## Part 5: does it need Rust to be fast?
 
-[The essay](<https://cog.spin.systems/future-paths-lazy-execution>) describes a Rust implementation behind pyo3: an arena of nodes, an optimiser, and a slot-based executor, with `compile_path(expr).resolve(...)` from Python.
+[Lazy Execution](<https://cog.spin.systems/future-paths-lazy-execution>) designs a backend in Rust, after the way Polars works: collect the operations, simplify them, and run the result many times.
 
-**wend has no Rust backend.** Its goal, compiling once and resolving many times without walking the tree, is met in Python:
+**wend has no Rust backend.** The aim was to compile once and make many paths without walking the expression each time, and that turned out to be possible in Python:
 
-- `compile` generates a specialised Python function per expression, with validation and formatting inlined;
-- `compile().many` and `compile().columns` render in bulk;
-- `wend.frame.resolve_frame` renders whole Polars columns.
+- `compile` writes a Python function for one expression, with its checks and formats built in;
+- `compile().many` and `compile().columns` run it over many rows;
+- `resolve_frame` makes a whole column in Polars, which is written in Rust already.
 
-The essay's API also differs: its `T("chunk_{idx}.parquet", ["idx"])` took formatting out of the template and had the caller format each value, which wend's t-string templates keep in place. Whether a native backend is worth building is open, to be decided on measurements: [issue \#37](<https://github.com/lmmx/wend/issues/37>) tracks it, and the [journal](<https://github.com/lmmx/wend/tree/master/docs/journal>) records what a backend would need to beat.
+The essay's own interface, `T("chunk_{idx}.parquet", ["idx"])`, left formatting to the caller. A t-string keeps it in place. Whether a native backend would be worth having is still open, and is to be decided by measurement ([issue \#37](<https://github.com/lmmx/wend/issues/37>)).
 
-## What is still open
+## What came after the essays
 
-- **Static checking.** Capabilities, containment and connectivity as types that a type checker verifies, rather than conditions checked at runtime.
-- **A native backend,** only where measurements justify one (\#37).
-- **Effects as data.** Parts 2 and 5 suggest reporting every filesystem effect a program can have. `Step.effects()` lists what each path of a step declares, but nothing collects them across a program.
+The essays are about one path at a time. The question that wend now spends most effort on isn't in them: given two *descriptions*, [could they ever name the same file](<https://lmmx.github.io/wend/concepts/interference/index.md>)? It grew out of part 1's idea of saying what a pipeline step needs and promises. Once steps say that, they can be compared.
 
-[Project history](<https://lmmx.github.io/wend/background/history/index.md>) lists the journal entries that record how each part was built, including the [trajectory entry](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-trajectory-40.md>), which tells the same story in more detail.
+Still open:
+
+- **Steps that find out their outputs as they go.** [An experiment](<https://lmmx.github.io/wend/concepts/guarantees/#what-is-still-being-worked-out>), in no release.
+- **Types that follow a pipeline.** A type can record that a check was made. Whether what it found is still true three steps later depends on everything in between, which is a question for the [graph](<https://lmmx.github.io/wend/concepts/interference/#obligations>).
+- **A native backend,** if measurements ever justify one.
+
+The [project history](<https://lmmx.github.io/wend/background/history/index.md>) lists the journal entries where each of these was worked out. The [trajectory entry](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-17-trajectory-40.md>) tells the story up to October in more detail.

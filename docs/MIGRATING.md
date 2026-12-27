@@ -3,6 +3,19 @@
 What each release changed for code written against the one before: the names it removed,
 the behaviour it changed, and why. Newest first.
 
+## From 0.6 to 0.7
+
+No name was removed, and no path renders or matches differently. What changed is what the
+analysis of steps answers, and the order in which choices are shown.
+
+| change | 0.6.1 | now | why |
+|---|---|---|---|
+| `EffectGraph.stages` for a step that checks it may create a path (`Creatable`, `Writable`), and one that declares another path with no conditions below the same directory, which may be missing | one stage | two stages | the second step may make the directory that the first one's check looks for |
+| `relate`, `relate_runs` and `EffectGraph` on some paths they left `"unknown"` | `"unknown"`, counted as a possible link | `"never"`, so a graph may have fewer links, or `"sometimes"` with an example | more is proved. Code that takes both `"unknown"` and `"sometimes"` as "may meet" need not change |
+| `EffectGraph` with `builtin_values=True` and `existing=["data"]`, on a path below a name of declared `choices` and one beside it, as `data/{table}/x` and `data/manifest.jsonl` | a `via="parent"` conflict, whose `parent` is `None` | no conflict. Without `existing=` it stays, and its `parent` is `data` | no table is named `manifest.jsonl`, so they share only `data/`, which is there |
+| the example that `relate` gives where two paths meet for some values only | one pair of values | sometimes another | paths are compared in another order. A test should check the verdict, not the example |
+| choices that are numbers, in error messages, a `Param`'s repr and `Tree.source()` | in the order of their text, `{1, 10, 2}` | in the order of their values, `{1, 2, 10}` | it is how they are read. Code written by `Tree.source()` differs from what 0.6 wrote, and means the same |
+
 ## From 0.5 to 0.6
 
 | change | 0.5 | now | why |

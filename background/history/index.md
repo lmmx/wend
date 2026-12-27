@@ -44,5 +44,6 @@ These entries record the features built on the normal form, one entry per piece 
 | [Filesystem backends](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-fs-backends-62.md>) | the filesystem protocol, fsspec and prefix listing |
 | [Documentation site](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-10-18-docs-site-78.md>) | how this site is built, checked and published |
 | [Taxi tutorial](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-taxi-tutorial.md>) | what the tutorial measures, what its review refuted, and what the example cannot do |
+| [Editorial principles](<https://github.com/lmmx/wend/blob/master/docs/journal/2026-12-27-editorial-principles.md>) | how to judge an explanation: a study of mibz2's writing, eleven principles with a test for each, and trials on this site |
 
 The number at the end of a file name, where there is one, is the issue or pull request the entry belongs to.

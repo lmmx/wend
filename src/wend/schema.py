@@ -39,14 +39,15 @@ import keyword
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from ._expr import REL, Field, HeadParam, Part, PathExpr, Seg, Splice, _coerce, _Rel
-from ._params import Kind, Param
+from ._lens import Lens
+from ._params import Kind, Param, _sort_choices
 from .conditions import Dir, Exists, File
 
 
@@ -173,13 +174,26 @@ class Problem:
     - ``"misfiled"``: an extra path whose name matches an entry, somewhere else.
 
     ``entry`` names the entry concerned (for an extra path, the nearest
-    directory entry above it, if any).
+    directory entry above it, if any). For a path that is missing, misfiled or of
+    the wrong kind, ``expr`` is that entry's expression under the root and
+    ``bindings`` the values of its parameters that the path gives (those of the
+    directory, for a missing file), so the path need not be parsed again. Both are
+    None otherwise. They are not fields of the dataclass, so
+    comparison, `dataclasses.asdict` and the repr are of the message alone.
     """
 
     kind: str
     path: str
     entry: str | None
     detail: str = ""
+    expr: ClassVar[PathExpr | None] = None
+    bindings: ClassVar[Mapping[str, Any] | None] = None
+
+    def _of(self, expr: PathExpr, bindings: Mapping[str, Any]) -> Problem:
+        """This problem, with what is known of the path it names."""
+        object.__setattr__(self, "expr", expr)
+        object.__setattr__(self, "bindings", dict(bindings))
+        return self
 
     def __repr__(self) -> str:
         entry = f" [{self.entry}]" if self.entry else ""
@@ -301,9 +315,27 @@ class Tree:
         """Every entry's expression under this root."""
         return {k: self._path(e) for k, e in self.entries.items()}
 
+    def lenses(
+        self, new_root: Any, *, entries: Iterable[str] | None = None
+    ) -> dict[str, Lens]:
+        """One `Lens` per entry, mapping paths under this tree's root to the
+        same layout under ``new_root`` (preserving bound parameters)."""
+        names = list(self.entries) if entries is None else list(entries)
+        for name in names:
+            if name not in self.entries:
+                raise KeyError(f"{type(self).__name__} has no entry {name!r}")
+        target = type(self)(new_root, **self.bindings)
+        return {
+            name: Lens(
+                self._unconditioned(self.entries[name]),
+                target._unconditioned(self.entries[name]),
+            )
+            for name in names
+        }
+
     # -- validation -----------------------------------------------------------
 
-    def validate(self) -> Report:
+    def validate(self, *, inspect_stray: bool = False) -> Report:
         """Compare the tree on disk with the schema, now (an effect).
 
         Every problem is reported, not just the first. The tree is observed
@@ -311,6 +343,10 @@ class Tree:
         directory is neither descended nor reported as extra (an entry can
         still match it), and a symlink counts as a file or a directory by
         what it points to.
+
+        With ``inspect_stray=True``, files inside stray directories are also
+        checked for names matching declared entries (reported as ``misfiled``
+        in addition to the topmost stray directory).
         """
         root = self.root.render(self.bindings)
         problems: list[Problem] = []
@@ -338,7 +374,7 @@ class Tree:
             for m in found:
                 owners[m.path].append(name)
         overlaps = {p: names for p, names in sorted(owners.items()) if len(names) > 1}
-        strays = self._extra(root, owners, ignored)
+        strays = self._extra(root, owners, ignored, inspect_stray=inspect_stray)
         occupied = {p.path for p in strays if p.kind == "wrong-kind"}
         for name, entry in self.entries.items():
             e = self._unconditioned(entry)
@@ -399,19 +435,28 @@ class Tree:
                 p = up
         out: list[Problem] = []
         if not dirs and lo and not parent.param_names and not e.param_names:
-            out.append(Problem("missing", e.render(), name))
+            out.append(Problem("missing", e.render(), name)._of(e, {}))
         for d in dirs:
             c = counts.get(d, 0)
             if lo and d not in reached:
                 last = PathExpr(REL, (e.parts[-1],)).pattern
                 where = e.render() if not e.param_names else f"{d}/{last}"
-                out.append(Problem("missing", where, name))
+                try:
+                    known = parent.match(d) or {}
+                except Exception:  # noqa: BLE001 - ambiguity or non-invertible: no claim
+                    known = {}
+                out.append(Problem("missing", where, name)._of(e, known))
             if hi is not None and c > hi:
                 out.append(Problem("too-many", d, name, f"{c} paths, at most {hi}"))
         return out
 
     def _extra(
-        self, root: str, owners: Mapping[str, list[str]], ignored: list[str]
+        self,
+        root: str,
+        owners: Mapping[str, list[str]],
+        ignored: list[str],
+        *,
+        inspect_stray: bool = False,
     ) -> list[Problem]:
         expected: set[str] = set()
         for path in owners:
@@ -445,6 +490,8 @@ class Tree:
                 if p not in owners and p not in expected:
                     if self._observable(p):
                         out.append(self._stray(p, "dir", dirpath, dir_entries))
+                        if inspect_stray:
+                            out.extend(self._inspect_stray_dir(p, ignored))
                     continue  # report the topmost stray path only
                 keep.append(d)
             dirnames[:] = keep
@@ -456,6 +503,31 @@ class Tree:
                     continue
                 out.append(self._stray(p, "file", dirpath, dir_entries))
         return out
+
+    def _inspect_stray_dir(self, stray_dir: str, ignored: list[str]) -> list[Problem]:
+        """Look inside a stray directory for files matching any entry's name."""
+        found: list[Problem] = []
+        for dirpath, dirnames, filenames in os.walk(stray_dir):
+            dirnames[:] = [
+                d
+                for d in sorted(dirnames)
+                if (self.hidden or d[0] != ".")
+                and not os.path.islink(os.path.join(dirpath, d))
+                and os.path.join(dirpath, d) not in ignored
+            ]
+            for f in sorted(filenames):
+                if not self.hidden and f[0] == ".":
+                    continue
+                p = os.path.join(dirpath, f)
+                if p in ignored:
+                    continue
+                hit = self._match_misfiled(p, "file")
+                if hit is not None:
+                    ename, entry, bindings = hit
+                    detail = f"inside {stray_dir!r}, named like {entry.expr.pattern!r}"
+                    problem = Problem("misfiled", p, ename, detail)
+                    found.append(problem._of(self._unconditioned(entry), bindings))
+        return found
 
     def _observable(self, d: str) -> bool:
         """Whether ``infer`` would observe anything at or below ``d``: a file,
@@ -469,19 +541,9 @@ class Tree:
                 return True
         return False
 
-    def _stray(
-        self, path: str, kind: str, parent: str, dir_entries: Mapping[str, str]
-    ) -> Problem:
-        for ename, entry in self.entries.items():
-            if entry.kind == kind:
-                continue
-            try:
-                hit = self._unconditioned(entry).match(path)
-            except Exception:  # noqa: BLE001 - ambiguity or non-invertible: no claim
-                hit = None
-            if hit is not None:
-                want = "a directory" if entry.kind == "dir" else "a file"
-                return Problem("wrong-kind", path, ename, f"expected {want}")
+    def _match_misfiled(
+        self, path: str, kind: str
+    ) -> tuple[str, Entry, dict[str, Any]] | None:
         name = os.path.basename(path)
         for ename, entry in self.entries.items():
             last = entry.expr.parts[-1]
@@ -492,9 +554,31 @@ class Tree:
             except Exception:  # noqa: BLE001 - ambiguity or non-invertible: no claim
                 hit = None
             if hit is not None:
-                return Problem(
-                    "misfiled", path, ename, f"named like {entry.expr.pattern!r}"
+                return ename, entry, dict(hit)
+        return None
+
+    def _stray(
+        self, path: str, kind: str, parent: str, dir_entries: Mapping[str, str]
+    ) -> Problem:
+        for ename, entry in self.entries.items():
+            if entry.kind == kind:
+                continue
+            e = self._unconditioned(entry)
+            try:
+                hit = e.match(path)
+            except Exception:  # noqa: BLE001 - ambiguity or non-invertible: no claim
+                hit = None
+            if hit is not None:
+                want = "a directory" if entry.kind == "dir" else "a file"
+                return Problem("wrong-kind", path, ename, f"expected {want}")._of(
+                    e, hit
                 )
+        misfiled = self._match_misfiled(path, kind)
+        if misfiled is not None:
+            ename, entry, bindings = misfiled
+            detail = f"named like {entry.expr.pattern!r}"
+            problem = Problem("misfiled", path, ename, detail)
+            return problem._of(self._unconditioned(entry), bindings)
         above = _nearest(parent, dir_entries)
         return Problem("extra", path, above)
 
@@ -651,7 +735,7 @@ def _choice_envs(e: PathExpr) -> list[dict[str, Any]]:
     if any(p.choices is None for p in params):
         return []
     names = [p.name for p in params]
-    pools = [sorted(p.choices, key=repr) for p in params]  # type: ignore[arg-type]
+    pools = [_sort_choices(p.choices) for p in params]  # type: ignore[arg-type]
     return [dict(zip(names, combo, strict=True)) for combo in product(*pools)]
 
 
@@ -664,6 +748,7 @@ _NAMES = {
     "entries",
     "ignore",
     "paths",
+    "lenses",
     "validate",
     "scaffold",
     "source",
@@ -738,7 +823,7 @@ def _param_source(p: Param) -> tuple[str, set[str]]:
             args.append(f"kind=Kind.{p.kind.name}")
         args.append(f"type={p.type.__name__}")
     if p.choices is not None:
-        args.append(f"choices={sorted(p.choices, key=repr)!r}")
+        args.append(f"choices={_sort_choices(p.choices)!r}")
     if p.has_default:
         args.append(f"default={p.default!r}")
     used = {maker} | ({"Kind"} if "kind=Kind" in "".join(args) else set())

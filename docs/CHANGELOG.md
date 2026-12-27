@@ -14,8 +14,21 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   where that directory may be missing. Such a path's effect is unknown, so the step may make
   the directory, which changes what the check finds.
 
+### Added
+
+- `Tree.lenses(new_root)` gives a `Lens` for each entry, from its paths under this root to the
+  same layout under another. `entries=` picks some of them.
+- `Tree.validate(inspect_stray=True)` looks inside a directory that no entry describes, and
+  reports each file there that is named as an entry's files are. Without it, only the directory is
+  reported, as before.
+- A `Problem` that a file is missing, misfiled or of the wrong kind has the entry's expression as
+  `expr` and the values its path gives as `bindings`, so a caller can say which month is missing
+  without reading it back out of `path`.
+
 ### Changed
 
+- Choices are listed in the order of their values where they are numbers, in error messages, in
+  `repr` and in `Tree.source()`: `{1, 2, 10}`, where it was `{1, 10, 2}`.
 - `EffectGraph` finds the directory two paths share in more cases, by the values their
   parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
   `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`

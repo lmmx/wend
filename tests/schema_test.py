@@ -1,7 +1,9 @@
 """Directory schemas (wend.schema; docs/SEMANTICS.md §12)."""
 
+import dataclasses
 import os
 import pickle
+from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -12,6 +14,7 @@ from wend import (
     Dir,
     Exists,
     File,
+    InvalidBindingError,
     P,
     Param,
     PathOperationError,
@@ -19,9 +22,10 @@ from wend import (
     SubPath,
     T,
 )
+from wend._params import _show_choices
 from wend.infer import Cardinality as InferredCardinality
 from wend.infer import infer
-from wend.schema import Cardinality, Entry, Tree, from_inferred
+from wend.schema import Cardinality, Entry, Problem, Tree, from_inferred
 
 
 index = Param("index", type=int)
@@ -373,3 +377,152 @@ def test_a_recursive_entry_is_satisfied_below_a_directory(tmp_path):
         ("missing", "src/empty/{stem}.py"),
         ("extra", "src/empty"),  # nothing describes an empty directory either
     ]
+
+
+# -- what validation says of each problem, and other small additions --
+
+
+def test_numeric_choices_sorted_numerically() -> None:
+    month = Param("month", type=int, choices=range(1, 13))
+    e = P("m") / T(t"{month:02d}.parquet")
+    with pytest.raises(InvalidBindingError) as exc:
+        e.render(month=13)
+    assert "{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}" in str(exc.value)
+
+
+def test_show_choices_handles_mixed_bool_and_nan() -> None:
+    assert _show_choices(frozenset({10, 2, 1})) == "{1, 2, 10}"
+    mixed = _show_choices(frozenset({10, 2, "b", "a"}))
+    assert mixed == "{2, 10, 'a', 'b'}"
+    with_nan = _show_choices(frozenset({float("nan"), 2.0, 1.0}))
+    assert with_nan.startswith("{1.0, 2.0, ")
+    bools_and_ints = _show_choices(frozenset({False, 2}))
+    assert bools_and_ints == "{False, 2}"
+
+
+def test_tree_source_sorts_numeric_choices() -> None:
+    month = Param("month", type=int, choices=range(1, 13))
+
+    class Months(Tree):
+        item = File(T(t"m={month:02d}.parquet"), many=True)
+
+    src = Months.source()
+    assert "choices=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]" in src
+
+
+def test_tree_lenses_maps_and_preserves_bindings(tmp_path: Path) -> None:
+    service = Param("service", choices={"green", "yellow"})
+    year = Param("year", type=int)
+
+    class Demo(Tree):
+        data = File(P(service) / T(t"{year:04d}.parquet"), many=True)
+        index = File("index.json")
+
+    old_root = tmp_path / "old"
+    new_root = tmp_path / "new"
+    tree = Demo(old_root, service="green")
+    lenses = tree.lenses(new_root)
+    assert list(lenses) == ["data", "index"]
+    src = old_root / "green" / "2024.parquet"
+    dst = lenses["data"](src)
+    assert dst == new_root / "green" / "2024.parquet"
+    assert lenses["data"].backward(dst) == src
+
+    subset = tree.lenses(new_root, entries=("index",))
+    assert list(subset) == ["index"]
+    with pytest.raises(KeyError):
+        tree.lenses(new_root, entries=("nope",))
+
+    # Works on symbolic roots too.
+    sym = Demo(Param("root"))
+    sym_lenses = sym.lenses(Param("archive"))
+    assert sym_lenses["data"].source.pattern == "{root}/{service}/{year:04d}.parquet"
+    assert sym_lenses["data"].target.pattern == "{archive}/{service}/{year:04d}.parquet"
+
+
+def test_problem_carries_expr_and_bindings_without_breaking_equality_or_hash(
+    tmp_path: Path,
+) -> None:
+    month = Param("month", type=int, choices=range(1, 13))
+    part = Param("part", type=int)
+
+    class Layout(Tree):
+        mdir = Dir(P("m") / T(t"month={month:02d}"), many=True)
+        file = File(mdir / T(t"part-{part:02d}.parquet"), many=True)
+
+    d = tmp_path / "m" / "month=01"
+    d.mkdir(parents=True)
+    rep = Layout(tmp_path).validate()
+    missing = rep.of("missing")
+    assert len(missing) == 1
+    p = missing[0]
+    assert p.entry == "file"
+    assert p.expr is not None
+    assert p.bindings is not None
+    assert dict(p.bindings) == {"month": 1}
+    assert p.expr.render({**p.bindings, "part": 3}) == str(d / "part-03.parquet")
+
+    # Backwards-compatible equality, hashing, and repr.
+    plain = Problem(p.kind, p.path, p.entry, p.detail)
+    assert p == plain
+    assert hash(p) == hash(plain)
+    assert len({p, plain}) == 1
+    assert repr(p) == repr(plain)
+
+
+def test_validate_inspect_stray_optional(tmp_path: Path) -> None:
+    year, month = Param("year", type=int), Param("month", type=int)
+    file_year, file_month = Param("file_year", type=int), Param("file_month", type=int)
+
+    class Lake(Tree):
+        partition = Dir(P("trips") / T(t"year={year:04d}") / T(t"month={month:02d}"))
+        trips = File(
+            partition / T(t"from-{file_year:04d}-{file_month:02d}.parquet"), many=True
+        )
+
+    valid_dir = tmp_path / "trips" / "year=2024" / "month=01"
+    valid_dir.mkdir(parents=True)
+    (valid_dir / "from-2024-01.parquet").write_bytes(b"")
+    stray = tmp_path / "trips" / "year=2024" / "month=1"
+    stray.mkdir(parents=True)
+    (stray / "from-2024-01.parquet").write_bytes(b"")
+
+    default_rep = Lake(tmp_path).validate()
+    assert [p.kind for p in default_rep.problems] == ["extra"]
+
+    deep_rep = Lake(tmp_path).validate(inspect_stray=True)
+    assert [p.kind for p in deep_rep.problems] == ["extra", "misfiled"]
+    mis = deep_rep.of("misfiled")[0]
+    assert mis.entry == "trips"
+    assert mis.bindings is not None
+    assert dict(mis.bindings) == {"file_year": 2024, "file_month": 1}
+
+
+def test_a_problem_is_still_a_message(tmp_path: Path) -> None:
+    """What 0.6.1 let a caller do with a Problem: make it a dict, and pickle it."""
+
+    class Layout(Tree):
+        config = File("config.yaml")
+
+    [p] = Layout(tmp_path).validate().problems
+    path = str(tmp_path / "config.yaml")
+    assert dataclasses.asdict(p) == {
+        "kind": "missing",
+        "path": path,
+        "entry": "config",
+        "detail": "",
+    }
+    again = pickle.loads(pickle.dumps(p))
+    assert again == p and again.expr == p.expr and again.expr is not None
+    assert Problem("extra", path, None).expr is None
+
+
+def test_an_entry_may_be_called_lenses(tmp_path: Path) -> None:
+    """A schema written for 0.6.1 may have an entry of the new method's name."""
+
+    class Optics(Tree):
+        lenses = File("lenses.csv")
+
+    assert Optics(tmp_path).lenses.render() == str(tmp_path / "lenses.csv")
+    (tmp_path / "lenses.csv").touch()
+    assert Optics(tmp_path).validate().ok

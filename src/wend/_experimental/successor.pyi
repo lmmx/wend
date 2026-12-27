@@ -136,7 +136,7 @@ class UnsettledError(WendError): ...
 class Doubt:
     port: str
     by: Run
-    path: str
+    by_port: str
 
 @dataclass(frozen=True)
 class Standing:

@@ -50,7 +50,7 @@ analysis results, or distinguishing how each output file ended.
 |---|---|---|
 | `Crossings` | Result of `Runs.crossings()` / `Runs.retry()` with `links`, `over`, `assumptions`, and `.apart`. | Keeps `assumptions` attached to every static verdict. `__bool__` raises `TypeError` so callers cannot invert `if split.crossings():`. |
 | `Standing` | Result of `History.since(receipt)` with `receipt`, `doubts`, `assumptions`, and `.stands`. | Same truthiness guard as `Crossings`: `__bool__` raises `TypeError` to prevent `if history.since(r):` inversion bugs. |
-| `Doubt` | Structured `(port, by, path)` entry inside `Standing.doubts`. | Explains which later run and port may have invalidated a receipt without opaque tuples or string parsing. |
+| `Doubt` | Structured `(port, by, by_port)` entry inside `Standing.doubts`. | Explains which later run and port (`by_port` in `by`'s step) may have invalidated a receipt without opaque tuples or string parsing. |
 
 ### Tier 4 — Outcome tagged union (4 classes + 2 aliases)
 
@@ -138,14 +138,20 @@ From the concurrent adversarial review against `data_steps.py@7cbd42d8`:
   `successor.py` now keys `_identity` by `(name, type(v), repr(v))` and compares
   with `_alike(a, b)` in `gather`. Covered by
   `test_identity_keeps_distinct_python_types_apart`.
-- **Known engine/OS gap — leading `//` paths**:
-  `wend.relate` treats `//tmp/x` and `/tmp/x` as disjoint (POSIX leaves leading
-  `//` implementation-defined), even though Linux resolves both to `/tmp/x`.
-  Callers normalizing untrusted roots should avoid leading `//`.
-- **Known limitation — shared append-only manifest in `gather()`**:
-  Because `gather(out)` treats every output without `makes` that is appended to
-  as an input, a step writing per-key outputs plus a shared `manifest.jsonl`
-  blocks `gather(out)` when another run appends to the manifest.
+- **Fixed in `successor.py` — leading `//` touch detection (`F4-leading-double-slash-bypass`)**:
+  `wend.relate` keeps leading `//` separate from `/` (POSIX leaves leading
+  `//` implementation-defined, preserving `SEMANTICS.md` §15.3(2)). Inside
+  `successor.py`, `_norm_leading_double_slash` and `_norm_path` conservatively
+  treat leading `//` as touching `/` on the same remainder across `owns()`,
+  `retry()`, `_may_touch()`, `_reaches()`, and `_origins()`.
+- **Fixed in `successor.py` — scoped R7 non-`makes` input rule (`F1-shared-manifest-per-key`)**:
+  `Runs._inputs()` covers declared `read`/`list` ports plus non-output `exists`
+  guards (excluding write-only `requires(Exists, Writable)` outputs).
+  `_origins()` checks non-`makes` outputs only for the gathered or depended-on
+  `scoped_ports`, tracking `checked: dict[int, set[str]]` across multi-port
+  ancestors. Thus an append-only `Writable` manifest does not poison `gather()`
+  on a disjoint per-key output port, while gathering the manifest itself or
+  declaring `Readable` on it still checks it as an input.
 - **Known limitation — `retry().apart` vs exit-seal**:
   `retry().apart` checks static precondition compatibility, not whether stale
   files left by a crashed attempt on an open `makes` port will trigger
@@ -164,6 +170,12 @@ the next milestone targets real friction instead of guesswork):
   Checking standing across all ports raises false-alarm doubts when a sibling
   write touches a disjoint port (e.g. `claims_refs/`). Callers can now pass
   `ports=(...)` (expressions or names) to scope standing checks cleanly.
+- **Fixed in `successor.py` — `Doubt.by_port`**:
+  Renamed `Doubt.path` to `Doubt.by_port` so the other run's port name matches
+  `Doubt.by` and `Doubt.port`.
+- **Fixed in `successor.py` — `HeadParam` warning in `Runs(...)`**:
+  Emits a `WendWarning` at construction time if a `key=` parameter is a port's
+  `HeadParam` and disables `owns()` for that port.
 - **Open (0.6.1 `Tree`)**:
   - `PathUnion` is rejected inside `Tree` / `File(...)` (`TypeError`), forcing
     duplicate entries for legacy 4-digit vs 5-digit filenames.
@@ -171,10 +183,6 @@ the next milestone targets real friction instead of guesswork):
   - No dependent key domains within one `Tree` entry (`labels` → languages,
     `links` → sites, `claims` → `all`).
 - **Open (`Runs` / `History`)**:
-  - `HeadParam` inside `Runs(key=[...])` silently disables `owns()` at
-    construction time, only failing on `Receipt.all()` after sealing.
-  - `Doubt.path` stores the *other* run's port name rather than a clearly named
-    `by_port` attribute.
   - Compaction reading a subset of chunks `[first..last]` from a shared
     partition directory hits a tension: without `partial`, exit checks demand
     every chunk; with `partial`, `gather()` refuses downstream consumers.

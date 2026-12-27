@@ -20,6 +20,8 @@ from wend import (
     Readable,
     Step,
     T,
+    WendWarning,
+    Writable,
 )
 from wend._experimental.successor import (
     History,
@@ -269,9 +271,114 @@ def test_history_since_ports_filter(tmp_path: Path) -> None:
 
     assert not history.since(r1.receipt).stands
     assert history.since(r1.receipt, ports=(a,)).stands
-    assert not history.since(r1.receipt, ports=("b",)).stands
+    st_b = history.since(r1.receipt, ports=("b",))
+    assert not st_b.stands
+    assert st_b.doubts[0].port == "b"
+    assert st_b.doubts[0].by_port == "b"
+    assert not hasattr(st_b.doubts[0], "path")
     with pytest.raises(KeyError):
         history.since(r1.receipt, ports=("unknown",))
+
+
+def test_leading_double_slash_touch_detection(tmp_path: Path) -> None:
+    target = tmp_path / "x.txt"
+    norm = (P(str(target))).ensures(File, Exists)
+    dslashed = (P("/" + str(target))).ensures(File, Exists)
+    w1 = Runs(Step(out=norm), key=())
+    w2 = Runs(Step(over=dslashed), key=())
+    history = History()
+
+    with w1.enter(history=history) as r1:
+        r1[norm].path.write_text("v1")
+    with w2.enter(history=history) as r2:
+        r2[dslashed].path.write_text("v2")
+
+    st = history.since(r1.receipt)
+    assert not st.stands
+    assert st.doubts[0].port == "out"
+    assert st.doubts[0].by_port == "over"
+
+
+def test_scoped_r7_shared_append_only_manifest(tmp_path: Path) -> None:
+    k = Param("k", type=int)
+    pk = (P(tmp_path) / "pk" / T(t"k{k}.csv")).ensures(File, Exists)
+    manifest_path = tmp_path / "manifest.jsonl"
+    manifest_path.write_text("")
+    manifest_w = P(str(manifest_path)).requires(Exists, Writable).ensures(File, Exists)
+    manifest_rw = (
+        P(str(manifest_path)).requires(Exists, Readable, Writable).ensures(File, Exists)
+    )
+
+    # Disjoint per-key `makes` output is NOT poisoned by a non-Readable Writable manifest.
+    emit = Runs(Step(pk=pk, manifest=manifest_w), key=("k",))
+    h1 = History()
+    for i in (1, 2):
+        with emit.enter(k=i, history=h1) as run:
+            p = run[pk].path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"row-{i}\n")
+            with run[manifest_w].path.open("a") as fh:
+                fh.write(f"k={i}\n")
+    whole_pk = h1.gather(emit, pk, of=[{"k": 1}, {"k": 2}])
+    assert len(whole_pk.outcomes) == 2
+
+    # Gathering the non-`makes` manifest itself STILL fails (modified by k=2).
+    with pytest.raises(UnsettledError):
+        h1.gather(emit, manifest_w, of=[{"k": 1}, {"k": 2}])
+
+    # Declaring Readable on the manifest STILL poisons gather(pk).
+    emit_rw = Runs(Step(pk=pk, manifest=manifest_rw), key=("k",))
+    h2 = History()
+    for i in (1, 2):
+        with emit_rw.enter(k=i, history=h2) as run:
+            p = run[pk].path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"row-{i}\n")
+            with run[manifest_rw].path.open("a") as fh:
+                fh.write(f"k={i}\n")
+    with pytest.raises(UnsettledError):
+        h2.gather(emit_rw, pk, of=[{"k": 1}, {"k": 2}])
+
+
+def test_head_param_in_key_warns(tmp_path: Path) -> None:
+    work = Param("work")
+    chunk = Param("chunk", type=int)
+    p = (P(work) / T(t"chunk_{chunk}.parquet")).ensures(File, Exists)
+
+    with pytest.warns(WendWarning, match="disables owns"):
+        r_bad = Runs(Step(out=p), key=("work", "chunk"))
+    assert not r_bad.owns("out")
+
+    import warnings as _warnings
+
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("error", WendWarning)
+        r_ok = Runs(Step(out=p), key=("chunk",))
+    assert r_ok.owns("out")
+
+
+def test_resting_on_withdrawal_restores_latest(tmp_path: Path) -> None:
+    k = Param("k", type=int)
+    src = (P(tmp_path) / "in" / T(t"{k}.txt")).requires(File, Exists, Readable)
+    dst = (P(tmp_path) / "out" / T(t"{k}.txt")).ensures(File, Exists)
+    build = Runs(Step(src=src, dst=dst), key=("k",))
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "1.txt").write_text("a")
+    (tmp_path / "in" / "2.txt").write_text("b")
+
+    h = History()
+    with build.enter(k=1, history=h) as r1:
+        r1[dst].path.parent.mkdir(parents=True, exist_ok=True)
+        r1[dst].path.write_text("1")
+
+    # Cross-history receipt withdraws r_bad cleanly before body runs.
+    other = History()
+    with pytest.raises(UnsettledError, match="not of this history"):
+        with build.enter(k=2, history=other, resting_on=(r1.receipt,)):
+            raise AssertionError("body must not run")
+    # Verify k=2 was withdrawn (gather reports not entered).
+    with pytest.raises(UnsettledError, match="not entered"):
+        other.gather(build, dst, of=[{"k": 2}])
 
 
 # -- Offline synthetic taxi demo parity ----------------------------------------

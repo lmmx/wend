@@ -115,12 +115,16 @@ def test_a_step_cannot_be_entered_while_an_output_is_unbound(cache, tmp_path):
 @pytest.mark.parametrize("key", KEYS)
 def test_both_render_and_parse_alike(key):
     root = Path("/lake")
-    trips = baseline.Trips(*key)
-    assert lake.trips.resolve(lake=root, **trips._asdict()) == trips.path(root)
-    match = Lake(root).trips.match(trips.path(root))
-    assert (
-        dict(match) == baseline.parse(baseline.Trips, trips.path(root), root)._asdict()
-    )
+    service, year, month, file_year, file_month = key
+    for name, made in {
+        "trips": baseline.Trips(*key),
+        "raw": baseline.Raw(service, file_year, file_month),
+        "monthly": baseline.Monthly(service, year, month),
+    }.items():
+        entry, path = getattr(Lake(root), name), made.path(root)
+        assert entry.resolve(**made._asdict()) == path
+        assert dict(entry.match(path)) == made._asdict()
+        assert baseline.parse(type(made), path, root) == made
 
 
 STRAYS = [

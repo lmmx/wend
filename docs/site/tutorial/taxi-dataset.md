@@ -1,12 +1,12 @@
 ---
-description: "Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, move and validate the files."
+description: "Split New York's taxi files into a partitioned dataset with one path schema: find which runs collide or must wait before any starts, then discover, copy and validate the files."
 ---
 
 # Tutorial: a partitioned dataset
 
 New York's taxi commission publishes one file of trips a month. This tutorial splits those
 files into a dataset partitioned by pickup month, and declares its paths **once**. That
-declaration writes the files, finds them again, moves them and checks the tree. It also shows,
+declaration writes the files, finds them again, copies them to a new root and checks the tree. It also shows,
 before anything runs, two mistakes that would lose trips without an error.
 
 A file published for one month holds a few trips picked up in another. These are the rows each
@@ -248,10 +248,10 @@ month:
 2 3 planned/trips/year=2024/month=02/from-2024-03.csv
 ```
 
-## Move the dataset
+## Copy the dataset to another root
 
 [`rebase`][wend.PathExpr.rebase] puts the layout under another root, and a
-[`Lens`][wend.Lens] between the two maps each file to its new path and back:
+[`Lens`][wend.Lens] between the two maps each file to its new path and back. This copies the files and leaves the old tree:
 
 ```python
 import shutil
@@ -276,7 +276,7 @@ A lens can also map between two spellings. The full project takes a tree Polars 
 
 ## Validate the tree
 
-[`validate`][wend.schema.Tree.validate] compares a directory with the schema. First as moved,
+[`validate`][wend.schema.Tree.validate] compares a directory with the schema. First as copied,
 then with an interrupted write and a directory from a tool that spells months its own way:
 
 ```pycon
@@ -292,8 +292,14 @@ Report('archive': 2 extra)
 
 ## Do you need wend for this?
 
-Not for the fix. Split every file before compacting any, put the source in the file name, and
-pathlib is enough. What wend adds is saying that both are needed.
+Not for these three files. Read them all at once and let Polars write the partitions
+(`write_parquet` with `partition_by=["year", "month"]`), and neither mistake can happen. The full
+project does this too, and gets the same row counts. That stops being enough when files
+arrive over time, when they are too large for one pass, or when several jobs share the tree. Then
+each file is a run of its own, and runs can collide or start too early.
+
+The fix for those runs is short in pathlib as well: split every file before compacting any, and
+put the source in the file name. What wend adds is saying that both are needed.
 
 The project includes a careful
 [pathlib and regex version](https://github.com/lmmx/wend/blob/master/examples/taxi/baseline.py),
@@ -303,16 +309,18 @@ whose tests check that the two write, read and reject the same paths:
 |---|---|---|
 | Places that spell each layout | one | three: an f-string, a regex and a glob |
 | Bad padding, month 13, misfiled raw files | rejected | rejected, by formatting each parsed path again |
-| Two runs writing one path | found from the declarations | found once every output is known, so after reading every raw file |
+| Two runs writing one path | found from the declarations | found before writing only by reading every raw file, or as the second write starts, with `open(path, "x")` |
 | What has to wait | derived | up to the author |
 | False alarms | possible: runs that *might* meet are kept apart | none, for the data it read |
-| Speed of finding files | slower than a bare `glob` and regex | a bare `glob` and regex took under half the time |
 | Needs | wend and Python 3.14 | nothing |
 
-Other tools cover parts of this. To only *read* a tree partitioned like this one, use
-[Polars' Hive support](https://docs.pola.rs/user-guide/io/hive/).
-[Snakemake](https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html) also derives
-dependencies from file patterns, and it runs the jobs, which wend does not.
+Other tools cover parts of this:
+
+- **Polars** [writes and reads](https://docs.pola.rs/user-guide/io/hive/) trees partitioned like
+  this one.
+- **Snakemake** derives dependencies from [file patterns](https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html),
+  refuses to choose between two rules that can make one file, and has *checkpoints* for outputs
+  that are not known before a job runs. It also runs the jobs, which wend does not.
 
 ## What wend promises here
 
@@ -342,11 +350,14 @@ Traceback (most recent call last):
 wend.errors.MissingBindingError: Missing bindings: ['month', 'year']
 ```
 
-That is why `execute` above checks the input itself. Nothing checks that the parts were written,
-and a [`Ledger`][wend.lineage.Ledger] cannot record them.
+So `execute` above checks the input itself, and the parts it writes are neither checked nor
+recorded for you. You can do both by hand, one part at a time, with
+[`confirm`][wend.PathExpr.confirm] and [`Ledger.record`][wend.lineage.Ledger.record]. The full
+project confirms each part. Snakemake's checkpoints address the same problem in a workflow engine.
 
 An [experimental design](https://github.com/lmmx/wend/pull/169) lets a run name each output as
-the data reveals it, and keeps a record of what was written. It is **not part of any release**,
+the data reveals it. At the end, the run lists each file it named and whether it was produced, kept
+or could not be verified. That list lives in memory and is not a saved log. The design is **not part of any release**,
 its names and rules may change, and nothing on this page uses it.
 
 ## Next

@@ -34,8 +34,8 @@ month, and two ordinary choices lose trips without an error:
 | finishing each month before the next | 56,549 | 53,571 | 57,447 |
 | one fixed file name per month | **6** | **7** | 57,447 |
 
-wend finds both from the declared paths, before anything runs. Here it asks whether two
-different source files can ever write one path:
+The declared paths show both, before anything runs: that January's file has to wait for
+every source file, and that two source files may write one path. This is the second question:
 
 ```python
 from wend import Differ, P, Param, Same, T, relate_runs
@@ -58,9 +58,10 @@ two_files = Same("lake"), Differ("file_year", "file_month")
 'never'
 ```
 
-The same schema then finds the dataset's files with their typed values, moves them to another
-root and validates the tree. The [tutorial](tutorial/taxi-dataset.md) does all of it, and
-compares it with pathlib and regexes. wend reasons about the paths a step declares. It does
+`'never'` holds for every month, for values of builtin types. The same schema then finds the
+dataset's files with their typed values, maps them to another root and validates the tree. The
+[tutorial](tutorial/taxi-dataset.md) does all of it, the waiting included, and says when pathlib
+or Polars alone is enough. wend reasons about the paths a step declares. It does
 not check what the step's code does.
 
 ## One expression, both ways
@@ -120,7 +121,7 @@ None
 
 - [Quickstart](getting-started/quickstart.md): build, render, match and glob one
   expression, in about ten minutes.
-- [Tutorial](tutorial/taxi-dataset.md): plan, write, move and validate a partitioned dataset.
+- [Tutorial](tutorial/taxi-dataset.md): plan, write, copy and validate a partitioned dataset.
 - [How wend works](concepts/index.md): the idea behind the library, and a map of the
   concept pages.
 

@@ -13,7 +13,7 @@ uv run --group test pytest   # the same claims on small synthetic files
 `output.txt` is what `pipeline.py` prints, with the temporary directory written as `WORK`.
 
 - `lake.py`: the layout, what each step declares, and the plan of every run.
-- `pipeline.py`: plans, writes, discovers, adopts a tree Polars wrote, moves and validates.
+- `pipeline.py`: plans, writes, discovers, adopts a tree Polars wrote, copies it to another root and validates.
 - `jobs.py`: the data work, in ordinary Polars.
 - `baseline.py`: the same layout in pathlib, f-strings and regexes.
 

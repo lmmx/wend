@@ -31,8 +31,8 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
   `repr` and in `Tree.source()`: `{1, 2, 10}`, where it was `{1, 10, 2}`.
 - `EffectGraph` finds the directory two paths share in more cases, by the values their
   parameters may take, and so reports fewer `via="parent"` conflicts: `data/{table}/x`, for a
-  `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`
-  (`builtin_values=True`).
+  `table` of declared `choices`, parts from `data/manifest.jsonl` at `data/`, and does not
+  conflict with it where `data` is in `existing=` (`builtin_values=True`).
 - `relate(..., thorough=True)` answers `"never"` where a name's uses leave a remainder: two
   uses of a `SubPath` are an even number of segments, so `b/{s...}/{s...}/x` and
   `b/{s...}/{s...}` are never one path, whatever each side's `s`.

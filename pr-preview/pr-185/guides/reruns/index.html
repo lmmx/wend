@@ -1048,6 +1048,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#moving-a-format-1-history-to-format-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a format 1 history to format 2
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#if-a-failed-run-cant-be-repeated" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2096,6 +2107,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#moving-a-format-1-history-to-format-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a format 1 history to format 2
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#if-a-failed-run-cant-be-repeated" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2272,9 +2294,10 @@ over, wend looks for such files, and compares them with those that the run named
 <span class="w">  </span><span class="c">...</span>
 <span class="gr">wend.errors.PathExistsError</span>: <span class="n">'.../trips/month=01/from-02.csv' is a file of 'out' that the run did not name (required: Absent)</span>
 </code></pre></div>
-<p>This depends on the name. Had the parts been called <code>part-0.csv</code>, without the published month, a leftover could just as well be another run's file. wend works
-that out from the pattern, so it <strong>doesn't look, and the run succeeds with the leftover still there</strong>. You would find out only later, from an error, when you ask for all of the files. So put
-every key in the output's name, and check once that wend can tell them apart:</p>
+<p>A part called <code>part-0.csv</code>, without the published month, could belong to another run.
+<code>Runs</code> refuses that declaration. Even a key present in the name can lose information
+through rounding. Choose names that distinguish runs across all outputs. You can
+check the result with <code>owns</code>:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">splits</span><span class="o">.</span><span class="n">owns</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
 <span class="go">True</span>
 </code></pre></div>
@@ -2423,8 +2446,26 @@ any file. Give it a file to live in, and the steps it is for. It starts empty, s
 <p>A run is written to that file <em>before</em> its body starts, and again when it ends. So if the process is killed in the middle of a split, the next one finds a run
 that began and never ended, and treats it as failed. The half-written parts don't pass for good ones. That is about the process. If the machine loses power, files that were not yet on the
 disk may be lost, and wend can't tell.</p>
-<p>One process can have the file open at a time. If you change what a step declares, its old runs can't be understood any more and the file is refused. Start a new one, and run the
-steps again.</p>
+<p>One process can have the file open at a time. New files use format 2. An unknown
+version is refused without changing the file.</p>
+<h3 id="moving-a-format-1-history-to-format-2">Moving a format 1 history to format 2<a class="headerlink" href="#moving-a-format-1-history-to-format-2" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Stop all writers. Use the original declarations, adding
+   <code>shared_outputs=["log"]</code> for a manifest named <code>log</code> or listing any other
+   ambiguous outputs.</li>
+<li>Run <code>History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)</code>.
+   It checks the old history and writes a separate file. The destination must be new.</li>
+<li>Open it with <code>History.open("lake.v2", splits, joins, purges)</code> and check the expected
+   gathers. Rewrite any kept file without verified production. Shared outputs cannot
+   be gathered.</li>
+<li>Switch all writers together and archive the original. Never continue both
+   histories against the same files.</li>
+</ol>
+<p>Non-finite floats fall outside JSON and are refused even in format 1 bindings.
+If the declarations changed or the old log used non-finite values, rebuild
+the products from source with a fresh history and finite values. Leave an unknown
+version intact for a compatible reader. Editing the header loses the information
+needed to interpret the records.</p>
 <h3 id="if-a-failed-run-cant-be-repeated">If a failed run can't be repeated<a class="headerlink" href="#if-a-failed-run-cant-be-repeated" title="Permanent link">&para;</a></h3>
 <p>A split fails, and then its input is withdrawn. It can't be run again without an input, and until it is, every month it might have written to stays in doubt. Put an empty file in the input's place and
 run the split on it. It names no parts, <code>run.unlisted</code> finds what the failed run left, and the key is settled. (The version above refuses an empty file, so do this with one that doesn't.)</p>
@@ -2437,7 +2478,12 @@ run the split on it. It names no parts, <code>run.unlisted</code> finds what the
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">type</span><span class="p">(</span><span class="n">o</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">receipt</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">part</span><span class="p">)]</span>
 <span class="go">['Retained']</span>
 </code></pre></div>
-<p><code>Retained</code> is on your word. wend checks that the file didn't change during the run, and not that it is up to date. Without the <code>keep</code>, the run fails, because it promised to write a file and didn't:</p>
+<p><code>Retained</code> records that the file stayed unchanged. Whether its contents are up to date is your decision.
+The fresh history above has no producer, so <code>gather</code> would refuse it. Use the same history as the
+original split. Each keep must lead back through matching observations to a successful production.
+An outside rewrite, a failed attempt that could have written the file or a producer that read only a
+sample breaks that chain. Rewrite the part to establish a new production.</p>
+<p>Without the <code>keep</code>, the run fails, because it promised to write a file and didn't:</p>
 <div class="language-pycon highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">splits</span><span class="o">.</span><span class="n">enter</span><span class="p">(</span><span class="n">lake</span><span class="o">=</span><span class="n">LAKE</span><span class="p">,</span> <span class="n">published</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">History</span><span class="p">())</span> <span class="k">as</span> <span class="n">run</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">month</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="gt">Traceback (most recent call last):</span>
@@ -2459,10 +2505,12 @@ example waits a moment. The file is then <code>Unverified</code>, its <code>why<
 <p>Each answer names what it assumes about the disk and the other jobs, as <code>assumptions</code>. <a href="../../concepts/guarantees/">What wend promises</a> puts it beside the others, and <a href="https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#16-runs-that-find-their-files-and-their-history-proposed">SEMANTICS.md
 §16</a> has the exact rules.</p>
 <p>If every output's name is known before the job starts, you don't need any of this: a <a href="../pipelines/"><code>Step</code></a> checks them. If you want to know whether the <em>contents</em> of an input
-changed, keep a <a href="../lineage/">ledger</a>, which compares digests.</p>
+changed, keep a <a href="../lineage/">ledger</a>, which compares digests. A ledger and a history can be used together. Each needs its own file.</p>
 <h2 id="where-this-leads">Where this leads<a class="headerlink" href="#where-this-leads" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A step that adds a line to a file every run shares, such as a manifest, should require that the file exists: <code>log.requires(File, Exists, Writable).ensures(File,
+<li>For a manifest declared as <code>Step(out=part, log=append)</code>, pass <code>shared_outputs=["log"]</code> to <code>Runs</code>.
+  Use <code>receipt.named(append)</code>. The manifest is unsearched, so <code>unlisted</code>, <code>receipt.all</code> and <code>gather</code>
+  refuse it. The separate parts can still be gathered. Require that the manifest exists: <code>log.requires(File, Exists, Writable).ensures(File,
   Exists)</code>. Otherwise each run claims to have made it, and takes the last one's place. Create the file once, before the first run.</li>
 <li>Leave out <code>type=date</code> for a day that a run finds. wend can write a date into a name, and doesn't read one back from it, so it would never find a leftover. It refuses the declaration. Without the
   type, you can still pass a <code>date</code>, and get the text back.</li>

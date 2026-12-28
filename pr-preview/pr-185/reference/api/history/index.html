@@ -1513,6 +1513,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#wend.history.History.migrate_v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_v1
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#wend.history.History.close" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1865,6 +1876,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;step
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.history.Runs.shared_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;shared_outputs
       </span>
     </span>
   </a>
@@ -2628,6 +2650,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#wend.history.History.migrate_v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_v1
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#wend.history.History.close" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2980,6 +3013,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;step
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wend.history.Runs.shared_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;shared_outputs
       </span>
     </span>
   </a>
@@ -3479,6 +3523,8 @@ file.</p>
 
         <p>The history kept in the file <code>log</code>, made if there is none, for the runs of
 <code>runs</code>. Use it in a <code>with</code> statement, or call <code>close</code>.</p>
+<p>This reads and writes format 2. Copy an earlier format 1 history
+with <code>History.migrate_v1</code> first. Unknown versions are refused.</p>
 <p>A run is written there before its body starts, and again when it ends. So a run
 that the file has begun and not ended was cut off with its process, and counts as
 one that failed: what it left behind is unknown. Receipts of runs that ended are as good
@@ -3487,10 +3533,43 @@ knows nothing of may have changed it meanwhile.</p>
 <p>One process has the file open at a time: another is refused with
 <code>UnsettledError</code>. So is a file that has runs of a step not among <code>runs</code>, or
 since declared otherwise: what those did cannot be told any more. Every path must
-be absolute, and each value bound a <code>str</code>, <code>int</code>, <code>float</code>, <code>bool</code>,
+be absolute, and each value bound a <code>str</code>, <code>int</code>, finite <code>float</code>, <code>bool</code>,
 <code>None</code>, date, datetime or path.</p>
 <p>A file that is not there is made, and knows of nothing: what earlier runs left is
 then taken as it is found. So keep it as long as the files it is about.</p>
+
+
+    </div>
+
+</div>
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="wend.history.History.migrate_v1" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">migrate_v1</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+<a href="#wend.history.History.migrate_v1" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">migrate_v1</span><span class="p">(</span>
+    <span class="n">source</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="os.PathLike" href="https://docs.python.org/3/library/os.html#os.PathLike">PathLike</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">],</span> <span class="n">destination</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" title="os.PathLike" href="https://docs.python.org/3/library/os.html#os.PathLike">PathLike</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">],</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="n">runs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            Runs (wend.history.Runs)" href="./#wend.history.Runs">Runs</a></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Validate a v1 history and publish a new v2 copy, leaving the source
+untouched. Declare every formerly implicit shared output explicitly.
+Stop writers first, then switch them all to the new file.</p>
 
 
     </div>
@@ -3689,8 +3768,8 @@ none at all is refused.</p>
   did not name, so that something outside the history changed them;</li>
 <li>what it read was written by a run of which the second or third is so,
   or may have been left there by one that did not succeed; and so on
-  back. A file that a run said it keeps is taken at its word, unless the
-  history has it from such a run that succeeded: a sample stays one.</li>
+  back. A kept file needs a matching, verified production in this
+  history, through every intervening keep.</li>
 </ul>
 <p>A <code>Whole</code> says nothing of what has come since for a run further back to read. A
 run that is to delete the files that all began with rests on it (<code>Runs.enter</code>),
@@ -3896,9 +3975,8 @@ meanwhile. The contents were not compared, and nothing says that they are right.
         <p>What one run did, all of it checked at its exit. It is a record of that
 moment and never changes: what may have changed since is <code>History.since</code>'s
 to say, and looking at the files again says nothing of who made them.</p>
-<p><code>unsearched</code> names the open and optional paths of which there may be files
-that the run did not name: those that could name another run's files, and
-those declared <code>partial</code>. <code>taken</code> names the partial ones of which the run read
+<p><code>unsearched</code> names shared outputs (even singletons), partial ports and
+other families whose files the run could not distinguish from another's. <code>taken</code> names the partial ones of which the run read
 every file of a <code>Whole</code> that it rests on.</p>
 
 
@@ -4557,6 +4635,7 @@ file could be among them, or the family is <code>partial</code>.</p>
     <span class="nb">open</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Iterable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable">Iterable</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">optional</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Iterable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable">Iterable</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">partial</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Iterable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable">Iterable</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">shared_outputs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Iterable" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable">Iterable</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span>
 </code></pre></div>
 
@@ -4578,6 +4657,9 @@ there. <code>partial</code> lists the families it may leave files of: a sample, 
 a clearing up of what was used and no more. What was made from a part is not gathered
 as a whole, with one exception: a run that rests on a <code>Whole</code> and takes every file of
 it has read all there was to read (<code>Runs.enter</code>).</p>
+<p>Every output must distinguish keys. List deliberately shared outputs by port
+name in <code>shared_outputs</code>. Their named files are recorded, but they cannot
+establish completeness.</p>
 <p>Two declarations that say the same are equal, and their runs are the same runs.</p>
 
 
@@ -4614,6 +4696,33 @@ it has read all there was to read (<code>Runs.enter</code>).</p>
 
 <a href="#wend.history.Runs.step" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="n">step</span> <span class="o">=</span> <span class="n"><span title="wend.history.Runs(step)">step</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+    </div>
+
+</div>
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="wend.history.Runs.shared_outputs" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">shared_outputs</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small>
+  </span>
+
+<a href="#wend.history.Runs.shared_outputs" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span class="n">shared_outputs</span> <span class="o">=</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset">frozenset</a></span><span class="p">(</span><span class="n"><span title="wend.history.Runs(shared_outputs)">shared_outputs</span></span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">

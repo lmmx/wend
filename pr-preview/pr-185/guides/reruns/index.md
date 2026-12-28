@@ -121,7 +121,7 @@ Traceback (most recent call last):
 wend.errors.PathExistsError: '.../trips/month=01/from-02.csv' is a file of 'out' that the run did not name (required: Absent)
 ```
 
-This depends on the name. Had the parts been called `part-0.csv`, without the published month, a leftover could just as well be another run's file. wend works that out from the pattern, so it **doesn't look, and the run succeeds with the leftover still there**. You would find out only later, from an error, when you ask for all of the files. So put every key in the output's name, and check once that wend can tell them apart:
+A part called `part-0.csv`, without the published month, could belong to another run. `Runs` refuses that declaration. Even a key present in the name can lose information through rounding. Choose names that distinguish runs across all outputs. You can check the result with `owns`:
 
 ```pycon
 >>> splits.owns(part)
@@ -296,7 +296,16 @@ Tomorrow, in another process, the run is there:
 
 A run is written to that file *before* its body starts, and again when it ends. So if the process is killed in the middle of a split, the next one finds a run that began and never ended, and treats it as failed. The half-written parts don't pass for good ones. That is about the process. If the machine loses power, files that were not yet on the disk may be lost, and wend can't tell.
 
-One process can have the file open at a time. If you change what a step declares, its old runs can't be understood any more and the file is refused. Start a new one, and run the steps again.
+One process can have the file open at a time. New files use format 2. An unknown version is refused without changing the file.
+
+### Moving a format 1 history to format 2
+
+1. Stop all writers. Use the original declarations, adding `shared_outputs=["log"]` for a manifest named `log` or listing any other ambiguous outputs.
+2. Run `History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)`. It checks the old history and writes a separate file. The destination must be new.
+3. Open it with `History.open("lake.v2", splits, joins, purges)` and check the expected gathers. Rewrite any kept file without verified production. Shared outputs cannot be gathered.
+4. Switch all writers together and archive the original. Never continue both histories against the same files.
+
+Non-finite floats fall outside JSON and are refused even in format 1 bindings. If the declarations changed or the old log used non-finite values, rebuild the products from source with a fresh history and finite values. Leave an unknown version intact for a compatible reader. Editing the header loses the information needed to interpret the records.
 
 ### If a failed run can't be repeated
 
@@ -315,7 +324,9 @@ Splitting a large file is slow, and a careful job skips it when the part is alre
 ['Retained']
 ```
 
-`Retained` is on your word. wend checks that the file didn't change during the run, and not that it is up to date. Without the `keep`, the run fails, because it promised to write a file and didn't:
+`Retained` records that the file stayed unchanged. Whether its contents are up to date is your decision. The fresh history above has no producer, so `gather` would refuse it. Use the same history as the original split. Each keep must lead back through matching observations to a successful production. An outside rewrite, a failed attempt that could have written the file or a producer that read only a sample breaks that chain. Rewrite the part to establish a new production.
+
+Without the `keep`, the run fails, because it promised to write a file and didn't:
 
 ```pycon
 >>> with splits.enter(lake=LAKE, published=2, history=History()) as run:
@@ -340,11 +351,11 @@ wend sees the runs you enter with the history, and the disk at the moments it lo
 
 Each answer names what it assumes about the disk and the other jobs, as `assumptions`. [What wend promises](<https://lmmx.github.io/wend/pr-preview/pr-185/concepts/guarantees/index.md>) puts it beside the others, and [SEMANTICS.md §16](<https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#16-runs-that-find-their-files-and-their-history-proposed>) has the exact rules.
 
-If every output's name is known before the job starts, you don't need any of this: a [`Step`](<https://lmmx.github.io/wend/pr-preview/pr-185/guides/pipelines/index.md>) checks them. If you want to know whether the *contents* of an input changed, keep a [ledger](<https://lmmx.github.io/wend/pr-preview/pr-185/guides/lineage/index.md>), which compares digests.
+If every output's name is known before the job starts, you don't need any of this: a [`Step`](<https://lmmx.github.io/wend/pr-preview/pr-185/guides/pipelines/index.md>) checks them. If you want to know whether the *contents* of an input changed, keep a [ledger](<https://lmmx.github.io/wend/pr-preview/pr-185/guides/lineage/index.md>), which compares digests. A ledger and a history can be used together. Each needs its own file.
 
 ## Where this leads
 
-- A step that adds a line to a file every run shares, such as a manifest, should require that the file exists: `log.requires(File, Exists, Writable).ensures(File,   Exists)`. Otherwise each run claims to have made it, and takes the last one's place. Create the file once, before the first run.
+- For a manifest declared as `Step(out=part, log=append)`, pass `shared_outputs=["log"]` to `Runs`. Use `receipt.named(append)`. The manifest is unsearched, so `unlisted`, `receipt.all` and `gather` refuse it. The separate parts can still be gathered. Require that the manifest exists: `log.requires(File, Exists, Writable).ensures(File,   Exists)`. Otherwise each run claims to have made it, and takes the last one's place. Create the file once, before the first run.
 - Leave out `type=date` for a day that a run finds. wend can write a date into a name, and doesn't read one back from it, so it would never find a leftover. It refuses the declaration. Without the type, you can still pass a `date`, and get the text back.
 - A complete version of this job is in [`examples/rerun_taxi.py`](<https://github.com/lmmx/wend/blob/master/examples/rerun_taxi.py>), beside what the job can check without a history. [`rerun_wikidata.py`](<https://github.com/lmmx/wend/blob/master/examples/rerun_wikidata.py>) has the same failure in a job that splits up Wikidata, where the leftover came from the very same input, so that comparing digests doesn't find it.
 - API reference: `wend.history`.

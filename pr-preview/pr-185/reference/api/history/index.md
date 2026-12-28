@@ -72,11 +72,23 @@ open(log: str | PathLike[str], /, *runs: Runs) -> Self
 
 The history kept in the file `log`, made if there is none, for the runs of `runs`. Use it in a `with` statement, or call `close`.
 
+This reads and writes format 2. Copy an earlier format 1 history with `History.migrate_v1` first. Unknown versions are refused.
+
 A run is written there before its body starts, and again when it ends. So a run that the file has begun and not ended was cut off with its process, and counts as one that failed: what it left behind is unknown. Receipts of runs that ended are as good as they were, and `gather` looks at each file again, since a process that wend knows nothing of may have changed it meanwhile.
 
-One process has the file open at a time: another is refused with `UnsettledError`. So is a file that has runs of a step not among `runs`, or since declared otherwise: what those did cannot be told any more. Every path must be absolute, and each value bound a `str`, `int`, `float`, `bool`, `None`, date, datetime or path.
+One process has the file open at a time: another is refused with `UnsettledError`. So is a file that has runs of a step not among `runs`, or since declared otherwise: what those did cannot be told any more. Every path must be absolute, and each value bound a `str`, `int`, finite `float`, `bool`, `None`, date, datetime or path.
 
 A file that is not there is made, and knows of nothing: what earlier runs left is then taken as it is found. So keep it as long as the files it is about.
+
+### migrate\_v1
+
+```python
+migrate_v1(
+    source: str | PathLike[str], destination: str | PathLike[str], /, *runs: Runs
+) -> None
+```
+
+Validate a v1 history and publish a new v2 copy, leaving the source untouched. Declare every formerly implicit shared output explicitly. Stop writers first, then switch them all to the new file.
 
 ### close
 
@@ -132,7 +144,7 @@ Raises `UnsettledError` if of one of them, the last time it ran,
 - a file of `port`, or one that it read, is `Unverified`;
 - a run since may have changed its files of `port`, or written what it read. (That an input was deleted since takes nothing from an output.)
 - one of those files does not look as the run left it, or there is one that it did not name, so that something outside the history changed them;
-- what it read was written by a run of which the second or third is so, or may have been left there by one that did not succeed; and so on back. A file that a run said it keeps is taken at its word, unless the history has it from such a run that succeeded: a sample stays one.
+- what it read was written by a run of which the second or third is so, or may have been left there by one that did not succeed; and so on back. A kept file needs a matching, verified production in this history, through every intervening keep.
 
 A `Whole` says nothing of what has come since for a run further back to read. A run that is to delete the files that all began with rests on it (`Runs.enter`), and is then held to those that were read.
 
@@ -192,7 +204,7 @@ Receipt(
 
 What one run did, all of it checked at its exit. It is a record of that moment and never changes: what may have changed since is `History.since`'s to say, and looking at the files again says nothing of who made them.
 
-`unsearched` names the open and optional paths of which there may be files that the run did not name: those that could name another run's files, and those declared `partial`. `taken` names the partial ones of which the run read every file of a `Whole` that it rests on.
+`unsearched` names shared outputs (even singletons), partial ports and other families whose files the run could not distinguish from another's. `taken` names the partial ones of which the run read every file of a `Whole` that it rests on.
 
 ### run
 
@@ -352,6 +364,7 @@ Runs(
     open: Iterable[str] = (),
     optional: Iterable[str] = (),
     partial: Iterable[str] = (),
+    shared_outputs: Iterable[str] = (),
 )
 ```
 
@@ -365,12 +378,20 @@ A path with an open parameter names any number of files in one run, none include
 
 A run that reads a family of files, or deletes one, must name every file that is there. `partial` lists the families it may leave files of: a sample, a selection, or a clearing up of what was used and no more. What was made from a part is not gathered as a whole, with one exception: a run that rests on a `Whole` and takes every file of it has read all there was to read (`Runs.enter`).
 
+Every output must distinguish keys. List deliberately shared outputs by port name in `shared_outputs`. Their named files are recorded, but they cannot establish completeness.
+
 Two declarations that say the same are equal, and their runs are the same runs.
 
 ### step
 
 ```python
 step = step
+```
+
+### shared\_outputs
+
+```python
+shared_outputs = frozenset(shared_outputs)
 ```
 
 ### shared

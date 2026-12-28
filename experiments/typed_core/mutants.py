@@ -69,10 +69,24 @@ MUTANTS = [
         PIPELINES,
     ),
     (
+        "a port is said to have ended as asked, whatever the body said",
+        STEPS,
+        "if at in self._ended and self._is(ending, at):",
+        "if at in self._ended:",
+        PIPELINES,
+    ),
+    (
+        "a file of an open port has the evidence of the exit when it is named",
+        STEPS,
+        "/, **open: Any) -> Checked[A]:",
+        "/, **open: Any) -> Confirmed[A]:",
+        PIPELINES,
+    ),
+    (
         "a port is found by a key with its base in the other phase",
         STEPS,
-        "e == port and _phases(e) == _phases(port):",
-        "e == port and e.declares == port.declares:",
+        "return e == port and _phases(e) == _phases(port)",
+        "return e == port and e.declares == port.declares",
         PIPELINES,
     ),
     (

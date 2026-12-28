@@ -6,8 +6,10 @@ partitions, a compaction that lists them, a report, a purge), runs each on a
 real directory, and has Pyright and ty reveal the type of every expression and
 every piece of evidence on the way: evidence of a step by port
 (`_experimental.steps`; a key that declares something else must be refused, or
-its type is judged like any other), of one path (`checked`, `confirmed`), joined over a
-branch, kept in containers, passed through generic helpers, narrowed, and made
+its type is judged like any other), of an ending the data chose (a file made, or
+none left) and of each file of an open port, of one path (`checked`, `confirmed`),
+joined over a branch, kept in containers, passed through generic helpers, narrowed,
+and made
 by hand.
 
 **Static.** The runtime value has to *inhabit* the revealed type: its class is
@@ -75,6 +77,7 @@ monthly = P(lake) / "monthly" / service / T(t"{year:04d}-{month:02d}.parquet")
 meta = monthly.with_suffix(".json")
 report = P(lake) / "report.html"
 mirror = P(lake) / "mirror" / SubPath("rel")
+shard = P(lake) / "shards" / T(t"{Param('shard', type=int):03d}.parquet")
 
 
 def keep[X](x: X) -> X:
@@ -135,6 +138,15 @@ def role(rng: random.Random, made: list[str]) -> list[tuple[str, str, str]]:
         return declared(rng, f, pre, post), "make", "out"
 
     new = [f for f in FILES if f not in made]
+    if new and rng.random() < 0.2:  # only the data says whether a file is left
+        f = rng.choice(new)
+        # The steps after it may count on the file, and be refused, or not.
+        if rng.random() < 0.5:
+            made.append(f)
+        ports = [reads(made[0])] if made and made[0] != f else []
+        return [*ports, (declared(rng, f, ["Creatable"], []), "maybe", "out")]
+    if made and rng.random() < 0.12:  # ... or how many files are: refused, twice
+        return [(makes("shard")[0], "each", "out")]
     if made and rng.random() < 0.06:  # a mistake, which its check refuses
         wrong = [*map(reads, new[:1]), makes(rng.choice(made))]
         return [rng.choice(wrong)]
@@ -201,7 +213,12 @@ class Program:
             args = ", ".join(f"{p[2]}={n}" for p, n in zip(ports, names, strict=True))
             self.add(f"s{s} = Step({args})")
             self.add(f"note('step', 's{s}', s{s})")
-            self.add(f"i{s} = entered(s{s}, env)")
+            each = ports[-1][1] == "each"
+            self.add(f"i{s} = entered(s{s}, env{', open=["shard"]' if each else ''})")
+            if each:
+                self.each(s, names[0], have)
+                self.add(f"note('ran', 's{s}', None)")
+                continue
             for k, name in enumerate(names):
                 self.add(f"c{s}_{k} = i{s}[{name}]")
                 self.reveal(f"c{s}_{k}", "entered by port")
@@ -210,9 +227,19 @@ class Program:
             for (_, body, _), name in zip(ports, names, strict=True):
                 if body == "make":
                     self.add(f"make({name}.resolve(env))")
+                elif body == "maybe":
+                    self.maybe(s, name)
                 elif body:
                     self.add(f"{name}.resolve(env).unlink()")
-            self.add(f"o{s} = finished(s{s}, env)")
+            maybe = ports[-1][1] == "maybe"
+            exit_ = f"i{s}.finish()" if maybe or s % 2 else f"finished(s{s}, env)"
+            self.add(f"o{s} = {exit_}")
+            if maybe:
+                for how in ("made", "gone"):
+                    self.add(f"{how}{s}_is = o{s}.get({how}{s})")
+                    self.reveal(f"{how}{s}_is", "ended, or not")
+                    self.add(f"if {how}{s}_is is not None:")
+                    self.reveal(f"{how}{s}_is", "ended", indent=8)
             for k, name in enumerate(names):
                 self.other_key(s, k, ports[k][0])
                 self.add(f"d{s}_{k} = o{s}[{name}]")
@@ -232,6 +259,29 @@ class Program:
                 self.reveal(
                     f"{f}.requires(Exists if flag else Readable)", "chosen condition"
                 )
+
+    def maybe(self, s: int, name: str) -> None:
+        """A body that makes its file or leaves none, and says which."""
+        self.add(f"made{s} = {name}.ensures(File, Exists)")
+        self.add(f"gone{s} = {name}.ensures(Absent)")
+        self.reveal(f"gone{s}", "expression")
+        self.add("if flag:")
+        self.add(f"    make({name}.resolve(env))")
+        self.add(f"    i{s}.end(made{s})")
+        self.add("else:")
+        self.add(f"    {name}.resolve(env).unlink(missing_ok=True)")
+        self.add(f"    i{s}.end(gone{s})")
+
+    def each(self, s: int, name: str, have: list[str]) -> None:
+        """A body that makes one file or two, as the flag says."""
+        self.add("for n in (1, 2) if flag else (1,):")
+        self.add(f"    a{s} = i{s}.at({name}, shard=n)")
+        self.reveal(f"a{s}", "at", indent=8)
+        self.add(f"    make(a{s}.path)")
+        self.add(f"o{s} = i{s}.finish()")
+        self.add(f"d{s}_0 = o{s}.all({name})[0][1]")
+        self.reveal(f"d{s}_0", "one of all")
+        have.append(f"d{s}_0")
 
     def other_key(self, s: int, k: int, decl: str) -> None:
         """Look a port up by the same path with its base declared of the other
@@ -318,6 +368,8 @@ def inhabits(value: Any, t: str) -> str:
 
 
 def _member(value: Any, m: str) -> str:
+    if m == "None" or value is None:
+        return "exact" if m == "None" and value is None else "unsound"
     if m in ("Unknown", "Any", "Todo") or m.startswith("@"):
         return "unknown"
     name, _, rest = m.partition("[")
@@ -410,7 +462,7 @@ def run(program: Program, code: Any, start: int, flag: bool, intruder: Any) -> R
             (
                 name,
                 {
-                    (port, a): holds(a, e.resolve(env))
+                    (port, a): holds(a, e.resolve({"shard": 1, **env}))
                     for port, e in step.paths.items()
                     for a in e.declares.requires
                 },
@@ -483,6 +535,9 @@ def demands(
             if not values or form not in (
                 "entered by port",
                 "finished by port",
+                "at",
+                "ended",
+                "one of all",
                 "checked",
                 "confirmed",
                 "narrowed",

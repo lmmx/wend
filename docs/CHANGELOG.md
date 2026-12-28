@@ -7,6 +7,8 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+## 0.7.0
+
 ### Fixed
 
 - `EffectGraph` puts a step that checks it may create a path (`Creatable`, `Writable`) in

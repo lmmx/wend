@@ -1749,3 +1749,25 @@ def test_hidden_production_round_trips_but_cannot_back_a_keep(
             run.keep(after)
         with pytest.raises(UnsettledError, match="unverified origin"):
             h.gather(retain, after, of(tmp_path))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_bindings_cannot_make_an_unreadable_log(
+    tmp_path: Path, log: Path, value: float
+) -> None:
+    with History.open(log, copy) as h:
+        with pytest.raises(ValueError, match="finite floats"):
+            with copy.enter(root=tmp_path, k=value, history=h):
+                pytest.fail("entered")
+        assert not h.runs
+    with History.open(log, copy) as h:
+        assert not h.runs
+
+    original = Path(__file__).with_name("fixtures") / "history-v1.jsonl"
+    data = original.read_bytes().replace(
+        b'"k": "x"', b'"k": ' + json.dumps(value).encode(), 1
+    )
+    log.write_bytes(data)
+    with pytest.raises(UnsettledError, match="finite floats"):
+        History.migrate_v1(log, tmp_path / "converted", copy)
+    assert log.read_bytes() == data and not (tmp_path / "converted").exists()

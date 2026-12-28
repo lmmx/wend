@@ -35,6 +35,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import math
 import os
 import tempfile
 import threading
@@ -1102,7 +1103,7 @@ class History:
         One process has the file open at a time: another is refused with
         `UnsettledError`. So is a file that has runs of a step not among ``runs``, or
         since declared otherwise: what those did cannot be told any more. Every path must
-        be absolute, and each value bound a ``str``, ``int``, ``float``, ``bool``,
+        be absolute, and each value bound a ``str``, ``int``, finite ``float``, ``bool``,
         ``None``, date, datetime or path.
 
         A file that is not there is made, and knows of nothing: what earlier runs left is
@@ -2207,7 +2208,7 @@ def _plain(bindings: Mapping[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, v in bindings.items():
         if type(v) in (str, int, float, bool, type(None)):
-            out[name] = v
+            out[name] = _scalar(v)
         elif isinstance(v, Path):
             out[name] = {"path": str(v)}
         elif type(v) in (date, datetime):
@@ -2220,9 +2221,17 @@ def _plain(bindings: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _scalar(v: Any) -> Any:
+    if type(v) is float and not math.isfinite(v):
+        raise ValueError("a history requires finite floats")
+    if type(v) not in (str, int, float, bool, type(None)):
+        raise ValueError("expected a JSON scalar")
+    return v
+
+
 def _value(v: Any) -> Any:
     if not isinstance(v, dict):
-        return v
+        return _scalar(v)
     ((kind, text),) = v.items()
     return _VALUES[kind](text)
 

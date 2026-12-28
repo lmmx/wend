@@ -25,6 +25,8 @@ original declarations, adding `shared_outputs=["log"]` for a manifest named
 The destination must be new. Open it with `History.open("lake.v2", splits,
 joins, purges)`, verify the expected gathers and switch all writers together.
 Archive the original. Never continue both histories against the same files.
+Non-finite floats are outside JSON and are refused even in v1 bindings.
+Rebuild such runs from source with finite values.
 
 A keep without verified production must be replaced by a real write.
 Shared outputs cannot be gathered. If the original declarations cannot be

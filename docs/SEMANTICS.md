@@ -1800,7 +1800,7 @@ v2 header with no LF can be initialized. Unknown headers are left untouched.
 - Each file is an array of ending class name, port, absolute path, bindings, R1
   change, entry and exit looks, plus a reason only for Unverified. Looks are null,
   an empty array, or arrays of device and inode with size, mtime and ctime in ns
-  appended for non-directories. Bindings use JSON scalars or single-field objects
+  appended for non-directories. Bindings use JSON scalars (finite floats only) or single-field objects
   tagged `path`, `date` or `datetime` with text values.
 - The fingerprint is the first 16 hex digits of SHA-256 over the UTF-8 sorted-key
   JSON declaration (`Runs._text`), including the sorted `shared_outputs` in v2.

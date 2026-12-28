@@ -1,7 +1,8 @@
 """Run Pyright and ty on the typed core and its three guarantees (this
 directory), on the encodings compared before it (``prepost/``) and
-after it (``alternatives/``), and on the
-synthesis pipeline (experiments/synthesis), and compare their errors with the
+after it (``alternatives/``), on the
+synthesis pipeline (experiments/synthesis) and on typed bindings
+(experiments/typed_bindings), and compare their errors with the
 ``# E:`` markers: each file must have an error on exactly its marked lines
 (none, for a file without markers), in both checkers.
 
@@ -32,6 +33,14 @@ SUITES = {
     ],
     HERE / "alternatives": ["evidence_kind.py", "step_forms.py"],
     HERE.parent / "synthesis": ["pipeline.py", "misuse.py"],
+    HERE.parent / "typed_bindings": [
+        "tstrings.py",
+        "param_types.py",
+        "rows.py",
+        "fields.py",
+        "keywords.py",
+        "uses.py",
+    ],
 }
 
 

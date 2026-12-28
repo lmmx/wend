@@ -266,6 +266,7 @@ promises](../concepts/guarantees.md) has the whole picture.
 
 - When there are several steps, one can get in another's way. [What steps do to each other](../concepts/interference.md) finds that
   before you run them.
+- If a job finds out what to write only from its input, [running it again](reruns.md) can leave old files behind.
 - To keep a record of what each run made, use a [ledger](lineage.md). If you swap files as `refresh` does, record the output
   [after the swap](lineage.md#recording-after-a-swap).
 - API reference: [`Step`][wend.Step], [`PathExpr.requires`][wend.PathExpr.requires],

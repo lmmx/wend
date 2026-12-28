@@ -7,6 +7,14 @@ commit. Changes in behaviour also go in [MIGRATING.md](MIGRATING.md).
 
 ## Unreleased
 
+### Proposed
+
+- `wend.history`, for steps that learn what to write from what they read. `Runs` says which
+  parameters tell runs apart and which a run finds for itself. A run that leaves a file it did not
+  name fails, so a rerun no longer counts what an earlier attempt left. A `History`, in memory or in
+  a file, gives every file that a set of runs made, or says why it can't, and lets a later step delete
+  only what was used. The rules are in SEMANTICS.md §16. Nothing else in wend uses it.
+
 ### Fixed
 
 - `EffectGraph` puts a step that checks it may create a path (`Creatable`, `Writable`) in

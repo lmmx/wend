@@ -1,5 +1,5 @@
 ---
-description: "Four kinds of answer, and what each one rests on: how paths are rendered, what you declared, what the disk said at one moment, and what is still an experiment."
+description: "Four kinds of answer, and what each one rests on: how paths are rendered, what you declared, what the disk said at one moment, and what is still being worked out."
 ---
 
 # What wend promises
@@ -22,7 +22,7 @@ This chapter sorts wend's answers by what they rest on. It is the one to come ba
 | As text, a value for one name can't lead out of its directory | how wend renders every path | it is a bug in wend (a link on the disk is another matter: see the third row) |
 | Two steps never write the same file | what you declared about them | something you told wend isn't so, or was left out ([the list](#what-you-vouch-for)) |
 | The input exists | the disk, at the moment of the check | something changed after it |
-| Anything about steps that name their outputs as they go | an experiment | it isn't in a release, and may change |
+| Anything about steps that name their outputs as they go | a proposed module | it isn't in a release, and may change |
 
 ## What holds however you use it
 
@@ -110,9 +110,12 @@ A record from [`checked`][wend.PathExpr.checked] is the same: it says that a che
 
 One kind of step doesn't fit well yet: one that learns what to write from the data it reads. It can be *compared* with others
 today, and its outputs have to be checked and recorded by hand, as [the end of the taxi
-tutorial](../tutorial/taxi-dataset.md#outputs-known-only-from-the-data) shows. An [experimental
-design](https://github.com/lmmx/wend/pull/169) for such steps is not in any release, and no example on this site depends on
-it.
+tutorial](../tutorial/taxi-dataset.md#outputs-known-only-from-the-data) shows.
+
+A module for such steps, `wend.history`, is proposed and is not in any release. Its answers would mix the second and third
+kinds: what the disk said when each run began and ended, and your word that every job which writes those files is
+recorded. [Run a job again without counting its old files](../guides/reruns.md) works through one, and [lists what it rests
+on](../guides/reruns.md#what-this-rests-on). Only that guide depends on it.
 
 ## Using it with this in mind
 

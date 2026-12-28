@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 
 
 SUITES = {
-    HERE: ["common.py", "positive.py", "negative.py", "lake.py"],
+    HERE: ["common.py", "positive.py", "negative.py", "lake.py", "receipts.py"],
     HERE / "prepost": [
         "model_a.py",
         "uses_a.py",

@@ -35,7 +35,8 @@ conditions (§10), unions and queries (§11), schemas (§12) and lineage (§13).
 A later version is expected to extend the contract for Windows path flavours.
 §14 describes the experimental run model of `wend._experimental` on the research
 branches. It is not part of the contract. §15 adds relations between families
-(`wend.relate`) and effects across a pipeline (`wend.effects`).
+(`wend.relate`) and effects across a pipeline (`wend.effects`). §16 adds runs whose files
+only their data decides, and the history of them (`wend.history`), and is proposed.
 
 ## 1. Terms
 
@@ -1593,3 +1594,275 @@ the values hold no hyphen has to be declared, by `choices` or a type. Which name
 runs apart is the caller's claim, and nothing here checks it. `tests/runs_test.py` checks
 the answers against rendered pairs of runs, and journal entries `2026-12-24-runs.md` and
 `2026-12-24-run-constraints.md` have the derivation and measurements.
+
+## 16. Runs that find their files, and their history (proposed)
+
+§10 checks a step whose paths are all known when it is entered. This section is about a
+step that finds some of its paths in its data, and about what a later step may take from
+an earlier one. It states what `wend.history` decides, over files that are only names, so
+that another model can be held against it. `tests/history_rules_test.py` is these rules as a
+program that imports nothing of wend. `tests/history_replay_test.py` replays recorded runs
+of wend on it and compares every verdict, and holds T1 to T7 against random worlds.
+
+### 16.1 Terms
+
+- A **file** is a name, and `d/x` is in the directory `d`. Two names are two files, except
+  that `//x` is `/x`. Two files *touch* if they are one, or one is in the other.
+- A **look** at a file is `none` (nothing is there), `hidden` (something may be there, and
+  no more can be seen) or `seen (id, size, mtime, ctime)`.
+- A **port** of a run is one path of its step, with the run's values bound. It has the
+  *files* it may name, and the *verbs* its conditions imply (§15). It is an **output** if
+  it creates or writes. It *makes* its files if it says that they are there at the exit.
+  It is an **input** if it reads or lists, or needs to be there and is no output. It is
+  *only read* if no port of the run changes anything that touches its files.
+- An output is **owned** when there is no key, or §15.7 proves that its name can
+  never equal any output name of the same declaration at a different key, holding
+  shared parameters equal. This includes pairs of different ports. An uncertain
+  answer counts as ambiguous. Exactly the ambiguous outputs must appear by port
+  name in `shared_outputs`. The declaration, including this set, is part of identity.
+- A port is **searched** if the run looks for files of it that it did not name.
+  Shared outputs are always unsearched, including singletons. Other singletons are
+  searched. A family is searched unless declared `partial`, or it could name a
+  file of a different key and is not only read. A shared output can be named but
+  cannot supply a whole or the evidence that an input was taken.
+- Every path of a run is absolute.
+- A family is looked for by reading names back (§7). So an open parameter whose type or
+  format is not read back, as `date` or `%Y-%m`, is refused in a declaration, except in a
+  `partial` family, and so is a value that a run names and that does not read back, as
+  `True` for `type=int`. Otherwise a search would find nothing, and call that all.
+- A **run** is a declaration (`Runs`, by what it says) and the ports its values give. So
+  its identity is what its paths render: two values that give the same paths are one run, whatever their
+  types. Asked by values that print otherwise, that run is refused, since what it did with
+  the one says nothing of the other.
+- A run has three times on the history's clock: `entered`, before its first look;
+  `sealing`, before its last; and `end`. One refused at its entry changed nothing, and is
+  forgotten.
+- `may y f V`: some port of `y` has a verb in `V` and may name a file that touches `f`.
+  `changes = {create, write, delete}`, and `puts = {create, write}`.
+
+### 16.2 One file
+
+**R1.** `change before after since`, where `since` is when `before` was looked at, or the
+start of the run if the file was named only later:
+
+| before | after | change |
+|---|---|---|
+| none | none | absent |
+| none | hidden or seen | created |
+| hidden or seen | none | removed |
+| either hidden | | unknown |
+| seen | differs in id, size or mtime | changed |
+| seen | differs in ctime alone | unknown |
+| seen | equal, `ctime ≥ since - tick` | unknown |
+| seen | equal, older | unchanged |
+
+`tick` is 2 s where both times are whole seconds, and otherwise 20 ms. Of an output,
+`before` is what the entry saw: by the time it is named, it may have been set aside.
+
+**R2.** The ending of a file. `by` is that some other run, open since this one was entered,
+may change it. Of a port that is no output:
+
+| port | change | by | ending |
+|---|---|---|---|
+| only read | unknown, or it is a directory | yes | unverified |
+| not only read | removed | yes | unverified |
+| | any other | | observed |
+
+Of an output:
+
+| kept | change | by | ending |
+|---|---|---|---|
+| yes | unchanged | | retained |
+| yes | unknown | | unverified |
+| yes | any other | | refused |
+| no | created, changed | no | produced |
+| no | created, changed | yes | unverified |
+| no | removed | yes | unverified |
+| no | absent, or removed | no | observed |
+| no | unknown | | unverified |
+| no | unchanged | | refused if it *makes*, otherwise unverified |
+
+A directory that was there, and is the same one, is no output of the run, since what is
+written in it does not show in it. It is retained if it is kept and nothing may have
+written in it, and otherwise unverified. An output that is a link is not *produced* but
+unverified: what it leads to may not be the run's.
+
+### 16.3 One run
+
+**R3.** A run is *sealed*, and has a receipt, if its body did not raise and
+
+1. what each file named ensures holds at the exit;
+2. each file named of a port that is only read looks as it did when it was named;
+3. no ending is *refused*;
+4. each searched port was listed in full at the exit, and has no file that was not named;
+5. of each searched port that is an input or only read, each file there at the entry was
+   named.
+
+Otherwise it is *aborted*. A directory that cannot be read, a link that leads nowhere, or
+an input's root that is not there, is not an empty listing: the run is refused.
+
+**R4.** The receipt is each named file's ending, the ports *not searched*, and those of
+them that were *taken*. It never changes. A partial port is taken if the run rests on
+wholes (R8) whose own ports may touch it, and named exactly those files of theirs that it
+may name.
+
+### 16.4 The history
+
+**R5.** One run of an identity is open at a time. *Latest* is the last that was entered.
+
+**R6.** The doubts of a sealed run `x`: every `(p, y, q)` where `y` is another run that has
+not ended, or ended after `x.sealing`, sealed or aborted, and port `q` of `y` may change a
+file of port `p` of `x`. The files of `p` are all it may name if it is searched, and
+otherwise those named. `x` *stands* if it has none.
+
+**R7.** `gather step port keys` is every file named of `port`, and there at the exit, by the
+latest run of each key, if each such run
+
+1. is sealed;
+2. searched `port`, and searched or took each input;
+3. has no doubt, of `port` by any change and of its inputs by `puts`;
+4. has no ending *unverified* of `port` or an input;
+5. **rests on** nothing worse. For each input of `x` but a single file, of the runs that may change a file of
+   it, and were entered before `x.sealing`, the last of each key is sealed: one that failed
+   may have left out a file, or deleted one, which no file that is there would show.
+
+   And take each file `f` that `x` named of an input. Take also
+   each `f` of `port` that was there before and that `x` keeps, or does not *make*: what is
+   added to holds what was there. Then
+   - every other run that was entered before `x.end`, may put `f`, and
+     was not over at `x.sealing` is refused; and so is one that ended after the last sealed
+     run that wrote `f`, and may have put `f` without saying so, being aborted or having not
+     searched that port. For a non-kept file only, a later sealed run of its
+     key that searched the port before `x.sealing` settles this latter doubt;
+   - the last sealed run `w` before `x.end` that had `f` as an output (of a directory, of
+     each file in it) has to meet 2 and 4 for the port of `f` and for its inputs, and in
+     turn 5, with that port in the place of `port`.
+
+   A **kept** output requires an exact normalized path match in that history.
+   Its last sealed output must be produced or retained. Each retained link repeats
+   the test at an earlier end, down to a production. An ancestor directory alone
+   cannot supply that production. Only for ordinary inputs and additions may a file
+   with no recorded writer be taken as given.
+6. finds its files as it left them: a look now at each file of `port`, and at each input
+   that is still there, has the id, size and mtime of the look at the exit (the id alone, of
+   a directory), and each of those ports that was searched has no other file. And each `f`
+   of 5 with an exact writer looked to `x` as `w` left it. For a keep, the
+   predecessor's exit and both of the keeper's looks must be visible and agree
+   under this comparison. This checks provenance, without judging freshness.
+
+Otherwise it is refused, as is an empty `keys`.
+
+**R8.** A run entered `resting_on` a receipt or a whole is refused, before its body, unless
+for each run in question R6 finds no doubt but the new run's own, and the first part of 7.6
+holds: of all its ports for a receipt, and of `port` and the inputs for a whole.
+
+Such a run may delete only what was **used up**, unless it reads the file by the same port
+and makes or writes something itself. A file `f` is used up if
+
+1. it is an input's, and no directory, of a run in question or of one met in 5;
+2. it looks now as it did to every such run that read it;
+3. of each such run that read `f` and is not itself in question, every file that it *makes*
+   was an input's of one of these runs, or is in a directory that was, or holds a file that
+   was.
+
+A receipt that does not meet 2 and 4 of R7 for its inputs says of none that it was used. So a
+whole of the last product allows the first sources to be deleted, but only those of which
+everything went into it. By 3, a source split into January and March is not used up by
+January's product. A run that rests on the parts as well says that those are products too, and
+need no reader. To rest on an empty list is refused, as it would ask nothing.
+
+### 16.5 A history kept in a file
+
+A line is written, and forced to the disk, before the body of a run starts, and another
+when it has ended. The file is locked for as long as its process, or any that it forked,
+has it open.
+
+**R9.** A history read back is the one that was written. A run that began and has no end is
+aborted, and ends when the next of its key begins or, if there is none, when the file is
+opened. The last line, if it is cut short, is dropped: it is of a run whose body had not started, or of one whose end was not settled. Any other
+line that does not read is refused, and so is a run of a step that is not among those given,
+or was declared otherwise. A file whose first line is not a history's is refused and left as
+it is. Whole lines gone from the end do not show: a copy put back is a history of its time.
+
+**Wire contract.** A log is UTF-8 JSON Lines with an LF after each object and no
+duplicate fields. The sole header field is `"wend.history"`, an integer. Version 2
+is read and written by `History.open`. Version 1 (the original #185 candidate) is
+accepted only by `History.migrate_v1`. No other version, including a float, boolean,
+string or missing version, is accepted. Version selection and complete record
+validation precede any tail repair. An empty file or a byte prefix of the canonical
+v2 header with no LF can be initialized. Unknown headers are left untouched.
+
+- A beginning has `began` (zero-based consecutive number), `of` (declaration
+  fingerprint), `with` (bindings), `paths` (bound patterns by port), and `at`
+  (entry and beginning ticks). An end has `ended` (that number) and `at`
+  (sealing tick or null, then end tick). A sealed end also has `unsearched` and
+  `taken` arrays of port names, and `files` in naming order.
+- Each file is an array of ending class name, port, absolute path, bindings, R1
+  change, entry and exit looks, plus a reason only for Unverified. Looks are null,
+  an empty array, or arrays of device and inode with size, mtime and ctime in ns
+  appended for non-directories. Bindings use JSON scalars (finite floats only) or single-field objects
+  tagged `path`, `date` or `datetime` with text values.
+- The fingerprint is the first 16 hex digits of SHA-256 over the UTF-8 sorted-key
+  JSON declaration (`Runs._text`), including the sorted `shared_outputs` in v2.
+  This identifies a declaration, without authenticating the log. A compatible
+  reader must preserve this encoding and the record meanings for unchanged
+  declarations. An incompatible change requires a new integer and a migration
+  policy. Never infer compatibility from the package version.
+- Migration reads the locked v1 source using its original fingerprints, drops a
+  torn final event from the **copy**, records explicit sharing as unsearched,
+  and rewrites fingerprints. It publishes a synced v2 file under a fresh name
+  only after replay validation. Missing ends remain missing until recovery.
+  Both versions' records are judged by the current rules. See the [migration steps](site/guides/reruns.md#moving-a-format-1-history-to-format-2).
+
+An outcome read back has no evidence (§10.2), which is of a check that this process made.
+`gather` makes one, once 7.6 holds. That is a new observation. It gives no new receipt.
+
+A history that is closed, that a forked process has a copy of, or whose file is no longer at
+its path, may lack runs that others entered: it answers nothing. Its receipts are records,
+and can still be read.
+
+### 16.6 What follows
+
+Under these **assumptions**, which every receipt, standing and whole names:
+
+- *closed world*: only the runs of the history change these files;
+- *declared effects*: each changes what its ports say, and nothing else;
+- *effects end with the run*: none does after its `end`;
+- *lexical identity*: two names are two files;
+- *clock within a tick*: a write moves ctime to a later value, or leaves it no more than a
+  tick before `since`;
+- *times not set by hand*: nothing but a write moves an mtime;
+- *builtin values*: the values bound print as they compare (§3);
+- *no accepted write was lost*, of a history kept in a file: the machine did not lose
+  power with writes in memory.
+
+- **T1.** If an ending is *produced*, the last write of that file was by this run.
+- **T2.** If it is *retained*, the run said so, and nothing wrote the file while it ran. If
+  a file only read is *observed*, nothing wrote it between when it was named and the exit.
+- **T3.** Of a searched port, every file there at the exit was named, and of an input, every
+  one that was there at the entry.
+- **T4.** While a receipt stands, no file it named, and none of a searched port, was
+  written, added or removed since the exit.
+- **T5.** A receipt never changes, and one that has a doubt has one ever after.
+- **T6.** A whole is every file of its port that those runs may name. None is unverified,
+  and none of their inputs that is still there was written since they read it.
+- **T7.** What those runs read was written before the history, or by a sealed run that
+  searched or took each of its inputs, and so in turn of what that run read.
+  Every retained output relied on has a chain back to a verified production.
+
+R7.6 weakens what *closed world* has to carry for `gather` and `resting_on`. Of the files
+that the runs in question made and read, a change from outside is found if it was over by
+then and moved an id, a size or an mtime, and so is a file added. Not found are one made
+while a run was open, which may be taken for that run's own; one to what a run further back
+read, which says nothing of the product; and any, by `since`, which looks at no file.
+
+**What does not follow**, and is claimed nowhere: that a file's contents are right; that a
+kept file is up to date; that a run read all of a directory that it took as one input; that
+the `keys` given are all there are; that a file which should have been among the inputs was
+ever written, by a run that the history does not have; or that nothing has come since for
+the first runs to read.
+
+The finite model in `experiments/semantics_lean/History.lean` checks decisions
+over supplied port sets, receipt data and snapshots. Its lemmas and examples
+cover selected implications of these rules. They do not prove the Python
+implementation, path analysis, crash durability or all of T1–T7.

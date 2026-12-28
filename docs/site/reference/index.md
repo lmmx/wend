@@ -23,6 +23,7 @@ looking for. If you don't yet, the middle column says where each idea is explain
 | compare jobs before they run | [What steps do to each other](../concepts/interference.md) | [`relate`][wend.relate], [`relate_runs`][wend.relate_runs], [`EffectGraph`][wend.effects.EffectGraph] |
 | describe a whole directory | [Describe a directory you already have](../guides/existing-trees.md) | [`infer`][wend.infer.infer], [`Tree`][wend.schema.Tree], [`PathUnion`][wend.PathUnion] |
 | make many paths quickly | [Find the missing shards](../guides/datasets.md#render-every-expected-path) | [`compile`][wend.PathExpr.compile], [`compile_many`][wend.compile_many], [`resolve_frame`][wend.frame.resolve_frame] |
+| run a job again when its outputs depend on the data (not in a release yet) | [Run a job again without counting its old files](../guides/reruns.md) | [`Runs`][wend.history.Runs], [`History`][wend.history.History] |
 | record what was made from what | [Know what a file was made from](../guides/lineage.md) | [`Ledger`][wend.lineage.Ledger], [`content_key`][wend.lineage.content_key], [`explain`][wend.lineage.explain] |
 
 ## By module
@@ -38,6 +39,7 @@ Most names can be imported from `wend` itself. The others live in the module tha
 | [`wend.infer`](api/infer.md) | suggesting a layout from the files that are there |
 | [`wend.query`](api/query.md) | filters for a search |
 | [`wend.lineage`](api/lineage.md) | the ledger, digests, and how an expression was built |
+| [`wend.history`](api/history.md) | runs that find their own files, and what they leave (not in a release yet) |
 | [`wend.anchors`](api/anchors.md) | the home, working and XDG directories |
 | [`wend.templates`](api/templates.md) | ready-made numbered names |
 | [`wend.errors`](api/errors.md) | every exception |

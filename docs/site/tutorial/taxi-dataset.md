@@ -498,11 +498,12 @@ recorded for you. You can do both by hand, one part at a time, with
 [`confirm`][wend.PathExpr.confirm] and [`Ledger.record`][wend.lineage.Ledger.record]. The full
 project confirms each part. Snakemake's checkpoints address the same problem in a workflow engine.
 
-An [experimental design](https://github.com/lmmx/wend/pull/169) lets a step
-name each output once it has seen the data. At the end, it lists each file it named and whether the
-file was produced, kept or could not be verified. That list lives in memory and is not a saved log.
-The design is **not part of any release**, its names and rules may change, and nothing on this page
-uses it.
+Checking each part you write still leaves out the parts you *didn't* write: if January's file is
+corrected and split again, a part from the first time can stay behind and be counted. A proposed
+module, `wend.history`, lets a step name each output once it has seen the data, and stops when one is
+left over. [Run a job again without counting its old files](../guides/reruns.md) shows it on a smaller
+version of this job. It is **not part of any release**, its names and rules may change, and nothing on
+this page uses it.
 
 ## Where this leads
 

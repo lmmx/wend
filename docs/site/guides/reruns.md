@@ -326,14 +326,27 @@ A run is written to that file *before* its body starts, and again when it ends. 
 that began and never ended, and treats it as failed. The half-written parts don't pass for good ones. That is about the process. If the machine loses power, files that were not yet on the
 disk may be lost, and wend can't tell.
 
-One process can have the file open at a time. New files use format 2. For the earlier
-candidate's format 1, stop writers and use
-`History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)`.
-It checks the old log and writes a separate file. Switch every job to that file together.
-An unknown version is refused without changing the file.
+One process can have the file open at a time. New files use format 2. An unknown
+version is refused without changing the file.
 
-If you change what a step declares, its old runs can't be understood any more and the file is refused. Start a new one, and run the
-steps again.
+### Moving a format 1 history to format 2
+
+1. Stop all writers. Use the original declarations, adding
+   `shared_outputs=["log"]` for a manifest named `log` or listing any other
+   ambiguous outputs.
+2. Run `History.migrate_v1("lake.history", "lake.v2", splits, joins, purges)`.
+   It checks the old history and writes a separate file. The destination must be new.
+3. Open it with `History.open("lake.v2", splits, joins, purges)` and check the expected
+   gathers. Rewrite any kept file without verified production. Shared outputs cannot
+   be gathered.
+4. Switch all writers together and archive the original. Never continue both
+   histories against the same files.
+
+Non-finite floats fall outside JSON and are refused even in format 1 bindings.
+If the declarations changed or the old log used non-finite values, rebuild
+the products from source with a fresh history and finite values. Leave an unknown
+version intact for a compatible reader. Editing the header loses the information
+needed to interpret the records.
 
 ### If a failed run can't be repeated
 
@@ -388,7 +401,7 @@ Each answer names what it assumes about the disk and the other jobs, as `assumpt
 §16](https://github.com/lmmx/wend/blob/master/docs/SEMANTICS.md#16-runs-that-find-their-files-and-their-history-proposed) has the exact rules.
 
 If every output's name is known before the job starts, you don't need any of this: a [`Step`](pipelines.md) checks them. If you want to know whether the *contents* of an input
-changed, keep a [ledger](lineage.md), which compares digests.
+changed, keep a [ledger](lineage.md), which compares digests. A ledger and a history can be used together. Each needs its own file.
 
 ## Where this leads
 

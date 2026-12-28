@@ -1812,7 +1812,7 @@ v2 header with no LF can be initialized. Unknown headers are left untouched.
   torn final event from the **copy**, records explicit sharing as unsearched,
   and rewrites fingerprints. It publishes a synced v2 file under a fresh name
   only after replay validation. Missing ends remain missing until recovery.
-  Both versions' records are judged by the current rules. See MIGRATING.md.
+  Both versions' records are judged by the current rules. See the [migration steps](site/guides/reruns.md#moving-a-format-1-history-to-format-2).
 
 An outcome read back has no evidence (§10.2), which is of a check that this process made.
 `gather` makes one, once 7.6 holds. That is a new observation. It gives no new receipt.
